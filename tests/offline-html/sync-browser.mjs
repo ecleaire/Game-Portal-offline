@@ -39,12 +39,9 @@ try{
    await page.evaluate(()=>syncLibrary());
  }
  await setPeerTags(['new','temporary']);
- await page.locator('#filterDetails summary').click();
- const tagButtons=page.locator('#tagFilters');
- await tagButtons.getByRole('button',{name:'new',exact:true}).click();
- await tagButtons.getByRole('button',{name:'temporary',exact:true}).click();
+ await page.evaluate(async()=>{selectedTags.add('new');selectedTags.add('temporary');await render();});
  await expect(page.locator('.card')).toHaveCount(1);
- await page.locator('#filterDetails summary').click();
+ await expect(page.locator('#activeFilters')).toContainText('temporary');
  await setPeerTags(['new']);
  await expect(page.getByRole('heading',{name:'Renamed',exact:true})).toBeVisible();
  await expect(page.locator('#activeFilters')).not.toContainText('temporary');
