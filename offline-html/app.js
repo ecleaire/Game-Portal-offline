@@ -1173,6 +1173,7 @@ function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBa
 $('#clearFilters').onclick = () => { resetSearch();render().catch(e => reportError(e));$('#search').focus(); };
 $('#emptyReset').onclick=()=>$('#clearFilters').click();
 $('#emptyPost').onclick=()=>$('#postButton').click();
+let activeFilterSignature=null;
 function renderActiveFilters(){
   const filters=[];
   if($('#search').value.trim())filters.push(['キーワード：'+$('#search').value.trim(),()=>$('#search').value='']);
@@ -1182,10 +1183,19 @@ function renderActiveFilters(){
   if($('#tagSearch').value)filters.push(['タグ候補の検索：'+$('#tagSearch').value,()=>$('#tagSearch').value='']);
   if($('#tagCategory').value)filters.push(['タグ候補の分類：'+$('#tagCategory').value,()=>$('#tagCategory').value='']);
   for(const tag of selectedTags)filters.push(['タグ：'+tag,()=>selectedTags.delete(tag)]);
+  const context=[$('#search').value.trim()&&$('#searchScope').value==='all'?'検索対象：すべて':'',selectedTags.size&&$('#tagMatch').value==='all'?'タグ条件：すべて一致':''].filter(Boolean);
+  const signature=JSON.stringify([context,filters.map(([label])=>label)]);
+  if(signature===activeFilterSignature)return;
+  const area=$('#activeFilters'),focused=area.contains(document.activeElement)?document.activeElement.getAttribute('aria-label'):null;
+  activeFilterSignature=signature;
   $('#filterCount').textContent=filters.length?`条件 ${filters.length}件`:'';
-  $('#activeFilters').hidden=!filters.length;$('#activeFilters').replaceChildren();
-  for(const text of [$('#search').value.trim()&&$('#searchScope').value==='all'?'検索対象：すべて':'',selectedTags.size&&$('#tagMatch').value==='all'?'タグ条件：すべて一致':''].filter(Boolean)){const span=document.createElement('span');span.className='filter-context';span.textContent=text;$('#activeFilters').append(span);}
-  for(const [label,clear]of filters){const b=document.createElement('button');b.className='filter-chip';b.textContent=label+' ×';b.setAttribute('aria-label',label+'を解除');b.onclick=()=>{clear();render().catch(e=>reportError(e));$('#search').focus();};$('#activeFilters').append(b);}
+  area.hidden=!filters.length;area.replaceChildren();
+  for(const text of context){const span=document.createElement('span');span.className='filter-context';span.textContent=text;area.append(span);}
+  for(const [label,clear]of filters){const b=document.createElement('button');b.className='filter-chip';b.textContent=label+' ×';b.setAttribute('aria-label',label+'を解除');b.onclick=()=>{clear();render().catch(e=>reportError(e));$('#search').focus();};area.append(b);}
+  if(focused){
+    const remaining=[...area.querySelectorAll('button')].find(button=>button.getAttribute('aria-label')===focused);
+    (remaining||$('#search')).focus({preventScroll:true});
+  }
 }
 for(const id of ['searchScope','kindFilter','environmentFilter','tagMatch','sortGames'])$('#'+id).onchange=()=>render().catch(e=>reportError(e));
 function folderErrorDetail(error){

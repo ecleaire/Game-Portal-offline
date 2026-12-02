@@ -23,6 +23,13 @@ try{
  await page.locator('#search').focus();await page.keyboard.press('Tab');await expect(page.locator('#filterDetails summary')).toBeFocused();await page.keyboard.press('Enter');
  await page.locator('#searchScope').selectOption('description');await page.locator('#search').fill('キーワード');await expect(page.locator('.card')).toHaveCount(2);
  await page.locator('#search').fill('存在しない');await expect(page.locator('.card')).toHaveCount(0);
+ const keywordChip=page.locator('#activeFilters').getByRole('button',{name:'キーワード：存在しないを解除',exact:true});
+ await keywordChip.focus();
+ await page.evaluate(()=>refresh());
+ await expect(keywordChip).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('#search')).toHaveValue('');
+ await expect(page.locator('.card')).toHaveCount(2);
  await page.locator('#clearFilters').click();await expect(page.locator('.card')).toHaveCount(2);
  const puzzleTag=page.locator('#tagFilters').getByRole('button',{name:'パズル',exact:true});await puzzleTag.focus();await page.keyboard.press('Enter');await expect(page.locator('.card')).toHaveCount(1);await expect(puzzleTag).toBeFocused();await page.keyboard.press('Space');await expect(puzzleTag).toHaveAttribute('aria-pressed','false');await expect(page.locator('.card')).toHaveCount(2);
  await expect(page.locator('#clearFilters')).toBeHidden();
