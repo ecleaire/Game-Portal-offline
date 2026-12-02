@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   public-download:
-    if: github.event_name == 'workflow_dispatch' && inputs.verify_public_download
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.verify_public_download)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,7 +23,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: mkdir -p .tools
-      - run: curl --fail --location --retry 2 --connect-timeout 30 --max-time 600 --max-filesize 1200000000 --output .tools/public-main.zip https://github.com/ecleaire/Game-Portal-offline/archive/refs/heads/main.zip
+      - run: curl --fail --location --retry 2 --connect-timeout 30 --max-time 600 --max-filesize 1200000000 --output .tools/public-main.zip "https://github.com/ecleaire/Game-Portal-offline/archive/$ARCHIVE_REF.zip"
+        env:
+          ARCHIVE_REF: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
       - run: node scripts/verify-code-zip.mjs .tools/public-main.zip
       - run: npx playwright install --with-deps chromium
       - run: node tests/public-code-zip.mjs .tools/public-main.zip

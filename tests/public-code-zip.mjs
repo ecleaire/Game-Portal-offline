@@ -45,15 +45,48 @@ try{
    const context=await browser.newContext(),page=await context.newPage(),errors=[],external=[];
    page.on('pageerror',error=>errors.push(error.message));
    page.on('request',request=>{if(/^https?:/.test(request.url())&&!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
-   await page.goto('http://127.0.0.1:'+server.address().port+'/'+role);
+   const origin='http://127.0.0.1:'+server.address().port;
+   await page.goto(origin+'/creator');
+   await expect(page.locator('html')).toHaveAttribute('data-ready','true');
+   await page.evaluate(async()=>{
+    const folder=await navigator.storage.getDirectory();
+    await library.ensureLibraryId(folder);
+    await library.writeFile(folder,'Demo.html','<button onclick="this.textContent=42">Play</button>');
+    await library.writeFile(folder,'Other.html','<h1>Other</h1>');
+   });
+   await page.goto(origin+'/'+role);
    await expect(page.locator('html')).toHaveAttribute('data-ready','true');
    await expect(page.locator('#appVersion')).toHaveText(version);
    await expect(page.locator('#setupFolder')).toBeVisible();
    await page.getByRole('button',{name:'設定',exact:true}).click();await expect(page.locator('#settings')).toBeVisible();
    assert.equal(await page.evaluate(()=>launcherEdition),role);
    if(role==='player')await expect(page.locator('#enableEditing')).toBeHidden();
+   await page.locator('#settings [data-close]').click();
+   await page.evaluate(async()=>{
+    const folder=await navigator.storage.getDirectory();
+    FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';
+    FileSystemDirectoryHandle.prototype.requestPermission=async()=> 'granted';
+    window.showDirectoryPicker=async()=>folder;
+   });
+   await page.locator('#setupFolder').click();
+   const cards=page.locator('.game-title-link:visible'), search=page.locator('#search');
+   await expect(cards).toHaveCount(2);
+   await search.fill('Demo');
+   await expect(cards).toHaveCount(1);
+   for(let visit=0;visit<2;visit++){
+    await cards.click();
+    const button=page.frameLocator('#frame').getByRole('button',{name:'Play',exact:true});
+    await button.click({timeout:15000});
+    await expect(page.frameLocator('#frame').getByRole('button',{name:'42'})).toBeVisible();
+    await page.locator('#closePlayer').click();
+    await expect(page.locator('#player')).toBeHidden();
+    await expect(search).toHaveValue('Demo');
+    await expect(cards).toHaveText('Demo');
+   }
+   await search.fill('');
+   await expect(cards).toHaveCount(2);
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-   console.log('Extracted '+role+' HTML: correct version/edition, folder and settings UI, no script errors or external requests.');
+   console.log('Extracted '+role+' HTML: setup, search, launch, game input, return and replay passed offline.');
    await context.close();
   }
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
