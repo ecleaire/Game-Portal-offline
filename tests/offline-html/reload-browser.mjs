@@ -31,6 +31,7 @@ try{
   await page.locator('#playerHelpButton').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#help')).toBeHidden();
+  await expect(page.locator('#frame')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(body).toHaveAttribute('data-last-key','ArrowLeft');
   await page.locator('#playerMoreTools > summary').click();
