@@ -122,6 +122,47 @@ try {
   await expect(page.locator('.card')).toHaveCount(1); await expect(page.locator('#clearFilters')).toBeHidden();
   await openGame('My portable game');
   const frame = page.frameLocator('#frame'); await expect(frame.getByRole('heading',{name:'HTML offline'})).toBeVisible();
+  const saveCost=await frame.locator('body').evaluate(()=>{
+    const post=MessagePort.prototype.postMessage;
+    let messages=0;
+    MessagePort.prototype.postMessage=function(message,...rest){
+      if(message?.type==='save')messages++;
+      return post.call(this,message,...rest);
+    };
+    try{
+      localStorage.setItem('benchmark-payload','x'.repeat(200000));
+      messages=0;
+      const start=performance.now();
+      for(let i=0;i<80;i++){
+        localStorage.setItem('benchmark-score','1');
+        localStorage.removeItem('absent-key');
+      }
+      return {messages,ms:performance.now()-start};
+    }finally{
+      MessagePort.prototype.postMessage=post;
+      localStorage.removeItem('benchmark-score');
+      localStorage.removeItem('benchmark-payload');
+    }
+  });
+  console.log('Repeated save benchmark:',saveCost);
+  assert.equal(saveCost.messages,1,'only a changed save is sent to the launcher');
+  const quota=await frame.locator('body').evaluate(()=>{
+    const key='容量"\n';
+    const contents=Object.create(null);
+    for(let i=0;i<localStorage.length;i++){
+      const name=localStorage.key(i);contents[name]=localStorage.getItem(name);
+    }
+    contents[key]='🦊\n';
+    const remaining=500000-new TextEncoder().encode(JSON.stringify(contents)).length;
+    const value=contents[key]+'x'.repeat(remaining);
+    try{
+      localStorage.setItem(key,value);
+      try{localStorage.setItem(key,value+'x');}catch(error){
+        return [error.name,localStorage.getItem(key)===value];
+      }
+    }finally{localStorage.removeItem(key);}
+  });
+  assert.deepEqual(quota,['QuotaExceededError',true]);
   await page.locator('#captureButton').click();await expect(page.locator('#playerStatus')).toContainText('撮影できるゲーム画面がありません');await expect(page.locator('#player')).toBeVisible();
   await expect(frame.locator('body')).toHaveAttribute('data-previous','saved'); await expect(frame.locator('body')).toHaveAttribute('data-parent','blocked'); await expect(frame.locator('body')).toHaveAttribute('data-network','blocked');
   await expect(frame.locator('body')).toHaveAttribute('data-compiler','7');

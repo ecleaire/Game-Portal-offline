@@ -49,10 +49,40 @@ function webBootstrap(nonce) {
     window.offlineStorage = () => {
       const data = Object.assign(Object.create(null), snapshot);
       const send = () => port.postMessage({ type: 'save', data });
+      // Count the UTF-8 bytes of the same JSON that the launcher validates.
+      // Only the changed entry needs encoding again, even in a large save.
+      const encoder = new TextEncoder();
+      const jsonBytes = value => encoder.encode(JSON.stringify(value)).length;
+      const entrySizes = new Map();
+      let totalBytes = 2; // {}
+      for (const [key,value] of Object.entries(data)) {
+        const bytes = jsonBytes(key) + 1 + jsonBytes(value);
+        totalBytes += bytes + (entrySizes.size ? 1 : 0);
+        entrySizes.set(key,bytes);
+      }
       const api = { getItem: key => Object.hasOwn(data, key) ? data[key] : null,
-        setItem: (key, value) => { const next = { ...data, [key]: String(value) }; if (Object.keys(next).length > 1000 || new TextEncoder().encode(JSON.stringify(next)).length > 500000) throw new DOMException('保存容量を超えました。', 'QuotaExceededError'); data[key] = String(value); send(); },
-        removeItem: key => { delete data[key]; send(); }, clear: () => { for (const key of Object.keys(data)) delete data[key]; send(); },
-        key: index => Object.keys(data)[index] ?? null, get length() { return Object.keys(data).length; } };
+        setItem(key,value) {
+          key=String(key); value=String(value);
+          if(data[key]===value)return;
+          const previous=entrySizes.get(key);
+          if(key.length+value.length>500000||(previous===undefined&&entrySizes.size>=1000))throw new DOMException('保存容量を超えました。','QuotaExceededError');
+          const bytes=jsonBytes(key)+1+jsonBytes(value);
+          const next=totalBytes+bytes-(previous??0)+(previous===undefined&&entrySizes.size?1:0);
+          if(next>500000)throw new DOMException('保存容量を超えました。','QuotaExceededError');
+          data[key]=value; entrySizes.set(key,bytes); totalBytes=next; send();
+        },
+        removeItem(key) {
+          key=String(key);
+          if(!entrySizes.has(key))return;
+          totalBytes-=entrySizes.get(key)+(entrySizes.size>1?1:0);
+          entrySizes.delete(key); delete data[key]; send();
+        },
+        clear() {
+          if(!entrySizes.size)return;
+          for(const key of entrySizes.keys())delete data[key];
+          entrySizes.clear(); totalBytes=2; send();
+        },
+        key: index => Object.keys(data)[index] ?? null, get length() { return entrySizes.size; } };
       // Storage also supports storage.score = value and delete storage.score.
       // Keep methods separate from saved keys, including __proto__ and getItem.
       const storage=new Proxy(Object.create(api),{
