@@ -176,7 +176,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 [data-performance=low] .cover{background:var(--panel)}
 [data-performance=low] dialog{box-shadow:none}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.20</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.21</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -651,7 +651,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.20';
+const LAUNCHER_VERSION = '0.27.21';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
@@ -700,14 +700,17 @@ async function ensureCompatibility(root,{extendedTags=false}={}) {
   const handle = await directory.getFileHandle(FILE, { create: true });
   const writer = await handle.createWritable({ mode: 'exclusive' });
   try {
-    const live = await (await handle.getFile()).text();
+    const live = await read(root);
+    if(live===null)throw failure('共有フォルダーの互換性情報が見つかりません。再接続してください。');
     let previous = current;
     if (live) previous = validate(live, LAUNCHER_VERSION);
     else if (current) throw failure('互換性情報が変更されています。');
     const next = { ...previous, schema: 1, minLauncherVersion: previous && !older(previous.minLauncherVersion, minimum) ? previous.minLauncherVersion : minimum,
       requiredFeatures: [...new Set([...(previous?.requiredFeatures || []), ...required])] };
     const text = JSON.stringify(next, null, 2) + '\n';
-    await writer.write(text); await writer.close();
+    await writer.write(text);
+    if(await read(root)!==live)throw failure('ほかの端末で互換性情報が変更されました。保存先を確認して接続し直してください。');
+    await writer.close();
     if (await read(root) !== text) throw failure('互換性情報の保存結果を確認できません。再接続して確認してください。');
     return next;
   } catch (error) { await writer.abort().catch(() => {}); throw error; }
@@ -969,16 +972,32 @@ async function loadLibraryId(root) {
   try { const file = await getFile(root, '.gameportal/library-id.json'); if (file.size > 1024) throw new Error('保管フォルダーのID設定が大きすぎます。'); return parseLibraryId(await file.text()); }
   catch (error) { if (error.name === 'NotFoundError') return null; throw error; }
 }
-async function ensureLibraryId(root) {
-  const existing = await loadLibraryId(root); await ensureCompatibility(root); if (existing) return existing;
+async function ensureLibraryId(root, expectedId=null) {
+  const existing = await loadLibraryId(root);
+  if(expectedId && existing!==expectedId)throw Object.assign(new Error('保管フォルダーのIDが変わりました。保存先を確認し、接続し直してください。'),{code:'LIBRARY_ID_CHANGED'});
+  await ensureCompatibility(root); if (existing) return existing;
   const folder = await root.getDirectoryHandle('.gameportal', { create: true });
   const handle = await folder.getFileHandle('library-id.json', { create: true });
   const writer = await handle.createWritable({ mode: 'exclusive' });
   try {
-    const text = await (await handle.getFile()).text();
+    const readCurrent=async()=>{
+      // The native Mac writer exposes an empty ID through its original handle
+      // until the first commit. Reopening the path would fail before it exists.
+      const file=await handle.getFile();
+      if(file.size>1024)throw new Error('保管フォルダーのID設定が大きすぎます。');
+      return file.text();
+    };
+    const text = await readCurrent();
     if (text) { const id = parseLibraryId(text); await writer.abort(); return id; }
     const id = crypto.randomUUID().replaceAll('-', '');
-    await writer.write(JSON.stringify({ schema: 1, id }, null, 2)); await writer.close();
+    await writer.write(JSON.stringify({ schema: 1, id }, null, 2));
+    const current=await readCurrent();
+    if(current){
+      const peerId=parseLibraryId(current);
+      await writer.abort();
+      return peerId;
+    }
+    await writer.close();
     if (await loadLibraryId(root) !== id) throw new Error('初期設定中に別の更新がありました。フォルダーを選び直してください。');
     return id;
   } catch (error) { await writer.abort().catch(() => {}); throw error; }
@@ -3168,6 +3187,11 @@ $('#edit').addEventListener('close',()=>{editImageRevision++;resetCropState();})
 async function connect(handle,request=false,restoring=false,shared=false,signal=null,options={}){
   try{return await connectFolder(handle,request,restoring,shared,signal,options);}
   catch(error){
+    if(error.code==='LIBRARY_ID_CHANGED'&&root&&handle!==root){
+      const current=root;
+      const same=await readTasks.readWithSignal(()=>current.isSameEntry(handle),signal).catch(()=>false);
+      if(!same||root!==current)throw new Error(error.message,{cause:error});
+    }
     if(error.code==='LIBRARY_INCOMPATIBLE'&&!signal?.aborted){
       const current=root;
       const sameFolder=!current||current===handle||await readTasks.readWithSignal(()=>current.isSameEntry(handle),signal).catch(()=>false);
@@ -3203,8 +3227,9 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   if (!await flushSave()) throw new Error('このPCへのセーブを完了してからフォルダーを切り替えてください。');
   signal?.throwIfAborted();
   // Timed automatic restoration is read-only; initialization remains an explicit connection operation.
-  const nextLocalLibrary = initialize ? await library.ensureLibraryId(handle) : scannedLibrary;
+  const nextLocalLibrary = initialize ? await library.ensureLibraryId(handle,scannedLibrary) : scannedLibrary;
   const info=await read(()=>compatibilityTools.checkCompatibility(handle));
+  if(await read(()=>library.loadLibraryId(handle))!==nextLocalLibrary)throw libraryIdentityError();
   signal?.throwIfAborted();
   if(scannedLibrary&&scannedLibrary!==nextLocalLibrary){
     if(handle===root)throw libraryIdentityError();
