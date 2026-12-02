@@ -530,6 +530,18 @@ test('reconnecting a known library does not initialize a replacement directory',
   await assert.rejects(ensureLibraryId(m.root,'a'.repeat(32)),err=>err.code==='LIBRARY_ID_CHANGED');
   assert.equal(m.folders.size,0);
 });
+test('initialization can read a virtual empty ID on the open writer handle',async()=>{
+  let committed=false;
+  const m=memoryFolder({close(name){if(name==='library-id.json')committed=true;}});
+  await ensureCompatibility(m.root);
+  const folder=m.folders.get('.gameportal').root,open=folder.getFileHandle;
+  folder.getFileHandle=async(name,options)=>{
+    if(name==='library-id.json'&&!committed&&!options?.create)throw new DOMException('Missing','NotFoundError');
+    return open(name,options);
+  };
+  const id=await ensureLibraryId(m.root);
+  assert.equal(await loadLibraryId(m.root),id);
+});
 test('staged compatibility upgrades preserve peer requirements and abort on disconnect',async()=>{
   for(const disconnect of [false,true]){
     const hooks={},m=memoryFolder(hooks);

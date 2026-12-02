@@ -69,7 +69,9 @@ export async function ensureLibraryId(root, expectedId=null) {
   const writer = await handle.createWritable({ mode: 'exclusive' });
   try {
     const readCurrent=async()=>{
-      const file=await getFile(root,'.gameportal/library-id.json');
+      // The native Mac writer exposes an empty ID through its original handle
+      // until the first commit. Reopening the path would fail before it exists.
+      const file=await handle.getFile();
       if(file.size>1024)throw new Error('保管フォルダーのID設定が大きすぎます。');
       return file.text();
     };
