@@ -21,6 +21,19 @@ try{
   await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);await page.locator('.game-title-link').filter({hasText:'Game'}).click();
   const body=page.frameLocator('#frame').locator('body'),reload=page.locator('#reloadPlaying');await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
+  await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
+  await page.locator('#fullscreen').click();
+  await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'));
+  await page.keyboard.press('ArrowRight');
+  await expect(body).toHaveAttribute('data-last-key','ArrowRight');
+  await page.evaluate(()=>document.exitFullscreen());
+  await page.locator('#playerMoreTools > summary').click();
+  await page.locator('#playerHelpButton').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#help')).toBeHidden();
+  await page.keyboard.press('ArrowLeft');
+  await expect(body).toHaveAttribute('data-last-key','ArrowLeft');
+  await page.locator('#playerMoreTools > summary').click();
   // A late initialization update must not disable the two priority controls.
   await page.evaluate(()=>{starting=true;writeControls();});await expect(reload).toBeEnabled();await expect(page.locator('#closePlayer')).toBeEnabled();await page.evaluate(()=>{starting=false;writeControls();});
   // Save failures must keep the running document and pending save intact.

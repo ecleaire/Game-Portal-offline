@@ -1458,7 +1458,20 @@ $('#closePlayer').onclick = () => {
   return playerCloseOperation;
 };
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
-$('#fullscreen').onclick = () => $('#frame').requestFullscreen().catch(e => { $('#playerStatus').textContent = e.message; });
+document.addEventListener('fullscreenchange', () => {
+  const frame = $('#frame');
+  if (document.fullscreenElement === frame && activePlay) frame.focus({preventScroll:true});
+});
+$('#help').addEventListener('close', () => {
+  if (activePlay && $('#player').open && document.activeElement === $('#playerHelpButton')) {
+    $('#frame').focus({preventScroll:true});
+  }
+});
+$('#fullscreen').onclick = () => {
+  const frame = $('#frame');
+  frame.focus({preventScroll:true});
+  frame.requestFullscreen().catch(e => { $('#playerStatus').textContent = e.message; });
+};
 function initialized() { if(connectionError)status(connectionError);starting = false; document.querySelectorAll('button').forEach(button => { button.disabled = false; }); writeControls(); document.documentElement.dataset.ready = 'true'; }
 if (!window.showDirectoryPicker&&!nativeBridge) { status('このブラウザーはフォルダーへの保存に対応していません。PC版Google Chromeを使用してください。'); initialized(); }
 else {
