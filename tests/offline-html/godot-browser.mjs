@@ -21,8 +21,8 @@ try{for(const role of ['creator','player']){
   await expect.poll(()=>logs.some(line=>line.includes('GODOT_FIXTURE_READY')),{timeout:60000}).toBe(true);
   const frame=page.frameLocator('#frame');await expect(frame.locator('canvas')).toBeVisible();assert.equal(await frame.locator('body').evaluate(()=> 'serviceWorker' in navigator),false);
   assert.equal(await frame.locator('body').evaluate(()=>{try{void parent.document;return false;}catch{return true;}}),true);
-  if(cycle)assert.equal(await frame.locator('body').evaluate(()=>localStorage.getItem('godot-test-save')),'retained');
-  await frame.locator('body').evaluate(()=>localStorage.setItem('godot-test-save','retained'));await page.waitForFunction(()=>activePlay?.latest?.['godot-test-save']==='retained');
+  if(cycle)assert.equal(await frame.locator('body').evaluate(()=>localStorage.getItem('godot-test-save')),String(cycle-1));
+  await frame.locator('body').evaluate((_,value)=>localStorage.setItem('godot-test-save',value),String(cycle));await page.waitForFunction(value=>activePlay?.latest?.['godot-test-save']===value,String(cycle));
   assert.equal(await page.evaluate(()=> 'serviceWorker' in navigator),parentCapability,'game guard must not alter parent navigator');
  }
  await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
