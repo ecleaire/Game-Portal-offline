@@ -29,6 +29,29 @@ try{
  await expect(page.getByRole('heading',{name:'Renamed',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Second info',exact:true})).toBeVisible();
  await expect(page.locator('.card').filter({has:page.getByRole('heading',{name:'Renamed',exact:true})}).locator('.cover img')).toHaveAttribute('src',await peer.evaluate(()=>window.sharedImage));
  assert.equal(await page.evaluate(async()=>await(await(await root.getFileHandle('second.html.gameportal.json')).getFile()).text()),await peer.evaluate(()=>window.secondSettings));
+ async function setPeerTags(tags){
+   await peer.evaluate(async tags=>{
+     await refresh();
+     const game=games.find(item=>item.path==='first.html');
+     await library.saveGameSettings(root,game,{...game,tags});
+   },tags);
+   await page.bringToFront();
+   await page.evaluate(()=>syncLibrary());
+ }
+ await setPeerTags(['new','temporary']);
+ await page.locator('#filterDetails summary').click();
+ const tagButtons=page.locator('#tagFilters');
+ await tagButtons.getByRole('button',{name:'new',exact:true}).click();
+ await tagButtons.getByRole('button',{name:'temporary',exact:true}).click();
+ await expect(page.locator('.card')).toHaveCount(1);
+ await page.locator('#filterDetails summary').click();
+ await setPeerTags(['new']);
+ await expect(page.getByRole('heading',{name:'Renamed',exact:true})).toBeVisible();
+ await expect(page.locator('#activeFilters')).not.toContainText('temporary');
+ await expect(page.locator('#activeFilters')).toContainText('タグ：new');
+ await expect(page.locator('.card')).toHaveCount(1);
+ await page.locator('#clearFilters').click();
+ await expect(page.locator('.card')).toHaveCount(2);
  const unchanged=await page.locator('.card').first().elementHandle();
  for(let cycle=0;cycle<3;cycle++){await page.evaluate(()=>syncLibrary());assert.equal(await unchanged.evaluate(el=>el.isConnected),true,'repeated unchanged sync must retain the displayed card');}
  // Manual refresh and post-edit refresh should retain unchanged cards and images too.

@@ -444,7 +444,6 @@ async function refresh({signal}={}) {
   // Legacy file-backed images can change independently of their settings.
   for(const [path,cached] of cardCache)if(cached.game.thumbnail===true)cardCache.delete(path);
   $('#folderName').textContent = root.name; $('#settingFolder').textContent = root.name;
-  selectedTags = new Set([...selectedTags].filter(t => games.some(g => g.tags.includes(t))));
   await render();updatePlayerInfo();
 }
 const HOME_IDLE_MS=180000;
@@ -740,6 +739,10 @@ function renderKnownTags(){
 }
 function renderCatalogueFilters(){
  if(catalogueFilterGames!==games){
+  // A peer can remove the final use of an active tag while the filter panel is closed.
+  for(const tag of selectedTags){
+    if(!games.some(game=>game.tags.includes(tag)))selectedTags.delete(tag);
+  }
   catalogueFilterGames=games;catalogueDataGames=null;catalogueFilterKey='';
   $('#tagFilterArea').hidden=!games.some(game=>game.tags.length);
   if(!$('#filterDetails').open){$('#tagFilters').replaceChildren();$('#tagMore').hidden=true;}
