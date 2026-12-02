@@ -13,23 +13,35 @@ const definitions={
  AbortError:['OPERATION_ABORTED','処理が中断されました。','保存中だった場合は、再保存の前に保存結果を確認してください。']
 };
 const domainCodes=new Set(['SETTINGS_SAVE_UNCONFIRMED','CONTENT_UPDATE_UNCONFIRMED','LIBRARY_ID_CHANGED','LIBRARY_INCOMPATIBLE','FOLDER_PERMISSION_CONTEXT','STALE_SAVE_CHOICE','DESKTOP_READ_FALLBACK_FAILED']);
-export function describeError(error){
+// Published support numbers are stable across versions.
+const numbers={
+ ACCESS_DENIED:1001,ACCESS_RESTRICTED:1002,FILE_NOT_FOUND:1003,READ_FAILED:1004,
+ WRITE_DENIED:1005,CONNECTION_FAILED:1006,RESPONSE_TIMEOUT:1007,STORAGE_UNAVAILABLE:1008,
+ FOLDER_PERMISSION_CONTEXT:1009,LIBRARY_ID_CHANGED:1010,LIBRARY_INCOMPATIBLE:1011,
+ DESKTOP_READ_FALLBACK_FAILED:1012,STORAGE_FULL:2001,SETTINGS_SAVE_UNCONFIRMED:2002,
+ CONTENT_UPDATE_UNCONFIRMED:2003,STALE_SAVE_CHOICE:2004,LOCAL_SAVE_FAILED:2005,
+ UPLOAD_LIMIT:3001,UPLOAD_TYPE:3002,SINGLE_FILE_LIMIT:3003,ENTRY_MISSING:3004,
+ ZIP_INVALID:3005,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
+ OPERATION_ABORTED:9001,OPERATION_FAILED:9999
+};
+export function describeError(error, fallback='OPERATION_FAILED'){
  const chain=[],seen=new Set();let current=error;
  while(current&&chain.length<8&&!seen.has(current)){
   seen.add(current);chain.push(current);current=current.cause;
  }
  // Uncertain writes must retain their verification instructions, even when
  // their underlying cause is an abort, quota error or disconnected device.
- const domain=chain.find(e=>domainCodes.has(e.code));
+ const domain=chain.find(e=>domainCodes.has(e.code)) || chain.find(e=>typeof e.code==="string" && Object.hasOwn(numbers,e.code));
  const named=chain.find(e=>Object.hasOwn(definitions,e.name));
  const selected=domain||named||error;
  const known=!domain&&Object.hasOwn(definitions,selected?.name)&&definitions[selected.name];
- const code=domain?.code||known?.[0]||'OPERATION_FAILED';
+ const code=domain?.code||known?.[0]||(Object.hasOwn(numbers,fallback)?fallback:'OPERATION_FAILED');
  const original=typeof error?.message==='string'?error.message:typeof error==='string'?error:'';
  // An outer operation error may explain what was preserved and how to retry.
  // Keep that context instead of replacing it with its low-level cause.
  const context=error!==named&&original?original:null;
  const message=domain?.message||context||(typeof named?.userMessage==='string'&&named.userMessage?named.userMessage:null)||(known?known[1]+' '+known[2]:original)||'操作を完了できませんでした。もう一度確認してください。';
  const details=chain.map(e=>(typeof e.name==='string'?e.name:'Error')+(typeof e.code==='string'?' / '+e.code:'')+'\n'+(typeof e.message==='string'?e.message:'')).join('\n原因：\n');
- return {code,message,details};
+ const number="GP-"+numbers[code];
+ return {code,number,message,display:message+"（エラー番号 "+number+"）",details};
 }

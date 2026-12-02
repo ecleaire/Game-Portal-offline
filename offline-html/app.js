@@ -88,7 +88,7 @@ async function recoverFolderConnection(){
       if(controller.signal.aborted)return;
       failedAutomaticConnection();
       if(error.name==='NotAllowedError'){folderRecovery=null;remembered=job.handle;$('#reconnect').hidden=false;syncStatus(reconnectHint);writeControls();return;}
-      if(!transientFolderError(error)){folderRecovery=null;syncPaused=true;compatibilityFailure(error);status(error.message);writeControls();}
+      if(!transientFolderError(error)){folderRecovery=null;syncPaused=true;compatibilityFailure(error);reportError(error);writeControls();}
     }
   })();
   try{await folderRecoveryPromise;}finally{folderRecoveryPromise=null;if(folderRecoveryAbort===controller)folderRecoveryAbort=null;nativeReadControls();}
@@ -121,12 +121,12 @@ let pyxelRuntime=null;
 function compatibilityFailure(error){
   if(error.code!=='LIBRARY_INCOMPATIBLE')return;
   compatibilityProblem=error.message;syncPaused=true;
-  $('#compatibilityNotice').textContent=error.message;$('#compatibilityNotice').hidden=false;
-  $('#compatibilityStatus').textContent=error.message;syncStatus(error.message);
-  if($('#player').open)$('#playerStatus').textContent=error.message;
+  $('#compatibilityNotice').textContent=numberedMessage(error);$('#compatibilityNotice').hidden=false;
+  $('#compatibilityStatus').textContent=numberedMessage(error);syncStatus(numberedMessage(error));
+  if($('#player').open)$('#playerStatus').textContent=numberedMessage(error);
 }
 function showLibraryCompatibility(info){
-  if(compatibilityProblem&&$('#playerStatus').textContent===compatibilityProblem)$('#playerStatus').textContent='互換性を確認しました。プレイ中のゲームは続けられます。';
+  if(compatibilityProblem&&$('#playerStatus').textContent===numberedMessage({code:'LIBRARY_INCOMPATIBLE',message:compatibilityProblem}))$('#playerStatus').textContent='互換性を確認しました。プレイ中のゲームは続けられます。';
   compatibilityProblem='';$('#compatibilityNotice').hidden=true;
   $('#compatibilityStatus').textContent=info?`このHTML：v${compatibilityTools.LAUNCHER_VERSION} ／ このフォルダーの必要版：v${info.minLauncherVersion} 以上（対応しています）`:'互換性情報は未設定です。追加・編集を有効にすると保存します。共有する全PCのHTMLを先に交換してください。';
 }
@@ -149,7 +149,7 @@ function pauseForLibraryIdentityChange(error){
   folderRecovery=null;
   syncPaused=true;
   $('#reconnect').hidden=false;
-  syncStatus(error.message);
+  syncStatus(numberedMessage(error));
 }
 async function requireLibraryConnection(forWrite=false,signal=null){
   if(forWrite&&launcherEdition==='player')throw new Error('ゲームの追加・変更はクリエイター版で行ってください。');
@@ -255,9 +255,12 @@ const status = message => {
     for(const node of document.querySelectorAll('#status,[data-dialog-status],#playerStatus'))if(node.textContent===message)node.textContent='';
   },message==='一覧を更新しました。'?10000:20000);
 };
+function numberedMessage(error, message=error.message, fallback){
+ return message+'（エラー番号 '+errorTools.describeError(error,fallback).number+'）';
+}
 function reportError(error){
- const info=errorTools.describeError(error);status(info.message);
- $('#operationErrorDetail').hidden=false;$('#operationErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.code+'\n'+info.details;
+ const info=errorTools.describeError(error);status(info.display);
+ $('#operationErrorDetail').hidden=false;$('#operationErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+info.details;
 }
 async function rememberedScope(scope){
   let record=await localState.cacheHandle(null,true,scope);
@@ -404,7 +407,7 @@ async function action(fn, reconnecting = false, prioritizePlay = false) {
     if(syncPromise){try{await syncPromise;}catch(error){if(!reconnecting)throw error;}}
     const result=await fn();status(typeof result==='string'?result:'');
   }
-  catch (e) { if(!reconnecting||!root)compatibilityFailure(e);pauseForLibraryIdentityChange(e);if(nativeBridge&&root?.nativeReadOnly&&transientFolderError(e))nativeRetry=true;queueFolderRecovery(e);if(remembered&&(['NotAllowedError','NotReadableError','NetworkError','InvalidStateError','TimeoutError'].includes(e.name)||['SETTINGS_SAVE_UNCONFIRMED','CONTENT_UPDATE_UNCONFIRMED'].includes(e.code)))$('#reconnect').hidden=false;reportError(e);if(e.code==='SETTINGS_SAVE_UNCONFIRMED'){if($('#player').open)$('#playerStatus').textContent=e.message;openSaveVerification();}if(e.code==='CONTENT_UPDATE_UNCONFIRMED'){contentTarget={...contentTarget,contentPending:true};if($('#player').open)$('#playerStatus').textContent=e.message;} }
+  catch (e) { if(!reconnecting||!root)compatibilityFailure(e);pauseForLibraryIdentityChange(e);if(nativeBridge&&root?.nativeReadOnly&&transientFolderError(e))nativeRetry=true;queueFolderRecovery(e);if(remembered&&(['NotAllowedError','NotReadableError','NetworkError','InvalidStateError','TimeoutError'].includes(e.name)||['SETTINGS_SAVE_UNCONFIRMED','CONTENT_UPDATE_UNCONFIRMED'].includes(e.code)))$('#reconnect').hidden=false;reportError(e);if(e.code==='SETTINGS_SAVE_UNCONFIRMED'){if($('#player').open)$('#playerStatus').textContent=errorTools.describeError(e).display;openSaveVerification();}if(e.code==='CONTENT_UPDATE_UNCONFIRMED'){contentTarget={...contentTarget,contentPending:true};if($('#player').open)$('#playerStatus').textContent=errorTools.describeError(e).display;} }
   finally { busy = false;document.body.setAttribute('aria-busy','false');document.body.classList.remove('working'); document.querySelectorAll('button').forEach(b => b.disabled = false);document.querySelectorAll('#post input,#updateContent input').forEach(input=>input.disabled=false);try{writeControls();}finally{if(actionCompletion===completion)actionCompletion=null;finishAction();} }
 }
 function writeAction(fn){
@@ -667,7 +670,7 @@ async function filterByGameTag(tag){
 }
 function gameTagButton(tag){
   const button=document.createElement('button');button.type='button';button.className='tag game-tag';button.textContent=tag;button.setAttribute('aria-label',tag+'で絞り込む');
-  button.onclick=event=>{event.stopPropagation();void filterByGameTag(tag).catch(error=>status(error.message));};return button;
+  button.onclick=event=>{event.stopPropagation();void filterByGameTag(tag).catch(error=>reportError(error));};return button;
 }
 const fittedTagWidths=new WeakMap();
 function fitCardTags(){
@@ -719,8 +722,8 @@ function toggleFavorite(button,game){
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
 $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset.size=size;requestAnimationFrame(fitCardTags);try{localStorage.setItem('game-portal.card-size',size);}catch{status('表示サイズはこの画面に適用しました。このPCへの記憶はできませんでした。');}};
-$('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGames').value='played';else if($('#sortGames').value==='played')$('#sortGames').value='name-asc';renderLimit=cardBatch;render().catch(e=>status(e.message));};
-window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>status(e.message));}});
+$('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGames').value='played';else if($('#sortGames').value==='played')$('#sortGames').value='name-asc';renderLimit=cardBatch;render().catch(e=>reportError(e));};
+window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';}
 $('#retryLocalSave').onclick=()=>action(async()=>{if(!await flushSave())return '保存できませんでした。空き容量を確認して再試行してください。';return 'このPCにセーブを保存しました。';});
 function loadingStage(task,name,active=true){
@@ -765,15 +768,15 @@ function renderCatalogueFilters(){
   if(query&&!tag.normalize('NFKC').toLocaleLowerCase().includes(query)||category&&(tagCategoryByName.get(tag)||'マイタグ')!==category)continue;
   if(++matching>tagLimit)continue;
   const button=previousTags.get(tag)||document.createElement('button');button.type='button';button.className='tag'+(selectedTags.has(tag)?' active':'');button.textContent=tag+' '+catalogueTagCounts.get(tag);button.setAttribute('aria-label',tag);button.setAttribute('aria-pressed',String(selectedTags.has(tag)));
-  button.onclick=()=>{selectedTags.has(tag)?selectedTags.delete(tag):selectedTags.add(tag);render().catch(error=>status(error.message));};visibleTags.push(button);
+  button.onclick=()=>{selectedTags.has(tag)?selectedTags.delete(tag):selectedTags.add(tag);render().catch(error=>reportError(error));};visibleTags.push(button);
  }
  const wanted=new Set(visibleTags);for(const button of [...$('#tagFilters').children])if(!wanted.has(button))button.remove();
  visibleTags.forEach((button,index)=>{const current=$('#tagFilters').children[index];if(current!==button)$('#tagFilters').insertBefore(button,current||null);});
  $('#tagFilterSummary').textContent=`${catalogueTags.length}タグ中 ${matching}件`+(matching>tagLimit?`・先頭${tagLimit}件を表示`:'');$('#tagMore').hidden=matching<=tagLimit;
  catalogueFilterKey=key;
 }
-$('#filterDetails').addEventListener('toggle',()=>{if($('#filterDetails').open)render().catch(error=>status(error.message));});
-$('#tagMore').onclick=()=>{tagLimit+=120;render().catch(error=>status(error.message));};
+$('#filterDetails').addEventListener('toggle',()=>{if($('#filterDetails').open)render().catch(error=>reportError(error));});
+$('#tagMore').onclick=()=>{tagLimit+=120;render().catch(error=>reportError(error));};
 function showCardImage(cover,src){
   const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=src;cover.replaceChildren(img);
 }
@@ -979,8 +982,8 @@ async function flushSave() {
       const pending = pendingSave; pendingSave = null;
       try { showLocalSave('saving','未保存：このPCに保存しています…');await localState.writeLocalSave(pending.libraryId, pending.id, pending.data);if(!pendingSave)showLocalSave('saved','このPCに保存済み'); }
       catch (error) {
-        if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error).message+' 画面を閉じずに保存を再試行してください。');
-        $('#playerStatus').textContent = 'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + error.message;
+        if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
+        $('#playerStatus').textContent = 'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + numberedMessage(error,error.message,'LOCAL_SAVE_FAILED');
         return false;
       }
     }
@@ -1045,7 +1048,7 @@ async function playGame(game,{refreshFirst=false}={}){
   openedGame=game;$('#frame').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;task.game=latest;}await loadGame(game,task);}
-  catch(error){if(task.cancelled)return;if(gameLoading===task)$('#loadStage').hidden=true;if(!wasOpen&&!task.presented){$('#player').close();openedGame=null;}if($('#player').open&&openedGame?.path===game.path){$('#playerStatus').textContent=error.message;$('#retryPlaying').hidden=false;}throw error;}
+  catch(error){if(task.cancelled)return;if(gameLoading===task)$('#loadStage').hidden=true;if(!wasOpen&&!task.presented){$('#player').close();openedGame=null;}if($('#player').open&&openedGame?.path===game.path){$('#playerStatus').textContent=numberedMessage(error);$('#retryPlaying').hidden=false;}throw error;}
   finally{if(gameLoading===task&&!stopGame){gameLoading=null;updateGameLoadControls();}}
 }
 async function loadGame(game,task) {
@@ -1063,7 +1066,7 @@ async function loadGame(game,task) {
       const id=await library.ensureLibraryId(folder);if(root!==folder||playRevision!==requested)return;
       localLibrary=id;await refresh();if(playRevision!==requested)return;
       game=games.find(item=>item.path===path);if(!game)throw new Error('ゲームが移動・削除されています。一覧を更新してください。');
-    }catch(error){if(playRevision===requested&&$('#player').open){$('#playerStatus').textContent=error.message;$('#retryPlaying').hidden=false;}throw error;}
+    }catch(error){if(playRevision===requested&&$('#player').open){$('#playerStatus').textContent=numberedMessage(error);$('#retryPlaying').hidden=false;}throw error;}
   }
   if(!localLibrary||game.settingsError){
     if(!await flushSave()||playRevision!==requested)return;stopPlayer(true);openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;$('#player').showModal();updatePlayerInfo();
@@ -1121,11 +1124,11 @@ async function loadGame(game,task) {
     stopGame = player.startPlayer(frame, options, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;$('#loadStage').hidden=true;if(firstReady)void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
-      if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=String(message.message).slice(0,500);$('#retryPlaying').hidden=false;}
+      if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
     });
-  } catch (e) { $('#loadStage').hidden=true;if(activePlay!==session)return;stopPlayer();if(task.cancelled)return;$('#playerStatus').textContent='ゲームを開けませんでした。接続・作品のファイルを確認して再試行してください：'+e.message;$('#retryPlaying').hidden=false;throw new Error($('#playerStatus').textContent); }
+  } catch (e) { $('#loadStage').hidden=true;if(activePlay!==session)return;stopPlayer();if(task.cancelled)return;$('#playerStatus').textContent='ゲームを開けませんでした。接続・作品のファイルを確認して再試行してください：'+e.message;$('#retryPlaying').hidden=false;throw new Error($('#playerStatus').textContent,{cause:e}); }
   finally{loading=false;if(releaseRequested)unlock();}
 }
 
@@ -1134,8 +1137,8 @@ $('#reloadPlaying').onclick=reloadPlayer;
 $('#nativeLaunch').onclick=()=>action(async()=>{
   await requireLibraryConnection();if(openedGame?.kind!=='exe'||openedGame.settingsError)throw new Error('ゲームの設定を確認してください。');
   const launchedGame=openedGame,launchedLibrary=localLibrary;
-  try{await nativeTools.launchNative(nativeBridge,launchedLibrary,launchedGame,compatibilityTools.LAUNCHER_VERSION);$('#playerStatus').textContent='Windowsの別ウィンドウで起動しました。';void changeGameView(launchedGame,{played:true},launchedLibrary).catch(error=>status(error.message));}
-  catch(error){$('#playerStatus').textContent='EXEを起動できませんでした。起動補助とWindowsのアクセス許可を確認してください：'+error.message;throw new Error($('#playerStatus').textContent);}
+  try{await nativeTools.launchNative(nativeBridge,launchedLibrary,launchedGame,compatibilityTools.LAUNCHER_VERSION);$('#playerStatus').textContent='Windowsの別ウィンドウで起動しました。';void changeGameView(launchedGame,{played:true},launchedLibrary).catch(error=>reportError(error));}
+  catch(error){$('#playerStatus').textContent='EXEを起動できませんでした。起動補助とWindowsのアクセス許可を確認してください：'+error.message;throw new Error($('#playerStatus').textContent,{cause:error});}
 },false,true);
 const helpTopics=[...document.querySelectorAll('.help-index [data-help-topic]')];
 function markHelpTopic(id){for(const button of helpTopics){if(button.dataset.helpTopic===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');}}
@@ -1164,7 +1167,7 @@ $('#homeLink').onclick=event=>{
 };
 $('#setupFolder').onclick = () => (remembered||nativeRetry)&&!$('#reconnect').hidden?$('#reconnect').onclick():$('#chooseFolder').onclick();
 function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBatch;$('#search').value='';$('#tagSearch').value='';$('#tagCategory').value='';selectedTags.clear();$('#searchScope').value='all';$('#kindFilter').value='';$('#environmentFilter').value='';$('#tagMatch').value='all';$('#sortGames').value='name-asc';$('#libraryView').value='all'; }
-$('#clearFilters').onclick = () => { resetSearch();render().catch(e => status(e.message));$('#search').focus(); };
+$('#clearFilters').onclick = () => { resetSearch();render().catch(e => reportError(e));$('#search').focus(); };
 $('#emptyReset').onclick=()=>$('#clearFilters').click();
 $('#emptyPost').onclick=()=>$('#postButton').click();
 function renderActiveFilters(){
@@ -1179,11 +1182,11 @@ function renderActiveFilters(){
   $('#filterCount').textContent=filters.length?`条件 ${filters.length}件`:'';
   $('#activeFilters').hidden=!filters.length;$('#activeFilters').replaceChildren();
   for(const text of [$('#search').value.trim()&&$('#searchScope').value==='all'?'検索対象：すべて':'',selectedTags.size&&$('#tagMatch').value==='all'?'タグ条件：すべて一致':''].filter(Boolean)){const span=document.createElement('span');span.className='filter-context';span.textContent=text;$('#activeFilters').append(span);}
-  for(const [label,clear]of filters){const b=document.createElement('button');b.className='filter-chip';b.textContent=label+' ×';b.setAttribute('aria-label',label+'を解除');b.onclick=()=>{clear();render().catch(e=>status(e.message));$('#search').focus();};$('#activeFilters').append(b);}
+  for(const [label,clear]of filters){const b=document.createElement('button');b.className='filter-chip';b.textContent=label+' ×';b.setAttribute('aria-label',label+'を解除');b.onclick=()=>{clear();render().catch(e=>reportError(e));$('#search').focus();};$('#activeFilters').append(b);}
 }
-for(const id of ['searchScope','kindFilter','environmentFilter','tagMatch','sortGames'])$('#'+id).onchange=()=>render().catch(e=>status(e.message));
+for(const id of ['searchScope','kindFilter','environmentFilter','tagMatch','sortGames'])$('#'+id).onchange=()=>render().catch(e=>reportError(e));
 function folderErrorDetail(error){
- $('#folderSelectionError').hidden=false;$('#folderSelectionError').open=false;$('#folderSelectionErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+errorTools.describeError(error).code+'\n'+errorTools.describeError(error).details;
+ $('#folderSelectionError').hidden=false;$('#folderSelectionError').open=false;$('#folderSelectionErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+errorTools.describeError(error).number+' / '+errorTools.describeError(error).code+'\n'+errorTools.describeError(error).details;
 }
 function requestFolderPermission(handle,mode){
  const restricted=error=>error?.name==='SecurityError';
@@ -1215,8 +1218,8 @@ function openFolderSelection(selection) {
       $('#folderSelectionHelp').open=true;
       if(!$('#settings').open)$('#settings').showModal();
       folderErrorDetail(error);
-      if(error.name==='AbortError')throw new Error('フォルダー選択が完了しませんでした。選び直すか、下の枠へ保存先フォルダーをドラッグしてください。');
-      if(error.name==='SecurityError'||error.name==='NotAllowedError')throw new Error('Chromeがフォルダーへのアクセスを許可しませんでした。ChromeでHTMLを直接開き、ゲーム専用フォルダーを選ぶか、下の枠へドラッグしてください。');
+      if(error.name==='AbortError')throw new Error('フォルダー選択が完了しませんでした。選び直すか、下の枠へ保存先フォルダーをドラッグしてください。',{cause:error});
+      if(error.name==='SecurityError'||error.name==='NotAllowedError')throw new Error('Chromeがフォルダーへのアクセスを許可しませんでした。ChromeでHTMLを直接開き、ゲーム専用フォルダーを選ぶか、下の枠へドラッグしてください。',{cause:error});
       throw error;
     }
     if(!handle||handle.kind!=='directory')throw new Error('ファイルではなく、ゲームを保管しているフォルダーを1つドラッグしてください。');
@@ -1312,10 +1315,10 @@ $('#search').oninput = () => {
   clearTimeout(searchTimer);
   renderReadAbort?.abort();
   renderLimit=cardBatch;
-  searchTimer=setTimeout(()=>render().catch(e=>status(e.message)),100);
+  searchTimer=setTimeout(()=>render().catch(e=>reportError(e)),100);
 };
-$('#tagSearch').oninput=()=>{tagLimit=120;render().catch(e=>status(e.message));};$('#tagCategory').onchange=()=>{tagLimit=120;render().catch(e=>status(e.message));};
-$('#loadMore').onclick=()=>{renderLimit+=cardBatch;render().catch(e=>status(e.message));};
+$('#tagSearch').oninput=()=>{tagLimit=120;render().catch(e=>reportError(e));};$('#tagCategory').onchange=()=>{tagLimit=120;render().catch(e=>reportError(e));};
+$('#loadMore').onclick=()=>{renderLimit+=cardBatch;render().catch(e=>reportError(e));};
 function updatePostSelection() {
   const bytes=postSelection.reduce((sum,file)=>sum+file.size,0);
   $('#postSummary').hidden=!postSelection.length;$('#postCheck').hidden=!postSelection.length;$('#postDetails').hidden=!postSelection.length;
@@ -1337,7 +1340,7 @@ for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event =
   postSelection=selected;postCheck=null;$('#postTechnicalCheck').textContent='';$(id==='postFiles'?'#postDirectory':'#postFiles').value='';updatePostSelection();
   const revision=++postCheckRevision;$('#postCheck').textContent='ファイルを確認しています…';
   $('#postWarnings').hidden=true;
-  improvements.checkUpload(selected,library,preview,maintenance.localResources).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=error.message;updatePostSelection();});
+  improvements.checkUpload(selected,library,preview,maintenance.localResources).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
 };
 $('#post').addEventListener('close',()=>{postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
 $('#updatePlaying').onclick=()=>{
@@ -1353,7 +1356,7 @@ for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
   contentPreflight(files,library,preview).then(result=>{
     if(revision!==contentCheckRevision)return;contentCheck={valid:true,...result};$('#updateCheck').textContent=`チェック完了：${result.entry} / ${result.count}ファイル / ${(result.bytes/1024/1024).toFixed(2)}MB`;
     const warnings=[...result.external,...result.unverified];$('#updateWarningList').replaceChildren(...warnings.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));$('#updateWarnings').hidden=!warnings.length;contentControls();
-  }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=error.message;contentControls();});
+  }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=errorTools.describeError(error).display;contentControls();});
 };
 $('#updateContent').addEventListener('close',()=>{contentCheckRevision++;contentCheck=null;contentSelection=[];});
 async function withStoppedSave(game,operation){
@@ -1470,7 +1473,7 @@ $('#help').addEventListener('close', () => {
 $('#fullscreen').onclick = () => {
   const frame = $('#frame');
   frame.focus({preventScroll:true});
-  frame.requestFullscreen().catch(e => { $('#playerStatus').textContent = e.message; });
+  frame.requestFullscreen().catch(e => { $('#playerStatus').textContent = errorTools.describeError(e,'FULLSCREEN_FAILED').display; });
 };
 function initialized() { if(connectionError)status(connectionError);starting = false; document.querySelectorAll('button').forEach(button => { button.disabled = false; }); writeControls(); document.documentElement.dataset.ready = 'true'; }
 if (!window.showDirectoryPicker&&!nativeBridge) { status('このブラウザーはフォルダーへの保存に対応していません。PC版Google Chromeを使用してください。'); initialized(); }
@@ -1635,7 +1638,7 @@ $('#restoreHistory').onclick=()=>writeAction(async()=>{
 });
 $('#captureButton').onclick=()=>action(async()=>{
   const session=activePlay;if(!editingEnabled || !session || !stopGame)throw new Error('追加・編集を有効にしてからゲームを起動してください。');
-  let data;try { data=await stopGame.capture(); } catch(error) { $('#playerStatus').textContent=error.message;throw error; }
+  let data;try { data=await stopGame.capture(); } catch(error) { $('#playerStatus').textContent=numberedMessage(error);throw error; }
   if(activePlay!==session)throw new Error('ゲームが切り替わったため撮影を中止しました。');
   capturedImage={session,data};$('#capturePreview').src=data;$('#capture').showModal();
 });
@@ -1738,7 +1741,7 @@ $('#exportSharedLauncher').onclick=()=>action(async()=>{
   return '共有用HTMLを保存しました。別PCでは初回だけ案内されたフォルダーを選んでください。';
 });
 
-function editingAccessError(error){status(error.message);if($('#player').open)$('#playerStatus').textContent=error.message;}
+function editingAccessError(error){reportError(error);if($('#player').open)$('#playerStatus').textContent=numberedMessage(error);}
 for(const id of ['postButton','editPlaying','updatePlaying']){
   const button=$('#'+id),proceed=button.onclick;let permissionPending=false;
   button.onclick=()=>{

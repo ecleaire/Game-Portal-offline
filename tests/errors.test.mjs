@@ -42,3 +42,12 @@ test('operation-level preservation and recovery instructions survive nested stor
   const info=describeError(error);assert.equal(info.message,error.message);assert.notEqual(info.code,'OPERATION_FAILED');assert.match(info.details,new RegExp(name));
  }
 });
+
+test('support numbers preserve distinctions and prioritize uncertain commits',()=>{
+ const info=describeError({code:'SETTINGS_SAVE_UNCONFIRMED',message:'保存結果を確認',cause:new DOMException('Lost','NetworkError')});
+ assert.equal(info.number,'GP-2002');assert.match(info.display,/保存結果を確認.*GP-2002/);
+ assert.equal(describeError(new DOMException('Lost','NetworkError')).number,'GP-1006');
+ assert.equal(describeError(new Error('Unknown')).number,'GP-9999');
+ assert.equal(describeError('Runtime','PLAYER_RUNTIME').number,'GP-4001');
+ assert.equal(describeError({code:'UPLOAD_TYPE',message:'形式を確認'}).number,'GP-3002');
+});
