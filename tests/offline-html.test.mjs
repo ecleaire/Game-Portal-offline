@@ -517,6 +517,35 @@ test('a damaged selector keeps pending confirmation accessible and confirmation 
 });
 
 
+test('an independent initializer keeps its library ID when another writer is staging',async()=>{
+  const peerId='b'.repeat(32),peerRecord=JSON.stringify({schema:1,id:peerId});
+  const m=memoryFolder({write(name){
+    if(name==='library-id.json')m.folders.get('.gameportal').files.set(name,peerRecord);
+  }});
+  assert.equal(await ensureLibraryId(m.root),peerId);
+  assert.equal(m.folders.get('.gameportal').files.get('library-id.json'),peerRecord);
+});
+test('reconnecting a known library does not initialize a replacement directory',async()=>{
+  const m=memoryFolder();
+  await assert.rejects(ensureLibraryId(m.root,'a'.repeat(32)),err=>err.code==='LIBRARY_ID_CHANGED');
+  assert.equal(m.folders.size,0);
+});
+test('staged compatibility upgrades preserve peer requirements and abort on disconnect',async()=>{
+  for(const disconnect of [false,true]){
+    const hooks={},m=memoryFolder(hooks);
+    const initial=await ensureCompatibility(m.root);
+    const files=m.folders.get('.gameportal').files,original=files.get('compatibility.json');
+    const peer=JSON.stringify({...initial,minLauncherVersion:'99.0.0',peer:'keep'});
+    hooks.write=name=>{
+      if(name!=='compatibility.json')return;
+      if(disconnect)hooks.read=()=>{throw new DOMException('Disconnected','NetworkError');};
+      else files.set(name,peer);
+    };
+    await assert.rejects(ensureCompatibility(m.root,{extendedTags:true}),err=>
+      disconnect?err.name==='NetworkError':err.code==='LIBRARY_INCOMPATIBLE');
+    assert.equal(files.get('compatibility.json'),disconnect?original:peer);
+  }
+});
 test('compatibility reads legacy libraries without writes and initializes a verified minimum only on editing',async()=>{
   let writes=0;const m=memoryFolder({write:()=>writes++});
   assert.equal(await checkCompatibility(m.root),null);assert.equal(m.folders.size,0);assert.equal(writes,0);

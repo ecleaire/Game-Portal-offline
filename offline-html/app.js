@@ -603,6 +603,11 @@ $('#edit').addEventListener('close',()=>{editImageRevision++;resetCropState();})
 async function connect(handle,request=false,restoring=false,shared=false,signal=null,options={}){
   try{return await connectFolder(handle,request,restoring,shared,signal,options);}
   catch(error){
+    if(error.code==='LIBRARY_ID_CHANGED'&&root&&handle!==root){
+      const current=root;
+      const same=await readTasks.readWithSignal(()=>current.isSameEntry(handle),signal).catch(()=>false);
+      if(!same||root!==current)throw new Error(error.message,{cause:error});
+    }
     if(error.code==='LIBRARY_INCOMPATIBLE'&&!signal?.aborted){
       const current=root;
       const sameFolder=!current||current===handle||await readTasks.readWithSignal(()=>current.isSameEntry(handle),signal).catch(()=>false);
@@ -638,8 +643,9 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   if (!await flushSave()) throw new Error('このPCへのセーブを完了してからフォルダーを切り替えてください。');
   signal?.throwIfAborted();
   // Timed automatic restoration is read-only; initialization remains an explicit connection operation.
-  const nextLocalLibrary = initialize ? await library.ensureLibraryId(handle) : scannedLibrary;
+  const nextLocalLibrary = initialize ? await library.ensureLibraryId(handle,scannedLibrary) : scannedLibrary;
   const info=await read(()=>compatibilityTools.checkCompatibility(handle));
+  if(await read(()=>library.loadLibraryId(handle))!==nextLocalLibrary)throw libraryIdentityError();
   signal?.throwIfAborted();
   if(scannedLibrary&&scannedLibrary!==nextLocalLibrary){
     if(handle===root)throw libraryIdentityError();
