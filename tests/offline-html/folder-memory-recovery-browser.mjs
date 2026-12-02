@@ -12,6 +12,24 @@ try{
  await page.evaluate(async()=>{const opfs=await navigator.storage.getDirectory();for(const name of ['Alpha','Beta']){const dir=await opfs.getDirectoryHandle(name,{create:true});await library.ensureLibraryId(dir);await library.writeFile(dir,'Game.html','<h1>'+name+'</h1>');}});
  const choose=async name=>{await page.bringToFront();await page.evaluate(name=>{window.showDirectoryPicker=async()=>await(await navigator.storage.getDirectory()).getDirectoryHandle(name);},name);await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();try{await page.waitForFunction(()=>!busy,null,{timeout:15000});}catch(cause){const state=await page.evaluate(()=>({busy,status:document.querySelector('#status').textContent,blocked:folderMemoryBlocked})).catch(()=>null);throw new Error('Folder selection stalled '+name+': '+JSON.stringify(state)+' / errors: '+errors.join('; ')+' / cause: '+String(cause?.message||cause).slice(-1800),{cause});}await expect(page.locator('#folderName')).toHaveText(name);};
  await choose('Alpha');await choose('Beta');await choose('Alpha');const alphaId=await page.evaluate(()=>localLibrary);await page.evaluate(()=>localState.writeLocalSave(localLibrary,'d'.repeat(32),{keep:'saved progress'}));
+
+ const result=await page.evaluate(async()=>{
+   const originalRoot=root,oldId=localLibrary,opfs=await navigator.storage.getDirectory();
+   const beta=await opfs.getDirectoryHandle('Beta'),marker='.gameportal/library-id.json';
+   const betaId=await library.loadLibraryId(beta),flush=flushSave;
+   let code;
+   try{
+     flushSave=async()=>{
+       await library.writeFile(beta,marker,JSON.stringify({schema:1,id:'c'.repeat(32)}));
+       return true;
+     };
+     await connect(beta,false,true,false,null,{expectedLibrary:betaId,readOnlySelection:true});
+   }catch(error){code=errorTools.describeError(error).code;}
+   finally{flushSave=flush;await library.writeFile(beta,marker,JSON.stringify({schema:1,id:betaId}));}
+   return {code,same:root===originalRoot&&localLibrary===oldId,active:document.querySelector('#folderName').textContent,paused:syncPaused};
+ });
+ assert.deepEqual(result,{code:'LIBRARY_ID_CHANGED',same:true,active:'Alpha',paused:false});
+ console.log('PASS: changed target at final adoption refused; original folder remains connected.');
  // Abort asynchronously before publishing a handle, without serializing a
  // transient token into an intentionally aborted native write. Only the old
  // DB fails; recovery still serializes and restores the real handle.
