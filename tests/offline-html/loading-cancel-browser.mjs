@@ -10,8 +10,37 @@ try{
  context=await chromium.launchPersistentContext(profile,{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined,headless:true});const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await context.addInitScript(()=>{if(window!==top)return;Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>2});FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';FileSystemDirectoryHandle.prototype.requestPermission=async()=> 'granted';});
  await page.clock.install();await page.goto('http://127.0.0.1:'+server.address().port);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});
- await page.evaluate(async()=>{const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('Library',{create:true});await library.writeFile(folder,'First.html','<h1>First</h1>');await library.writeFile(folder,'Second.html','<h1>Second</h1>');window.showDirectoryPicker=async()=>folder;});await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
+ await page.evaluate(async()=>{
+  const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('Library',{create:true});
+  for(const title of ['First','Second']){
+   await library.writeFile(folder,title+'.html','<h1>'+title+'</h1><button onclick="this.textContent=\'Played\'">Start</button>');
+  }
+  window.showDirectoryPicker=async()=>folder;
+ });await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
  const first=()=>page.locator('.game-title-link').filter({hasText:'First'}),second=()=>page.locator('.game-title-link').filter({hasText:'Second'});
+ // Exercise actual input inside each game and preserve the filtered list across repeated returns.
+ for(const title of ['Second','First','Second']){
+  const search=page.locator('#search');
+  await search.fill(title);
+  await page.clock.fastForward(500);
+  const visibleTitles=page.locator('.game-title-link:visible');
+  await expect(visibleTitles).toHaveCount(1);
+  await expect(visibleTitles).toContainText(title);
+  await visibleTitles.press('Enter');
+  const game=page.frameLocator('#frame');
+  await expect(game.locator('h1')).toHaveText(title);
+  const start=game.getByRole('button',{name:'Start'});
+  await start.click();
+  await expect(game.getByRole('button',{name:'Played'})).toBeVisible();
+  await page.locator('#closePlayer').click();
+  await page.waitForFunction(()=>!closingPlayer&&!busy);
+  await expect(page.locator('#player')).toBeHidden();
+  await expect(search).toHaveValue(title);
+  await expect(visibleTitles).toContainText(title);
+ }
+ await page.locator('#search').fill('');
+ await page.clock.fastForward(500);
+ await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
  // Stop unresolved filesystem reads, archive expansion and compatibility checks, then play another game.
  for(const stage of ['entry','bytes','archive','compatibility'])for(const fail of [false,true]){
