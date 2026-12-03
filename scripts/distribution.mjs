@@ -28,7 +28,19 @@ export function helperEntrypoints(role){
    'echo Extract the entire ZIP and keep all files in their original folders.',
    'pause','exit /b 1',''
   ].join('\r\n')],
-  ...['MAC','MOJAVE'].map(suffix=>[suffix==='MAC'?'Macで起動.command':'古いMacで起動.command','#!/bin/'+(suffix==='MAC'?'zsh':'bash')+'\ncd -- "$(dirname -- "$0")" || exit 1\n./_runtime/GAME-PORTAL-'+suffix+' --html "../'+html+'"\nresult=$?\nif [ "$result" -ne 0 ]; then\n  printf "\\n起動できませんでした。上の案内を確認してください。Enterで閉じます。\\n"\n  read -r\nfi\nexit "$result"\n'])
+  ...['MAC','MOJAVE'].map(suffix=>[suffix==='MAC'?'Macで起動.command':'古いMacで起動.command',[
+   '#!/bin/'+(suffix==='MAC'?'zsh':'bash'),
+   'cd -- "$(dirname -- "$0")" || exit 1',
+   'html="../'+html+'"','helper="./_runtime/GAME-PORTAL-'+suffix+'"',
+   'result=1',
+   'if [ ! -f "$html" ] || [ ! -r "$html" ]; then',
+   '  printf "HTMLを読み込めません: %s\\n" "$html" >&2',
+   'elif [ ! -f "$helper" ] || [ ! -x "$helper" ]; then',
+   '  printf "起動補助を実行できません: %s\\n" "$helper" >&2',
+   'else','  "$helper" --html "$html"','  result=$?','  [ "$result" -eq 0 ] && exit 0','fi',
+   'printf "ZIP全体をMacで展開し、元のフォルダー構成で開いてください。\\n" >&2',
+   'if [ -t 0 ]; then','  printf "Enterで閉じます。\\n" >&2','  IFS= read -r reply','fi','exit "$result"',''
+  ].join('\n')])
  ];
 }
 const defaultRoot=resolve(import.meta.dirname,'..');

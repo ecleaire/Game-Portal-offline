@@ -32,6 +32,19 @@ try{
      }),error=>error.status===1&&error.stdout.toString().includes(basename(missing))&&error.stdout.toString().includes('Extract the entire ZIP'));
      if(missing!==executable)await writeFile(missing,'fixture');
     }
+   }else{
+    const shell=name.startsWith('古い')?'/bin/bash':'/bin/zsh';
+    const entry=join(folder,'..',html);
+    await rm(result);
+    for(const state of ['missing-html','not-executable','missing-helper']){
+     if(state==='missing-html')await rm(entry);
+     if(state==='not-executable')await chmod(executable,0o644);
+     if(state==='missing-helper')await rm(executable);
+     assert.throws(()=>execFileSync(shell,[launcher],{stdio:'pipe',timeout:5000}),error=>
+      error.status===1&&error.stderr.toString().includes(state==='missing-html'?html:basename(executable))&&error.stderr.toString().includes('ZIP全体'));
+     await assert.rejects(readFile(result),{code:'ENOENT'});
+     if(state==='missing-html')await writeFile(entry,'fixture');
+    }
    }
   }
  }
