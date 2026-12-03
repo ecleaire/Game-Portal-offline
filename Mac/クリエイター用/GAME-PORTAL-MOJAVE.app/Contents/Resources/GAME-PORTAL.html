@@ -176,7 +176,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 [data-performance=low] .cover{background:var(--panel)}
 [data-performance=low] dialog{box-shadow:none}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.22</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.23</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -418,33 +418,47 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   signal?.throwIfAborted();
   const archive = buffer instanceof Blob ? buffer : null;
   if (archive && (archive.size > MAX_ZIP || archive.size < 22)) throw new Error('invalid_preview');
-  const data = new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
+  const ranged = fileBacked && archive && archive.size >= 1024 * 1024;
+  const data = ranged ? null : new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
   signal?.throwIfAborted();
-  if (data.length > MAX_ZIP || data.length < 22) throw new Error('invalid_preview');
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const length = archive ? archive.size : data.length;
+  if (length > MAX_ZIP || length < 22) throw new Error('invalid_preview');
+  const tailStart = ranged ? Math.max(0,length-65557) : 0;
+  const tail = data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
+  signal?.throwIfAborted();
+  let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
   let end = -1;
-  for (let at = data.length - 22; at >= Math.max(0, data.length - 65557); at--) {
+  for (let at = tail.length - 22; at >= Math.max(0, tail.length - 65557); at--) {
     if (u32(at) === 0x06054b50) { end = at; break; }
   }
   if (end < 0) throw new Error('invalid_preview');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
-  if (count > MAX_ENTRIES || centralOffset + centralSize > end) throw new Error('invalid_preview');
-  const entries = []; const names = new Set(); let at = centralOffset, total = 0;
+  if (count > MAX_ENTRIES || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
+    : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
+  signal?.throwIfAborted();
+  view = new DataView(directory.buffer,directory.byteOffset,directory.byteLength);
+  const entries = []; const names = new Set(); let at = 0, total = 0;
   for (let n = 0; n < count; n++) {
-    if (at + 46 > end || u32(at) !== 0x02014b50) throw new Error('invalid_preview');
+    if (at + 46 > directory.length || u32(at) !== 0x02014b50) throw new Error('invalid_preview');
     const flags = u16(at + 8), method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24);
     const nameLength = u16(at + 28), extraLength = u16(at + 30), commentLength = u16(at + 32), local = u32(at + 42);
     const next = at + 46 + nameLength + extraLength + commentLength;
-    if (next > end || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
-    const name = decoder.decode(data.subarray(at + 46, at + 46 + nameLength));
+    if (next > directory.length || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
+    const name = decoder.decode(directory.subarray(at + 46, at + 46 + nameLength));
     at = next;
     if (name.endsWith('/')) continue;
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
-    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset || u32(local) !== 0x04034b50) throw new Error('invalid_preview');
-    const start = local + 30 + u16(local + 26) + u16(local + 28);
+    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset) throw new Error('invalid_preview');
+    const header = local>=tailStart ? tail.subarray(local-tailStart,local-tailStart+30)
+      : new Uint8Array(await archive.slice(local,local+30).arrayBuffer());
+    signal?.throwIfAborted();
+    const localView = new DataView(header.buffer,header.byteOffset,header.byteLength);
+    if(localView.getUint32(0,true)!==0x04034b50) throw new Error('invalid_preview');
+    const start = local + 30 + localView.getUint16(26,true) + localView.getUint16(28,true);
     if (start + packed > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, start, packed });
@@ -463,7 +477,7 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
       const raw = backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed);
       try {
-        if (entry.method === 0) contents[index] = asset ? raw : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
+        if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal);
         else contents[index] = await inflate(raw, entry.size,signal);
         signal?.throwIfAborted();onProgress(++completed,entries.length);
@@ -651,7 +665,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.22';
+const LAUNCHER_VERSION = '0.27.23';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
