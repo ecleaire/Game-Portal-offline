@@ -792,6 +792,24 @@ test('playing a large stored ZIP reads only headers and HTML before handing off 
  const invalid=new Blob([new Uint8Array(4),commented.slice(4)]);
  await assert.rejects(unpackPrivateZip(invalid,undefined,{fileBacked:true}),/invalid_preview/);
 });
+test('playing ZIPs batches adjacent asset headers and preserves every file',async()=>{
+ const small=Array.from({length:240},(_,i)=>new File([Uint8Array.of(i)],'sprite-'+i+'.bin'));
+ const large=(await import('node:crypto')).randomBytes(2*1024*1024);
+ const archive=await packageWebFiles([new File(['<main/>'],'index.html'),...small,new File([large],'game.pck')]);
+ const input=new Blob([archive]);
+ let reads=0,bytes=0;
+ input.arrayBuffer=()=>assert.fail('whole ZIP read');
+ input.slice=(...args)=>{
+  const part=Blob.prototype.slice.apply(input,args);
+  part.arrayBuffer=()=>{reads++;bytes+=part.size;return Blob.prototype.arrayBuffer.call(part);};
+  return part;
+ };
+ const files=await unpackPrivateZip(input,undefined,{fileBacked:true});
+ assert(reads<=4,'expected grouped header reads, got '+reads);
+ assert(bytes<90*1024);
+ assert.deepEqual([...files.keys()],['index.html',...small.map(f=>f.name),'game.pck']);
+ for(let i=0;i<small.length;i++)assert.equal(new Uint8Array(await files.get(small[i].name).arrayBuffer())[0],i);
+});
 test('playing ZIPs keeps large binary assets in Blob storage and checks streamed sizes',async()=>{
  const {deflateRawSync}=await import('node:zlib');
  const body='<h1>Offline ZIP</h1>',asset=Buffer.alloc(2*1024*1024,57),stored=Buffer.from([0,1,2,255]);

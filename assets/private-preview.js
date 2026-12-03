@@ -131,15 +131,31 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
     total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset) throw new Error('invalid_preview');
-    const header = local>=tailStart ? tail.subarray(local-tailStart,local-tailStart+30)
-      : new Uint8Array(await archive.slice(local,local+30).arrayBuffer());
-    signal?.throwIfAborted();
-    const localView = new DataView(header.buffer,header.byteOffset,header.byteLength);
-    if(localView.getUint32(0,true)!==0x04034b50) throw new Error('invalid_preview');
-    const start = local + 30 + localView.getUint16(26,true) + localView.getUint16(28,true);
-    if (start + packed > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
-    entries.push({ name, method, size, start, packed });
+    entries.push({ name, method, size, local, packed });
+  }
+  // Read nearby local headers together, preserving directory order for playback.
+  const physical = ranged ? [...entries].sort((a,b)=>a.local-b.local) : entries;
+  for(let i=0;i<physical.length;){
+    const first=physical[i].local;
+    let start=first, endIndex=i+1, bytes;
+    if(first>=tailStart){
+      start=tailStart;bytes=tail;endIndex=physical.length;
+    }else{
+      if(physical.length>=8){
+        while(endIndex<physical.length && physical[endIndex].local<tailStart &&
+          physical[endIndex].local+30-first<=16384)endIndex++;
+      }
+      bytes=new Uint8Array(await archive.slice(first,physical[endIndex-1].local+30).arrayBuffer());
+      signal?.throwIfAborted();
+    }
+    const headers=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    for(;i<endIndex;i++){
+      const entry=physical[i], offset=entry.local-start;
+      if(headers.getUint32(offset,true)!==0x04034b50)throw new Error('invalid_preview');
+      entry.start=entry.local+30+headers.getUint16(offset+26,true)+headers.getUint16(offset+28,true);
+      if(entry.start+entry.packed>centralOffset)throw new Error('invalid_preview');
+    }
   }
   const layout = webArchiveLayout(entries.map(entry => entry.name));
   if (!layout) throw new Error('web_export_required');
