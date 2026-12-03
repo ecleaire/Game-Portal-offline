@@ -27,6 +27,8 @@ GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.2
 3. 初回はゲームの保存先フォルダーを選びます。設定画面へのフォルダードラッグでも接続できます。
 4. ゲームのカードを押して遊びます。
 
+WindowsでEXEを使う方は、[Windowsアプリの起動手順](docs/WINDOWS_DESKTOP.txt)をご覧ください。
+
 | 環境 | プレイ用 | クリエイター用 |
 | --- | --- | --- |
 | Windows 10 / 11（64bit） | `GAME-PORTAL-PLAY.exe` | `GAME-PORTAL.exe` |
