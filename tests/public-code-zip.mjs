@@ -44,8 +44,11 @@ try{
   for(const role of ['creator','player']){
    const context=await browser.newContext(),page=await context.newPage(),errors=[],external=[];
    page.on('pageerror',error=>errors.push(error.message));
-   page.on('request',request=>{if(/^https?:/.test(request.url())&&!request.url().startsWith('http://127.0.0.1:'))external.push(request.url());});
    const origin='http://127.0.0.1:'+server.address().port;
+   context.on('request',request=>{
+    const url=new URL(request.url());
+    if(['http:','https:'].includes(url.protocol)&&url.origin!==origin)external.push(url.href);
+   });
    await page.goto(origin+'/creator');
    await expect(page.locator('html')).toHaveAttribute('data-ready','true');
    await page.evaluate(async()=>{
@@ -56,6 +59,8 @@ try{
    });
    await page.goto(origin+'/'+role);
    await expect(page.locator('html')).toHaveAttribute('data-ready','true');
+   await context.setOffline(true);
+   assert.equal(await page.evaluate(()=>navigator.onLine),false);
    await expect(page.locator('#appVersion')).toHaveText(version);
    await expect(page.locator('#setupFolder')).toBeVisible();
    await page.getByRole('button',{name:'設定',exact:true}).click();await expect(page.locator('#settings')).toBeVisible();

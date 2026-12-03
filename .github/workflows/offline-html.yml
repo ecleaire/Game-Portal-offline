@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        id: distribution
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'refs/heads/main' || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -25,7 +28,7 @@ jobs:
       - run: mkdir -p .tools
       - run: curl --fail --location --retry 2 --connect-timeout 30 --max-time 600 --max-filesize 1200000000 --output .tools/public-main.zip "https://github.com/ecleaire/Game-Portal-offline/archive/$ARCHIVE_REF.zip"
         env:
-          ARCHIVE_REF: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
+          ARCHIVE_REF: ${{ steps.distribution.outputs.commit }}
       - run: node scripts/verify-code-zip.mjs .tools/public-main.zip
       - run: npx playwright install --with-deps chromium
       - run: node tests/public-code-zip.mjs .tools/public-main.zip
