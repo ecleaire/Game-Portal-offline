@@ -696,6 +696,24 @@ test('parallel game loading drains in-flight reads on failure and returns no par
   const many=memoryFolder();for(let n=0;n<501;n++)many.files.set(`${n}.bin`,'');
   await assert.rejects(readTree(many.root),/500ファイル/);
 });
+test('nested library scans read fresh settings without reopening the traversed directories',async()=>{
+  const m=memoryFolder(), category=await m.root.getDirectoryHandle('教室',{create:true});
+  const game=await category.getDirectoryHandle('作品',{create:true});
+  const data=m.folders.get('教室').folders.get('作品').files;
+  data.set('index.html','<body>Game');
+  const settings={schema:1,id:'a'.repeat(32),title:'初回',tags:[],developmentEnvironment:'',thumbnail:null};
+  let reopened=0;
+  for(const dir of [m.root,category]){
+    const open=dir.getDirectoryHandle;
+    dir.getDirectoryHandle=(...args)=>{reopened++;return open(...args);};
+  }
+  for(const title of ['初回','別PCで編集']){
+    data.set('index.html.gameportal.json',JSON.stringify({...settings,title}));
+    const [item]=await scan(m.root,{games:{}});
+    assert.equal(item.folder,game);assert.equal(item.title,title);
+  }
+  assert.equal(reopened,0);
+});
 test('library scans overlap four settings reads while preserving duplicate IDs, errors and fresh metadata',async()=>{
   let active=0,peak=0,writes=0;
   const m=memoryFolder({read:async name=>{if(name.endsWith('.gameportal.json')){active++;peak=Math.max(peak,active);await new Promise(setImmediate);active--;}},write:async()=>writes++});

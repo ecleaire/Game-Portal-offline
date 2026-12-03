@@ -123,10 +123,13 @@ export function parseGameSettings(text, path = '') {
     }
     return {...data,description:data.description ?? '',instructions:data.instructions ?? ''};
 }
-export async function loadGameSettings(root, path) {
+export async function loadGameSettings(root, path, entryFolder) {
   safePath(path);
+  const settingsPath=path+'.gameportal.json';
   try {
-    const file = await getFile(root, path + '.gameportal.json');
+    const file = entryFolder
+      ? await getFile(entryFolder,safePath(settingsPath).at(-1))
+      : await getFile(root,settingsPath);
     if (file.size > 2 * 1024 * 1024) throw new Error('ゲーム設定のサイズが大きすぎます。');
     const text = await file.text(), data = parseGameSettings(text, path);
     return { data, text };
@@ -274,7 +277,7 @@ export async function scan(root, metadata, {signal,onProgress} = {}) {
   const read=operation=>readWithSignal(operation,signal);
   async function add(path, title, kind, handle, folder, entry) {
     let settings, settingsError = '';
-    try { settings = await read(()=>loadGameSettings(root, path)); }
+    try { settings = await read(()=>loadGameSettings(root, path, folder)); }
     catch (error) {
       if(isTransientFolderReadError(error))throw error;
       settings = { data: null, text: null }; settingsError = error.message;
