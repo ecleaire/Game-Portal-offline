@@ -96,33 +96,47 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   signal?.throwIfAborted();
   const archive = buffer instanceof Blob ? buffer : null;
   if (archive && (archive.size > MAX_ZIP || archive.size < 22)) throw new Error('invalid_preview');
-  const data = new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
+  const ranged = fileBacked && archive && archive.size >= 1024 * 1024;
+  const data = ranged ? null : new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
   signal?.throwIfAborted();
-  if (data.length > MAX_ZIP || data.length < 22) throw new Error('invalid_preview');
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const length = archive ? archive.size : data.length;
+  if (length > MAX_ZIP || length < 22) throw new Error('invalid_preview');
+  const tailStart = ranged ? Math.max(0,length-65557) : 0;
+  const tail = data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
+  signal?.throwIfAborted();
+  let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
   let end = -1;
-  for (let at = data.length - 22; at >= Math.max(0, data.length - 65557); at--) {
+  for (let at = tail.length - 22; at >= Math.max(0, tail.length - 65557); at--) {
     if (u32(at) === 0x06054b50) { end = at; break; }
   }
   if (end < 0) throw new Error('invalid_preview');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
-  if (count > MAX_ENTRIES || centralOffset + centralSize > end) throw new Error('invalid_preview');
-  const entries = []; const names = new Set(); let at = centralOffset, total = 0;
+  if (count > MAX_ENTRIES || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
+    : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
+  signal?.throwIfAborted();
+  view = new DataView(directory.buffer,directory.byteOffset,directory.byteLength);
+  const entries = []; const names = new Set(); let at = 0, total = 0;
   for (let n = 0; n < count; n++) {
-    if (at + 46 > end || u32(at) !== 0x02014b50) throw new Error('invalid_preview');
+    if (at + 46 > directory.length || u32(at) !== 0x02014b50) throw new Error('invalid_preview');
     const flags = u16(at + 8), method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24);
     const nameLength = u16(at + 28), extraLength = u16(at + 30), commentLength = u16(at + 32), local = u32(at + 42);
     const next = at + 46 + nameLength + extraLength + commentLength;
-    if (next > end || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
-    const name = decoder.decode(data.subarray(at + 46, at + 46 + nameLength));
+    if (next > directory.length || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
+    const name = decoder.decode(directory.subarray(at + 46, at + 46 + nameLength));
     at = next;
     if (name.endsWith('/')) continue;
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
-    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset || u32(local) !== 0x04034b50) throw new Error('invalid_preview');
-    const start = local + 30 + u16(local + 26) + u16(local + 28);
+    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset) throw new Error('invalid_preview');
+    const header = local>=tailStart ? tail.subarray(local-tailStart,local-tailStart+30)
+      : new Uint8Array(await archive.slice(local,local+30).arrayBuffer());
+    signal?.throwIfAborted();
+    const localView = new DataView(header.buffer,header.byteOffset,header.byteLength);
+    if(localView.getUint32(0,true)!==0x04034b50) throw new Error('invalid_preview');
+    const start = local + 30 + localView.getUint16(26,true) + localView.getUint16(28,true);
     if (start + packed > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, start, packed });
@@ -141,7 +155,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
       const raw = backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed);
       try {
-        if (entry.method === 0) contents[index] = asset ? raw : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
+        if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal);
         else contents[index] = await inflate(raw, entry.size,signal);
         signal?.throwIfAborted();onProgress(++completed,entries.length);

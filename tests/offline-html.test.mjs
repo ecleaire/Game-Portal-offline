@@ -765,6 +765,33 @@ test('deflated ZIP output is exact across chunks and refuses declared size misma
   assert.equal(new TextDecoder().decode((await unpackPrivateZip(archive(0))).get('index.html')),text);
   await assert.rejects(unpackPrivateZip(archive(-1)),/invalid_preview/);await assert.rejects(unpackPrivateZip(archive(1)),/invalid_preview/);
 });
+test('playing a large stored ZIP reads only headers and HTML before handing off its game data',async()=>{
+ const body='<h1>Game</h1>',asset=(await import('node:crypto')).randomBytes(8*1024*1024);
+ asset[asset.length-1]=173;
+ const zip=await packageWebFiles([new File([body],'index.html'),new File([asset],'game.pck')]);
+ const input=new Blob([zip]);
+ let readBytes=0;
+ input.arrayBuffer=()=>assert.fail('whole archive read during launch');
+ input.slice=(...args)=>{
+  const part=Blob.prototype.slice.apply(input,args);
+  part.arrayBuffer=()=>{readBytes+=part.size;return Blob.prototype.arrayBuffer.call(part);};
+  return part;
+ };
+ const files=await unpackPrivateZip(input,undefined,{fileBacked:true});
+ assert.equal(new TextDecoder().decode(files.get('index.html')),body);
+ assert(readBytes<=65557+2*30+body.length);
+ const data=files.get('game.pck');
+ assert.equal(data.size,asset.length);
+ assert.equal(new Uint8Array(await data.slice(-1).arrayBuffer())[0],173);
+ // The longest permitted ZIP comment puts the directory outside the initial tail read.
+ const end=new Uint8Array(await zip.slice(-22).arrayBuffer());
+ new DataView(end.buffer).setUint16(20,65535,true);
+ const commented=new Blob([zip.slice(0,-22),end,new Uint8Array(65535)]);
+ const withComment=await unpackPrivateZip(commented,undefined,{fileBacked:true});
+ assert.equal(withComment.get('game.pck').size,asset.length);
+ const invalid=new Blob([new Uint8Array(4),commented.slice(4)]);
+ await assert.rejects(unpackPrivateZip(invalid,undefined,{fileBacked:true}),/invalid_preview/);
+});
 test('playing ZIPs keeps large binary assets in Blob storage and checks streamed sizes',async()=>{
  const {deflateRawSync}=await import('node:zlib');
  const body='<h1>Offline ZIP</h1>',asset=Buffer.alloc(2*1024*1024,57),stored=Buffer.from([0,1,2,255]);
