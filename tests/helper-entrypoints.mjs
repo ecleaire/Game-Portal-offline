@@ -24,6 +24,15 @@ try{
     await writeFile(executable,'#!/bin/sh\nprintf "%s\\n" "$@" > "$0.args"\n');await chmod(executable,0o755);await chmod(launcher,0o755);execFileSync(name.startsWith('古い')?'/bin/bash':'/bin/zsh',[launcher],{stdio:'pipe'});
    }
    let args;for(let count=0;count<100;count++){try{args=(await readFile(result,'utf8')).trim().split(/\r?\n/);break;}catch{await delay(50);}}assert(args,'Helper was launched');assert.equal(args[0],'--html');assert.equal(resolve(process.platform==='win32'?args[1]:join(dirname(launcher),args[1])),resolve(folder,'..',html));
+   if(process.platform==='win32'){
+    for(const missing of [join(folder,'..',html),executable]){
+     await rm(missing);
+     assert.throws(()=>execFileSync(process.env.ComSpec,['/d','/s','/c','""'+basename(launcher)+'""'],{
+      cwd:folder,input:'\r\n',windowsHide:true,windowsVerbatimArguments:true,timeout:8000
+     }),error=>error.status===1&&error.stdout.toString().includes(basename(missing))&&error.stdout.toString().includes('Extract the entire ZIP'));
+     if(missing!==executable)await writeFile(missing,'fixture');
+    }
+   }
   }
  }
  console.log('Helper entrypoints passed: both roles; actual shell launch; Unicode/space/#/+/&/!/% paths; literal HTML argument; Windows extensions and delayed-expansion settings.');
