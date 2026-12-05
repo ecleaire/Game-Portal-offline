@@ -6,11 +6,11 @@
 	<dict>
 		<key>Resources/GAME-PORTAL-DESKTOP.html</key>
 		<data>
-		fggwFFRbpUFF74i5Q9AXfgH/ueg=
+		nGMSIsF1b7b/GENngLOgWEjZjlY=
 		</data>
 		<key>Resources/GAME-PORTAL.html</key>
 		<data>
-		ReGKg7SP2hVmYvTih5d93eLeJGQ=
+		zy1dv7n3tdDhnT+iY8GZUOdvvsw=
 		</data>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
 		<data>
@@ -30,15 +30,15 @@
 		</data>
 		<key>Resources/build.json</key>
 		<data>
-		9jVkRyQT1fQ7KdqeSIl2WBYXfS4=
+		SfOS0hQBgQGMQ+YIVJz+U7EyDKI=
 		</data>
 		<key>Resources/engine.json</key>
 		<data>
-		TBq5/EVTxIQEmvv39zVurZ5C3UQ=
+		AKHETDj6Nbx+rpeNf78QsumyJoM=
 		</data>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<data>
-		DpsNVvJ0jElVjh3I0NblxeL8pUo=
+		Pu4ZEsJxUKjahnuQe2GL76X0F38=
 		</data>
 		<key>Resources/engine/x86_64/engine.part01</key>
 		<data>
@@ -46,7 +46,7 @@
 		</data>
 		<key>Resources/engine/x86_64/engine.part02</key>
 		<data>
-		pfeQbz4dNuTEzgTF5ckiTZv+4Zg=
+		DoW2bP8SjES1HyuzrLCamJRl99s=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -172,14 +172,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			3uEESYgoxnIQ04lgNlz1FxpIdnB3i9T5+pulKk5vdSY=
+			v5/0GRYx2Mq0ZKja5xBatK0yAXSwa0b/3x9YAs9+gyI=
 			</data>
 		</dict>
 		<key>Resources/GAME-PORTAL.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			/el4yAPiXKrFQmPqhv1L2NvZUcn4B3AP2E/LX0lLo3Y=
+			hbF7kpuQDNCcQdLeAlqDwqhQ53ezvYhW/JE4sSj01DU=
 			</data>
 		</dict>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
@@ -214,21 +214,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			seasJ7ktq6dfjLfruD9+W8oWfuF8E2CwEDQ0qVaNF10=
+			3wYfAY13A1cERp4G4eCSTt1kn+FNNEoM1TSGs3P3oJk=
 			</data>
 		</dict>
 		<key>Resources/engine.json</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			RwTOdTUPzVI3Q+tg3X2wuiJb6jq88fVdGBCIOXVhRWU=
+			OXLSfh4VJV8w+WeVnl9ld9Tgdkpkpsv4Uf5AwT5ohV8=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			fg91sGI6ufxnvWr3bPeIQ2Ncu92oS+SLG5xqfqq3+18=
+			yLWkLCRPNIVzJTWB/2iQQRXShRWKOtGCtguTgOp2Nko=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part01</key>
@@ -242,7 +242,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			jbfphnKcp0TAHvYjJ4Up+7RyfkJQlIJmeff9zc7PfL8=
+			yGctoymvdWO4BQjt6D11TJGkQM3bmKqLRbPHK+Sckxk=
 			</data>
 		</dict>
 	</dict>
