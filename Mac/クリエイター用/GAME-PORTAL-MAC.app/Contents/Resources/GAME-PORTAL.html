@@ -176,7 +176,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 [data-performance=low] .cover{background:var(--panel)}
 [data-performance=low] dialog{box-shadow:none}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.26</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.27</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -681,7 +681,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.26';
+const LAUNCHER_VERSION = '0.27.27';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
@@ -2631,8 +2631,8 @@ function uiError(message,name){const error=new DOMException(message,name);error.
 const appCollator=new Intl.Collator('ja');
 const $ = selector => document.querySelector(selector);
 // A completed write may restore focus only if no newer interaction superseded it.
-let favoriteFocusRevision=0;
-for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{favoriteFocusRevision++;},true);
+let interactionRevision=0;
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{interactionRevision++;},true);
 const editionLabel=$('#homeLink .app-edition')||document.createElement('span');editionLabel.className='app-edition';editionLabel.textContent=launcherEdition==='player'?'プレイ専用':'クリエイター';$('#homeLink').append(editionLabel);
 for(const duplicate of document.querySelectorAll('#homeLink .app-edition'))if(duplicate!==editionLabel)duplicate.remove();
 if(launcherEdition==='player'){
@@ -3341,7 +3341,7 @@ function toggleFavorite(button,game){
  const libraryId=localLibrary,key=libraryId+':'+game.id;
  if(!libraryId||button.dataset.saving==='true'||favoriteWrites.has(key))return;
  const current=games.find(g=>g.id===game.id&&g.path===game.path);if(!current)return;
- const restoreFocus=document.activeElement===button,focusRevision=++favoriteFocusRevision;
+ const restoreFocus=document.activeElement===button,focusRevision=++interactionRevision;
  favoriteWrites.add(key);button.dataset.saving='true';button.disabled=true;
  void changeGameView(current,{favorite:!gameViews.get(game.id)?.favorite},libraryId).catch(viewPreferenceError).finally(()=>{
   favoriteWrites.delete(key);delete button.dataset.saving;updateFavoriteButton(button,current);
@@ -3351,7 +3351,7 @@ function toggleFavorite(button,game){
    for(const node of buttons){const latest=games.find(g=>g.id===game.id&&g.path===node.dataset.gamePath);if(latest)updateFavoriteButton(node,latest);}
    replacement=buttons.find(node=>node.dataset.gamePath===game.path)||null;
   }
-  if(restoreFocus&&localLibrary===libraryId&&focusRevision===favoriteFocusRevision&&document.activeElement===document.body)(replacement||$('#libraryView')).focus({preventScroll:true});
+  if(restoreFocus&&localLibrary===libraryId&&focusRevision===interactionRevision&&document.activeElement===document.body)(replacement||$('#libraryView')).focus({preventScroll:true});
  });
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
@@ -3681,8 +3681,9 @@ function reloadPlayer(){
   requestPlayerOperation('reload');return runPlayerReloads();
 }
 async function playGame(game,{refreshFirst=false}={}){
+  const focusRevision=interactionRevision;
   if(!await flushSave())return;
-  const wasOpen=$('#player').open;stopPlayer();const task={game,folder:root,controller:new AbortController(),cancelled:false,presented:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
+  const wasOpen=$('#player').open;stopPlayer();const task={game,focusRevision,folder:root,controller:new AbortController(),cancelled:false,presented:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   openedGame=game;$('#frame').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;task.game=latest;}await loadGame(game,task);}
@@ -3761,7 +3762,9 @@ async function loadGame(game,task) {
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     stopGame = player.startPlayer(frame, options, preview, message => {
       if (activePlay !== session) return;
-      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;$('#loadStage').hidden=true;if(firstReady)void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
+        if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
+        $('#loadStage').hidden=true;if(firstReady)void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
