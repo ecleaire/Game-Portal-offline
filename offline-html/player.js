@@ -1,7 +1,17 @@
 export function decodeBase64(value) {
   if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(value);
-  const binary=atob(value),bytes=new Uint8Array(binary.length);
-  for(let index=0;index<binary.length;index++)bytes[index]=binary.charCodeAt(index);
+  // Keep quartet boundaries after removing only whitespace accepted by atob.
+  const input=String(value).replace(/[\t\n\f\r ]+/g,'');
+  const padding=input.indexOf('=');
+  if(padding!==-1 && padding<input.length-2)throw new DOMException('Invalid Base64 padding','InvalidCharacterError');
+  const digits=padding===-1?input.length:padding;
+  const bytes=new Uint8Array(Math.floor(digits*3/4));
+  const chunkSize=32*1024;
+  let offset=0;
+  for(let start=0;start<input.length;start+=chunkSize){
+    const binary=atob(input.slice(start,start+chunkSize));
+    for(let index=0;index<binary.length;index++)bytes[offset++]=binary.charCodeAt(index);
+  }
   return bytes;
 }
 export function encodeBase64(bytes) {

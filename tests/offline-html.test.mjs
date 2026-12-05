@@ -757,6 +757,21 @@ test('binary codecs preserve full byte values, subarray offsets and old-browser 
   }finally{if(from)Object.defineProperty(Uint8Array,'fromBase64',from);else delete Uint8Array.fromBase64;if(to)Object.defineProperty(Uint8Array.prototype,'toBase64',to);else delete Uint8Array.prototype.toBase64;}
 });
 
+test('legacy decoding bounds temporary binary strings without accepting misplaced padding',async()=>{
+ const {decodeBase64}=await import('../offline-html/player.js');
+ const descriptor=Object.getOwnPropertyDescriptor(Uint8Array,'fromBase64'),original=globalThis.atob;
+ const data=Buffer.alloc(8*1024*1024+1,193),encoded=data.toString('base64');
+ let largest=0;
+ try{
+  Object.defineProperty(Uint8Array,'fromBase64',{configurable:true,value:undefined});
+  globalThis.atob=input=>{const text=original(input);largest=Math.max(largest,text.length);return text;};
+  assert.deepEqual(Buffer.from(decodeBase64(encoded)),data);
+  assert(largest<=24*1024,'largest decoded temporary string: '+largest);
+  assert.deepEqual(Buffer.from(decodeBase64(encoded.slice(0,32767)+' \n'+encoded.slice(32767).replace(/=+$/,''))),data);
+  assert.throws(()=>decodeBase64('AAAA'.repeat(8191)+'YQ=='+'AAAA'));
+  for(const suffix of ['A','A===','A!AA','AA\u00a0A'])assert.throws(()=>decodeBase64('AAAA'.repeat(8192)+suffix));
+ }finally{globalThis.atob=original;if(descriptor)Object.defineProperty(Uint8Array,'fromBase64',descriptor);else delete Uint8Array.fromBase64;}
+});
 test('legacy encoding bounds the temporary binary string for large games',async()=>{
  const {encodeBase64}=await import('../offline-html/player.js');
  const bytes=Uint8Array.from({length:8*1024*1024+1},(_,i)=>i%251);
