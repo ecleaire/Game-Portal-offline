@@ -155,6 +155,12 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       if(headers.getUint32(offset,true)!==0x04034b50)throw new Error('invalid_preview');
       entry.start=entry.local+30+headers.getUint16(offset+26,true)+headers.getUint16(offset+28,true);
       if(entry.start+entry.packed>centralOffset)throw new Error('invalid_preview');
+      // Header batches and the ZIP tail can contain complete HTML/CSS files.
+      // Keep only their payloads so transferring text never retains a whole batch.
+      if(ranged && entry.method===0 && /\.(?:html?|css)$/i.test(entry.name) &&
+        entry.start>=start && entry.start+entry.packed<=start+bytes.length){
+        entry.textBytes=bytes.slice(entry.start-start,entry.start-start+entry.packed);
+      }
     }
   }
   const layout = webArchiveLayout(entries.map(entry => entry.name));
@@ -171,7 +177,8 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
       const raw = backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed);
       try {
-        if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
+        if (entry.textBytes) contents[index] = entry.textBytes;
+        else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal);
         else contents[index] = await inflate(raw, entry.size,signal);
         signal?.throwIfAborted();onProgress(++completed,entries.length);

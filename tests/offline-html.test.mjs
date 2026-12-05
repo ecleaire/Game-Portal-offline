@@ -810,6 +810,22 @@ test('playing ZIPs batches adjacent asset headers and preserves every file',asyn
  assert.deepEqual([...files.keys()],['index.html',...small.map(f=>f.name),'game.pck']);
  for(let i=0;i<small.length;i++)assert.equal(new Uint8Array(await files.get(small[i].name).arrayBuffer())[0],i);
 });
+test('playing a ZIP reuses text already fetched alongside nearby headers',async()=>{
+ const styles=Array.from({length:120},(_,i)=>new File(['.tile'+i+'{}'],'tile'+i+'.css'));
+ const level=(await import('node:crypto')).randomBytes(2*1024*1024);
+ const archive=await packageWebFiles([new File(['<main/>'],'index.html'),...styles,new File([level],'level.pck')]);
+ const input=new Blob([archive]);
+ let reads=0;
+ input.slice=(...args)=>{
+  const part=Blob.prototype.slice.apply(input,args);
+  part.arrayBuffer=()=>{reads++;return Blob.prototype.arrayBuffer.call(part);};
+  return part;
+ };
+ const files=await unpackPrivateZip(input,undefined,{fileBacked:true});
+ assert.equal(reads,2,'one ZIP tail and one header batch');
+ for(let i=0;i<styles.length;i++)assert.equal(new TextDecoder().decode(files.get(styles[i].name)),'.tile'+i+'{}');
+ assert(files.get('level.pck') instanceof Blob);
+});
 test('playing ZIPs keeps large binary assets in Blob storage and checks streamed sizes',async()=>{
  const {deflateRawSync}=await import('node:zlib');
  const body='<h1>Offline ZIP</h1>',asset=Buffer.alloc(2*1024*1024,57),stored=Buffer.from([0,1,2,255]);
