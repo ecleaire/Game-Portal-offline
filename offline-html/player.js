@@ -6,9 +6,13 @@ export function decodeBase64(value) {
 }
 export function encodeBase64(bytes) {
   if(typeof bytes.toBase64==='function')return bytes.toBase64();
-  let binary='';
-  for(let index=0;index<bytes.length;index+=0x8000)binary+=String.fromCharCode(...bytes.subarray(index,index+0x8000));
-  return btoa(binary);
+  // Align chunks to three bytes so only the final one can have Base64 padding.
+  const chunkSize=24*1024,parts=[];
+  for(let index=0;index<bytes.length;index+=chunkSize){
+    const binary=String.fromCharCode(...bytes.subarray(index,index+chunkSize));
+    parts.push(btoa(binary));
+  }
+  return parts.join('');
 }
 // Executed inside an opaque sandbox. Only game bytes, runtime bytes and its own
 // localStorage snapshot cross the message port; directory handles never do.

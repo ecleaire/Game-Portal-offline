@@ -757,6 +757,18 @@ test('binary codecs preserve full byte values, subarray offsets and old-browser 
   }finally{if(from)Object.defineProperty(Uint8Array,'fromBase64',from);else delete Uint8Array.fromBase64;if(to)Object.defineProperty(Uint8Array.prototype,'toBase64',to);else delete Uint8Array.prototype.toBase64;}
 });
 
+test('legacy encoding bounds the temporary binary string for large games',async()=>{
+ const {encodeBase64}=await import('../offline-html/player.js');
+ const bytes=Uint8Array.from({length:8*1024*1024+1},(_,i)=>i%251);
+ Object.defineProperty(bytes,'toBase64',{value:undefined});
+ const original=globalThis.btoa;
+ let largest=0;
+ try{
+  globalThis.btoa=value=>{largest=Math.max(largest,value.length);return original(value);};
+  assert.equal(encodeBase64(bytes),Buffer.from(bytes).toString('base64'));
+  assert(largest<=24*1024,'largest temporary binary string: '+largest);
+ }finally{globalThis.btoa=original;}
+});
 test('deflated ZIP output is exact across chunks and refuses declared size mismatches',async()=>{
   const {deflateRawSync}=await import('node:zlib');const text='<body>'+Array.from({length:90000},(_,n)=>String(n%1000)).join(',')+'</body>';
   const original=Buffer.from(await(await packageWebFiles([new File([text],'index.html')])).arrayBuffer());

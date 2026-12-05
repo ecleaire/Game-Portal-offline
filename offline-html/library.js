@@ -222,8 +222,9 @@ export async function retrySettingsSave(root,attempt){
   await saveGameSettings(root,{path:attempt.gamePath,id:attempt.id,settingsText:previous},result.game,{kind:attempt.kind,uploadFolder:attempt.uploadFolder,retryAttempt:attempt});
 }
 export function validatePyxapp(buffer) {
-  const bytes = new Uint8Array(buffer), view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.length < 22 || bytes.length > 50 * 1024 * 1024) throw new Error('PYXAPPは50MB以内にしてください。');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) if (view.getUint32(at,true) === 0x06054b50) { end = at; break; }
   if (end < 0 || view.getUint16(end+4,true) || view.getUint16(end+6,true)) throw new Error('PyxelでpackageしたPYXAPPを選択してください。');
