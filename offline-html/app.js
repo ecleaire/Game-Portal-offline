@@ -2,8 +2,8 @@ function uiError(message,name){const error=new DOMException(message,name);error.
 const appCollator=new Intl.Collator('ja');
 const $ = selector => document.querySelector(selector);
 // A completed write may restore focus only if no newer interaction superseded it.
-let favoriteFocusRevision=0;
-for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{favoriteFocusRevision++;},true);
+let interactionRevision=0;
+for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{interactionRevision++;},true);
 const editionLabel=$('#homeLink .app-edition')||document.createElement('span');editionLabel.className='app-edition';editionLabel.textContent=launcherEdition==='player'?'プレイ専用':'クリエイター';$('#homeLink').append(editionLabel);
 for(const duplicate of document.querySelectorAll('#homeLink .app-edition'))if(duplicate!==editionLabel)duplicate.remove();
 if(launcherEdition==='player'){
@@ -712,7 +712,7 @@ function toggleFavorite(button,game){
  const libraryId=localLibrary,key=libraryId+':'+game.id;
  if(!libraryId||button.dataset.saving==='true'||favoriteWrites.has(key))return;
  const current=games.find(g=>g.id===game.id&&g.path===game.path);if(!current)return;
- const restoreFocus=document.activeElement===button,focusRevision=++favoriteFocusRevision;
+ const restoreFocus=document.activeElement===button,focusRevision=++interactionRevision;
  favoriteWrites.add(key);button.dataset.saving='true';button.disabled=true;
  void changeGameView(current,{favorite:!gameViews.get(game.id)?.favorite},libraryId).catch(viewPreferenceError).finally(()=>{
   favoriteWrites.delete(key);delete button.dataset.saving;updateFavoriteButton(button,current);
@@ -722,7 +722,7 @@ function toggleFavorite(button,game){
    for(const node of buttons){const latest=games.find(g=>g.id===game.id&&g.path===node.dataset.gamePath);if(latest)updateFavoriteButton(node,latest);}
    replacement=buttons.find(node=>node.dataset.gamePath===game.path)||null;
   }
-  if(restoreFocus&&localLibrary===libraryId&&focusRevision===favoriteFocusRevision&&document.activeElement===document.body)(replacement||$('#libraryView')).focus({preventScroll:true});
+  if(restoreFocus&&localLibrary===libraryId&&focusRevision===interactionRevision&&document.activeElement===document.body)(replacement||$('#libraryView')).focus({preventScroll:true});
  });
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
@@ -1052,8 +1052,9 @@ function reloadPlayer(){
   requestPlayerOperation('reload');return runPlayerReloads();
 }
 async function playGame(game,{refreshFirst=false}={}){
+  const focusRevision=interactionRevision;
   if(!await flushSave())return;
-  const wasOpen=$('#player').open;stopPlayer();const task={game,folder:root,controller:new AbortController(),cancelled:false,presented:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
+  const wasOpen=$('#player').open;stopPlayer();const task={game,focusRevision,folder:root,controller:new AbortController(),cancelled:false,presented:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   openedGame=game;$('#frame').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;task.game=latest;}await loadGame(game,task);}
@@ -1132,7 +1133,9 @@ async function loadGame(game,task) {
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     stopGame = player.startPlayer(frame, options, preview, message => {
       if (activePlay !== session) return;
-      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;$('#loadStage').hidden=true;if(firstReady)void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
+        if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
+        $('#loadStage').hidden=true;if(firstReady)void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);

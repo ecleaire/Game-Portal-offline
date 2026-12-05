@@ -22,6 +22,9 @@ try{
   const body=page.frameLocator('#frame').locator('body'),reload=page.locator('#reloadPlaying');await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
   await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
+  await page.waitForFunction(()=>gameLoading===null);
+  await page.keyboard.press('ArrowDown');
+  await expect(body).toHaveAttribute('data-last-key','ArrowDown');
   await page.locator('#fullscreen').click();
   await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'));
   await page.keyboard.press('ArrowRight');
