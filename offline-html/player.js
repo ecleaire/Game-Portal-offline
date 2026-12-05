@@ -141,6 +141,7 @@ function pyxelBootstrap(nonce) {
       try { const name = key(raw); return new Response(read(name), { headers: { 'Content-Type': type(name) } }); }
       catch { console.error('Offline runtime resource unavailable:', url); throw new TypeError('オフラインファイルがありません：' + url); }
     };
+    let interval, startPrompt;
     try {
       let source = new TextDecoder().decode(read('pyxel/pyxel.js'));
       source = source.replace('console.log(params);', '');
@@ -150,17 +151,28 @@ function pyxelBootstrap(nonce) {
       for (const name of ['iconLink', 'styleSheetLink']) source = source.replace(new RegExp(name + '\\.href = (`[^;]+`);', 'g'), name + '.href = window.offlineURL($1);');
       source = source.replace('await loadPyodide();', 'await loadPyodide({indexURL:"https://offline.invalid/runtime/pyodide/",createPyodideModule:(await import(window.offlineURL("https://offline.invalid/runtime/pyodide/pyodide.asm.mjs"))).default});');
       const script = document.createElement('script'); script.textContent = source; document.head.append(script);
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         if (window.pyxelContext?.initialized) { port.postMessage({ type: 'ready' }); clearInterval(interval); }
         else if (document.getElementById('pyxel-prompt')) {
           const prompt=document.getElementById('pyxel-prompt');
           // A frame restored from a hidden update dialog can initially measure 0.
           if(!prompt.getBoundingClientRect().width&&document.documentElement.clientWidth)window.dispatchEvent(new Event('resize'));
-          port.postMessage({type:'status',message:'ゲーム画面をクリックして開始してください。'});
+          if(prompt!==startPrompt){
+            startPrompt=prompt;
+            prompt.tabIndex=0;
+            prompt.setAttribute('role','button');
+            prompt.setAttribute('aria-label','ゲームを開始');
+            prompt.addEventListener('keydown',event=>{
+              if(event.repeat || (event.key!=='Enter' && event.key!==' '))return;
+              event.preventDefault();
+              prompt.click();
+            });
+            port.postMessage({type:'status',message:'ゲーム画面をクリックするか、開始ボタンにTabで移動してEnterまたはスペースを押してください。'});
+          }
         }
       }, 300);
       await window.launchPyxel({ command: 'play', name: 'game.pyxapp', base64: event.data.app, gamepad: 'enabled' });
-    } catch (e) { port.postMessage({ type: 'error', message: 'Pyxelを起動できません：' + e.message }); }
+    } catch (e) { clearInterval(interval);port.postMessage({ type: 'error', message: 'Pyxelを起動できません：' + e.message }); }
   }, { once: true });
   const announce = () => parent.postMessage({ type: 'offline-bootstrap-ready', nonce }, '*');
   if (document.readyState === 'complete') announce();

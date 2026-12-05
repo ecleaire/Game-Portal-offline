@@ -74,7 +74,18 @@ try{
   await page.evaluate(async bytes=>{const handle=await fixtureRoot.getFileHandle('Tiny.pyxapp',{create:true}),writer=await handle.createWritable();await writer.write(new Uint8Array(bytes));await writer.close();await refresh();},pyxelBytes);
   await page.locator('.game-title-link').filter({hasText:'Tiny'}).click();
   for(let cycle=0;cycle<3;cycle++){
-   const game=page.frameLocator('#frame');await expect(game.locator('#pyxel-prompt')).toBeVisible({timeout:90000});await game.locator('#canvas').click();await expect(game.locator('body')).toHaveAttribute('data-started','yes',{timeout:30000});await expect(reload).toBeEnabled();
+   const game=page.frameLocator('#frame');
+   await expect(game.locator('#pyxel-prompt')).toBeVisible({timeout:90000});
+   if(cycle===0)await game.locator('#canvas').click();
+   else{
+    const start=game.getByRole('button',{name:'ゲームを開始',exact:true});
+    await expect(start).toHaveAttribute('tabindex','0');
+    await game.locator('#canvas').focus();
+    await page.keyboard.press('Tab');
+    await expect(start).toBeFocused();
+    await page.keyboard.press(cycle===1?'Enter':'Space');
+   }
+   await expect(game.locator('body')).toHaveAttribute('data-started','yes',{timeout:30000});await expect(reload).toBeEnabled();
    assert.equal(await page.locator('#frame').getAttribute('sandbox'),'allow-scripts allow-pointer-lock');
    if(cycle<2){await page.evaluate(()=>window.previousGameFrame=document.getElementById('frame'));await reload.click();await page.waitForFunction(()=>document.getElementById('frame')!==window.previousGameFrame);assert.equal(await page.evaluate(()=>previousGameFrame.isConnected),false);}
   }
