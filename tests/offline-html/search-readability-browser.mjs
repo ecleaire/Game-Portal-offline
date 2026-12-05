@@ -57,6 +57,13 @@ try{
    await page.evaluate(()=>document.querySelector('#frame').requestFullscreen=()=>Promise.reject(new Error('全画面を許可できません')));
    await page.locator('#fullscreen').click();await expect(page.locator('#playerStatus')).toHaveText('全画面を許可できません（エラー番号 GP-4002）');
    await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Game ready');
+   await page.evaluate(()=>{const frame=document.querySelector('#frame');frame.requestFullscreen=undefined;frame.webkitRequestFullscreen=undefined;});
+   await page.locator('#fullscreen').click();
+   await expect(page.locator('#playerStatus')).toContainText('この環境では全画面表示を利用できません');
+   await page.evaluate(()=>{document.querySelector('#frame').webkitRequestFullscreen=()=>{window.legacyFullscreenRequested=true;};});
+   await page.locator('#fullscreen').click();
+   assert.equal(await page.evaluate(()=>window.legacyFullscreenRequested),true);
+   await page.evaluate(()=>delete document.querySelector('#frame').webkitRequestFullscreen);
    await page.evaluate(()=>delete document.querySelector('#frame').requestFullscreen);
   }
   await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();cases++;

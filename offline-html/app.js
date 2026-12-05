@@ -1480,19 +1480,27 @@ $('#closePlayer').onclick = () => {
   return playerCloseOperation;
 };
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
-document.addEventListener('fullscreenchange', () => {
+function focusFullscreenGame() {
   const frame = $('#frame');
-  if (document.fullscreenElement === frame && activePlay) frame.focus({preventScroll:true});
-});
+  if ((document.fullscreenElement || document.webkitFullscreenElement) === frame && activePlay) frame.focus({preventScroll:true});
+}
+document.addEventListener('fullscreenchange', focusFullscreenGame);
+document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
 $('#help').addEventListener('close', () => {
   if (activePlay && $('#player').open && document.activeElement === $('#playerHelpButton')) {
     $('#frame').focus({preventScroll:true});
   }
 });
-$('#fullscreen').onclick = () => {
+$('#fullscreen').onclick = async () => {
   const frame = $('#frame');
   frame.focus({preventScroll:true});
-  frame.requestFullscreen().catch(e => { $('#playerStatus').textContent = errorTools.describeError(e,'FULLSCREEN_FAILED').display; });
+  try {
+    const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
+    if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
+    await request.call(frame);
+  } catch (error) {
+    if (frame === $('#frame') && $('#player').open) $('#playerStatus').textContent = errorTools.describeError(error,'FULLSCREEN_FAILED').display;
+  }
 };
 function initialized() { if(connectionError)status(connectionError);starting = false; document.querySelectorAll('button').forEach(button => { button.disabled = false; }); writeControls(); document.documentElement.dataset.ready = 'true'; }
 if (!window.showDirectoryPicker&&!nativeBridge) { status('このブラウザーはフォルダーへの保存に対応していません。PC版Google Chromeを使用してください。'); initialized(); }
