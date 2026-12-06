@@ -12,10 +12,10 @@ export async function checkUpload(input, library, preview, localResources) {
   let contents,entry,expandedBytes=bytes;
   if(single){
     const file=files[0];if(!/\.(html?|zip|pyxapp)$/i.test(file.name))throw uploadError('UPLOAD_TYPE','HTML・ZIP・PYXAPPを選択してください。');
-    if(file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
+    if(!/\.zip$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
     if(/\.pyxapp$/i.test(file.name)){library.validatePyxapp(await file.arrayBuffer());return{entry:file.name,bytes,expandedBytes:null,count:1,missing:[],external:[],unverified:['PYXAPPの起動情報・構造を確認しました。Pythonの依存とゲーム内動作は実行確認が必要です。'],checkedFiles:0};}
     if(/\.zip$/i.test(file.name)){
-      try{contents=await preview.unpackPrivateZip(await file.arrayBuffer());}
+      try{contents=await preview.unpackPrivateZip(file,undefined,{fileBacked:true,concurrency:2});}
       catch(error){
         if(error.message==='web_export_required')throw uploadError('ENTRY_MISSING','起動用HTMLがありません。GodotはWeb書き出しのHTML・JS・WASM・PCKをまとめてZIPにしてください。');
         if(error.message==='invalid_preview')throw uploadError('ZIP_INVALID','ZIPを読み取れません。破損していないWeb書き出しのZIPを選び直してください。');
@@ -23,7 +23,7 @@ export async function checkUpload(input, library, preview, localResources) {
       }
       const realPaths=[...contents.keys()].filter(p=>p!=='index.html'||![...contents].some(([k,v])=>k!=='index.html'&&v===contents.get('index.html')));
       entry=preview.webArchiveLayout(realPaths)?.entry||'index.html';
-      expandedBytes=[...new Set(contents.values())].reduce((n,b)=>n+b.byteLength,0);
+      expandedBytes=[...new Set(contents.values())].reduce((n,b)=>n+(b.byteLength??b.size),0);
     }else{entry=file.name;contents=new Map([[entry,file]]);}
   }else{
     const layout=preview.webArchiveLayout(paths);if(!layout)throw uploadError('ENTRY_MISSING','index.html、またはHTMLが1件のWeb書き出しフォルダーを選んでください。');

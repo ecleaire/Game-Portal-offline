@@ -54,13 +54,13 @@ test('upload preflight detects missing static/Godot resources and malformed arch
   const result=await checkUpload([new File([zip],'game.zip')],library,preview,localResources);assert.equal(result.entry,'index.html');assert.deepEqual(result.missing,[]);
   const folder=[file('index.html','<img src="picture.png">'),new File(['pixels'],'picture.png')];for(const f of folder)Object.defineProperty(f,'webkitRelativePath',{value:'release/'+f.name});
   assert.equal((await checkUpload(folder,library,preview,localResources)).entry,'index.html');
-  await assert.rejects(checkUpload([{name:'big.zip',size:51*1024*1024}],library,preview,localResources),/50MB/);
+  await assert.rejects(checkUpload([{name:'big.zip',size:201*1024*1024}],library,preview,localResources),/200MB/);
   await assert.rejects(checkUpload([file('A.html','a'),file('a.html','b')],library,preview,localResources),/同じ名前/);
 });
 test('oversized single-file uploads fail before buffering or creating destination files',async()=>{
   for(const name of ['large.html','large.zip','large.pyxapp']){
     const memory=memoryFolder();let reads=0;
-    await assert.rejects(postGame(memory.root,[{name,size:51*1024*1024,arrayBuffer:async()=>{reads++;throw Error('must not buffer');}}],preview),/50MB/);
+    await assert.rejects(postGame(memory.root,[{name,size:(name.endsWith('.zip')?201:51)*1024*1024,arrayBuffer:async()=>{reads++;throw Error('must not buffer');}}],preview),name.endsWith('.zip')?/200MB/:/50MB/);
     assert.equal(reads,0);assert.equal(memory.files.size,0);assert.equal(memory.folders.size,0);
   }
 });

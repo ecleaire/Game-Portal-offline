@@ -61,3 +61,18 @@ with zipfile.ZipFile(io.BytesIO(data)) as template, zipfile.ZipFile(cache / 'God
     config = {'canvasResizePolicy': 2, 'executable': 'index', 'fileSizes': {'index.pck': len(pack), 'index.wasm': 35376909}}
     game.writestr('index.html', '<!doctype html><canvas id="canvas"></canvas><script src="index.js"></script><script>new Engine(' + json.dumps(config) + ').startGame().catch(error=>console.error("GODOT INIT ERROR",error));</script>')
 print('Pinned Godot 4.3 single-thread Web ZIP prepared; only locally authored test scene included.')
+
+# A real 3D scene, plus a stored texture-sized resource. Writing blocks keeps
+# fixture preparation cheap even when the browser test exercises a large ZIP.
+with zipfile.ZipFile(cache / 'Godot.zip') as base, zipfile.ZipFile(cache / 'Godot-large.zip', 'w', zipfile.ZIP_DEFLATED) as game:
+    for name in base.namelist():
+        if name == 'index.pck':
+            game.writestr(name, Path('tests/fixtures/godot43/large3d/index.pck').read_bytes())
+        elif name == 'index.html':
+            game.writestr(name, base.read(name).replace(str(len(pack)).encode(), str(Path('tests/fixtures/godot43/large3d/index.pck').stat().st_size).encode()))
+        else:
+            game.writestr(name, base.read(name))
+    with game.open(zipfile.ZipInfo('textures.bin'), 'w') as texture:
+        block = bytes(1024 * 1024)
+        for _ in range(52):
+            texture.write(block)

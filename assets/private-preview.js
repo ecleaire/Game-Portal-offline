@@ -95,12 +95,14 @@ async function inflateAsset(raw, expected, type, signal) {
 export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false} = {}) {
   signal?.throwIfAborted();
   const archive = buffer instanceof Blob ? buffer : null;
-  if (archive && (archive.size > MAX_ZIP || archive.size < 22)) throw new Error('invalid_preview');
+  // Offline file-backed playback reads archive ranges; in-memory previews keep their smaller cap.
+  const archiveLimit = fileBacked && archive ? MAX_UNPACKED : MAX_ZIP;
+  if (archive && (archive.size > archiveLimit || archive.size < 22)) throw new Error('invalid_preview');
   const ranged = fileBacked && archive && archive.size >= 1024 * 1024;
   const data = ranged ? null : new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
   signal?.throwIfAborted();
   const length = archive ? archive.size : data.length;
-  if (length > MAX_ZIP || length < 22) throw new Error('invalid_preview');
+  if (length > archiveLimit || length < 22) throw new Error('invalid_preview');
   const tailStart = ranged ? Math.max(0,length-65557) : 0;
   const tail = data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
   signal?.throwIfAborted();

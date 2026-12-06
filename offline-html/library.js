@@ -386,14 +386,14 @@ export async function postGame(root, files, packageTools, onProgress = () => {})
   onProgress({phase:'validate',current:0,total:files.length});
   if (!files.length || files.length > MAX_FILES || files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) throw new Error('投稿は500ファイル・200MB以内にしてください。');
   const single = files.length === 1 && !files[0].webkitRelativePath;
-  if(single&&!/\.exe$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('単体ファイルは50MB以内にしてください。');
+  if(single&&!/\.(exe|zip)$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('単体ファイルは50MB以内にしてください。');
   if (single && !/\.(html?|zip|pyxapp|exe)$/i.test(files[0].name)) throw new Error('HTML・ZIP・PYXAPP・EXEを選択してください。');
   const paths = uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0],root:''}:null:nativeLayout(paths);
   if(native)await validateExe(files[paths.indexOf(native.entry)]);
   if (!single && !native && !packageTools.webArchiveLayout(paths)) throw new Error('起動用HTML、またはEXEと素材をまとめたフォルダーを選んでください。');
   if (single && /\.zip$/i.test(files[0].name)) {
-    try { await packageTools.unpackPrivateZip(await files[0].arrayBuffer()); }
+    try { await packageTools.unpackPrivateZip(files[0],undefined,{fileBacked:true,concurrency:2}); }
     catch (error) {
       if (error.message === 'web_export_required') throw new Error('起動用HTMLがありません。GodotはWeb書き出しのHTML・JS・WASM・PCKをまとめてZIPにしてください。');
       if (error.message === 'invalid_preview') throw new Error('ZIPを読み取れません。破損していないWeb書き出しのZIPを選び直してください。');
