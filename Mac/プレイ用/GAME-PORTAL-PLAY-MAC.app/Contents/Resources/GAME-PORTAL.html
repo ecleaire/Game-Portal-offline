@@ -184,7 +184,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   accent-color: var(--accent);
 }
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.33</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.34</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -513,9 +513,22 @@ function dataUrl(bytes, type) {
   return `data:${type};base64,${btoa(parts.join(''))}`;
 }
 
-function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') {
+function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '', deferAssets = false) {
   const resource = new Map();
-  for (const [name, bytes] of files) if (!/\.css$/i.test(name) && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
+  const pending = new Map();
+  const lookup = name => {
+    if (pending.has(name)) {
+      const url = resourceUrl(pending.get(name), mime(name));
+      resource.set(name, url);
+      pending.delete(name);
+    }
+    return resource.get(name);
+  };
+  for (const [name, bytes] of files) {
+    if (/\.css$/i.test(name) || name === 'index.html') continue;
+    if (deferAssets) pending.set(name, bytes);
+    else resource.set(name, resourceUrl(bytes, mime(name)));
+  }
   const local = (value, base = '') => {
     if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value)) return null;
     const path = `${base}${value.split(/[?#]/)[0]}`;
@@ -530,14 +543,14 @@ function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') 
   for (const [name, bytes] of files) if (/\.css$/i.test(name)) {
     const base = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
     const css = decoder.decode(bytes).replace(/url\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi,
-      (match, _quote, value) => resource.get(local(value, base)) ? `url("${resource.get(local(value, base))}")` : match);
+      (match, _quote, value) => lookup(local(value, base)) ? `url("${lookup(local(value, base))}")` : match);
     resource.set(name, resourceUrl(new TextEncoder().encode(css), 'text/css'));
   }
   const doc = new DOMParser().parseFromString(decoder.decode(files.get('index.html')), 'text/html');
   doc.querySelectorAll('meta[http-equiv="Content-Security-Policy"],base').forEach(node => node.remove());
   for (const node of doc.querySelectorAll('[src],[href],[poster],[data]')) {
     for (const attr of ['src', 'href', 'poster', 'data']) {
-      const value = node.getAttribute(attr), replacement = resource.get(local(value));
+      const value = node.getAttribute(attr), replacement = lookup(local(value));
       if (replacement) node.setAttribute(attr, replacement);
     }
   }
@@ -546,8 +559,9 @@ function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') 
   const shim = doc.createElement('script');
   // Both fetch and legacy XMLHttpRequest resolve only bundled game resources.
   // Keep native XHR events, response types and abort behavior after URL mapping.
-  const manifest = JSON.stringify(Object.fromEntries(resource)).replaceAll('<', '\\u003c');
-  shim.textContent = `const portalFiles=${manifest}; const portalFetch=window.fetch.bind(window); const portalResource=input=>{const raw=typeof input==='string'?input:input instanceof URL?input.href:input.url; if(/^(data:|blob:)/.test(raw))return raw; try{const base=new URL(document.baseURI),url=new URL(raw,base); if(url.origin!==base.origin)return null; const directory=base.pathname.endsWith('/')?base.pathname:base.pathname.slice(0,base.pathname.lastIndexOf('/')+1); let path=url.pathname; path=path.startsWith(directory)?path.slice(directory.length):path.replace(/^\\/+/, ''); const rawPath=path;try{path=decodeURIComponent(path);}catch{} return Object.hasOwn(portalFiles,path)?portalFiles[path]:Object.hasOwn(portalFiles,rawPath)?portalFiles[rawPath]:null;}catch{return null;}}; window.fetch=(input,init)=>{const resource=portalResource(input); return resource?portalFetch(resource,init):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));}; const portalOpen=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(method,url,...options){const resource=portalResource(String(url));if(!resource)throw new DOMException('ゲームのファイルが見つかりません：'+String(url).slice(0,300),'NetworkError');return portalOpen.call(this,method,resource,...options);}; if(typeof Worklet!=='undefined'){const addModule=Worklet.prototype.addModule; Worklet.prototype.addModule=function(input,options){const resource=portalResource(input);return resource?addModule.call(this,resource,options):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));};}`;
+  if (deferAssets) window.offlineAssetUrl = lookup;
+  const manifest = deferAssets ? null : JSON.stringify(Object.fromEntries(resource)).replaceAll('<', '\\u003c');
+  shim.textContent = `const portalFiles=${manifest}; const portalLookup=${deferAssets ? 'window.offlineAssetUrl' : '(path=>Object.hasOwn(portalFiles,path)?portalFiles[path]:null)'}; const portalFetch=window.fetch.bind(window); const portalResource=input=>{const raw=typeof input==='string'?input:input instanceof URL?input.href:input.url; if(/^(data:|blob:)/.test(raw))return raw; try{const base=new URL(document.baseURI),url=new URL(raw,base); if(url.origin!==base.origin)return null; const directory=base.pathname.endsWith('/')?base.pathname:base.pathname.slice(0,base.pathname.lastIndexOf('/')+1); let path=url.pathname; path=path.startsWith(directory)?path.slice(directory.length):path.replace(/^\\/+/, ''); const rawPath=path;try{path=decodeURIComponent(path);}catch{} return portalLookup(path)||portalLookup(rawPath)||null;}catch{return null;}}; window.fetch=(input,init)=>{const resource=portalResource(input); return resource?portalFetch(resource,init):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));}; const portalOpen=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(method,url,...options){const resource=portalResource(String(url));if(!resource)throw new DOMException('ゲームのファイルが見つかりません：'+String(url).slice(0,300),'NetworkError');return portalOpen.call(this,method,resource,...options);}; if(typeof Worklet!=='undefined'){const addModule=Worklet.prototype.addModule; Worklet.prototype.addModule=function(input,options){const resource=portalResource(input);return resource?addModule.call(this,resource,options):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));};}`;
   doc.head.prepend(csp, shim);
   shim.textContent += readyScript;
   return '<!doctype html>\n' + doc.documentElement.outerHTML;
@@ -682,7 +696,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.33';
+const LAUNCHER_VERSION = '0.27.34';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
@@ -2471,8 +2485,9 @@ function webBootstrap(nonce) {
       if(Object.hasOwn(owner,'serviceWorker')){delete owner.serviceWorker;break;}
     }
   } catch { /* Some engines expose a non-configurable navigator property. */ }
-  addEventListener('message', event => {
+  addEventListener('message', function receiveGame(event) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
+    removeEventListener('message',receiveGame);
     const port = event.ports[0];
     port.onmessage = async event => {
       if (event.data?.type !== 'capture') return;
@@ -2534,10 +2549,10 @@ function webBootstrap(nonce) {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
       const fn = window.offlinePreview;
-      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob ? bytes.slice(0, bytes.size, type) : new Blob([bytes], { type })), ';window.offlineStorage();addEventListener("load",()=>window.offlineReady(),{once:true});');
+      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();
     } catch (e) { port.postMessage({ type: 'error', message: e.message }); }
-  }, { once: true });
+  });
   // Replacing the document before its initial srcdoc navigation finishes can
   // leave Chromium displaying a blank frame with a detached zero-sized layout.
   const announce = () => parent.postMessage({ type: 'offline-bootstrap-ready', nonce }, '*');
@@ -2545,8 +2560,9 @@ function webBootstrap(nonce) {
   else addEventListener('load', announce, { once: true });
 }
 function pyxelBootstrap(nonce) {
-  addEventListener('message', async event => {
+  addEventListener('message', async function receiveGame(event) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
+    removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
     port.onmessage = async event => {
       if (event.data?.type !== 'capture') return;
@@ -2607,7 +2623,7 @@ function pyxelBootstrap(nonce) {
       }, 300);
       await window.launchPyxel({ command: 'play', name: 'game.pyxapp', base64: event.data.app, gamepad: 'enabled' });
     } catch (e) { clearInterval(interval);port.postMessage({ type: 'error', message: 'Pyxelを起動できません：' + e.message }); }
-  }, { once: true });
+  });
   const announce = () => parent.postMessage({ type: 'offline-bootstrap-ready', nonce }, '*');
   if (document.readyState === 'complete') announce();
   else addEventListener('load', announce, { once: true });
@@ -2634,17 +2650,19 @@ function startPlayer(frame, options, preview, onMessage) {
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();
   const ready = event => {
-    if (event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
+    if (!options || event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
     window.removeEventListener('message', ready);
     // Transfer each buffer once, including aliased entry HTML and ZIP views.
     // Large WASM/PCK files must not be cloned into a second parent-side copy.
     const buffers = options.files ? [...new Set([...options.files.values()].map(bytes => bytes.buffer).filter(buffer => buffer instanceof ArrayBuffer))] : [];
     try { frame.contentWindow.postMessage({ type: 'offline-game', ...options }, '*', [channel.port2, ...buffers]); }
     catch(error) { onMessage({type:'error',message:'ゲームのファイルを渡せませんでした。接続を確認して起動を再試行してください：'+error.message}); }
+    finally { options = null; }
   };
   window.addEventListener('message', ready);
   frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;background:#080c0e;color:white}canvas{image-rendering:pixelated}</style><script>${(helpers + '(' + boot.toString() + ')(' + JSON.stringify(nonce) + ');').replaceAll('<\/script', '<\\/script')}<\/script>`;
   const stop = () => {
+    options = null;
     if(capture){clearTimeout(capture.timer);capture.reject(new Error('ゲームを終了したため撮影を中止しました。'));capture=null;}
     window.removeEventListener('message', ready); channel.port1.close(); channel.port2.close(); frame.srcdoc = '';
   };
