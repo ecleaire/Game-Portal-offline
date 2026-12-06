@@ -51,8 +51,9 @@ function webBootstrap(nonce) {
       if(Object.hasOwn(owner,'serviceWorker')){delete owner.serviceWorker;break;}
     }
   } catch { /* Some engines expose a non-configurable navigator property. */ }
-  addEventListener('message', event => {
+  addEventListener('message', function receiveGame(event) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
+    removeEventListener('message',receiveGame);
     const port = event.ports[0];
     port.onmessage = async event => {
       if (event.data?.type !== 'capture') return;
@@ -114,10 +115,10 @@ function webBootstrap(nonce) {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
       const fn = window.offlinePreview;
-      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob ? bytes.slice(0, bytes.size, type) : new Blob([bytes], { type })), ';window.offlineStorage();addEventListener("load",()=>window.offlineReady(),{once:true});');
+      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();
     } catch (e) { port.postMessage({ type: 'error', message: e.message }); }
-  }, { once: true });
+  });
   // Replacing the document before its initial srcdoc navigation finishes can
   // leave Chromium displaying a blank frame with a detached zero-sized layout.
   const announce = () => parent.postMessage({ type: 'offline-bootstrap-ready', nonce }, '*');
@@ -125,8 +126,9 @@ function webBootstrap(nonce) {
   else addEventListener('load', announce, { once: true });
 }
 function pyxelBootstrap(nonce) {
-  addEventListener('message', async event => {
+  addEventListener('message', async function receiveGame(event) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
+    removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
     port.onmessage = async event => {
       if (event.data?.type !== 'capture') return;
@@ -187,7 +189,7 @@ function pyxelBootstrap(nonce) {
       }, 300);
       await window.launchPyxel({ command: 'play', name: 'game.pyxapp', base64: event.data.app, gamepad: 'enabled' });
     } catch (e) { clearInterval(interval);port.postMessage({ type: 'error', message: 'Pyxelを起動できません：' + e.message }); }
-  }, { once: true });
+  });
   const announce = () => parent.postMessage({ type: 'offline-bootstrap-ready', nonce }, '*');
   if (document.readyState === 'complete') announce();
   else addEventListener('load', announce, { once: true });
@@ -214,17 +216,19 @@ export function startPlayer(frame, options, preview, onMessage) {
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();
   const ready = event => {
-    if (event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
+    if (!options || event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
     window.removeEventListener('message', ready);
     // Transfer each buffer once, including aliased entry HTML and ZIP views.
     // Large WASM/PCK files must not be cloned into a second parent-side copy.
     const buffers = options.files ? [...new Set([...options.files.values()].map(bytes => bytes.buffer).filter(buffer => buffer instanceof ArrayBuffer))] : [];
     try { frame.contentWindow.postMessage({ type: 'offline-game', ...options }, '*', [channel.port2, ...buffers]); }
     catch(error) { onMessage({type:'error',message:'ゲームのファイルを渡せませんでした。接続を確認して起動を再試行してください：'+error.message}); }
+    finally { options = null; }
   };
   window.addEventListener('message', ready);
   frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;background:#080c0e;color:white}canvas{image-rendering:pixelated}</style><script>${(helpers + '(' + boot.toString() + ')(' + JSON.stringify(nonce) + ');').replaceAll('</script', '<\\/script')}<\/script>`;
   const stop = () => {
+    options = null;
     if(capture){clearTimeout(capture.timer);capture.reject(new Error('ゲームを終了したため撮影を中止しました。'));capture=null;}
     window.removeEventListener('message', ready); channel.port1.close(); channel.port2.close(); frame.srcdoc = '';
   };

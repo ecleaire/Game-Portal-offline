@@ -248,9 +248,22 @@ function dataUrl(bytes, type) {
   return `data:${type};base64,${btoa(parts.join(''))}`;
 }
 
-export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') {
+export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '', deferAssets = false) {
   const resource = new Map();
-  for (const [name, bytes] of files) if (!/\.css$/i.test(name) && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
+  const pending = new Map();
+  const lookup = name => {
+    if (pending.has(name)) {
+      const url = resourceUrl(pending.get(name), mime(name));
+      resource.set(name, url);
+      pending.delete(name);
+    }
+    return resource.get(name);
+  };
+  for (const [name, bytes] of files) {
+    if (/\.css$/i.test(name) || name === 'index.html') continue;
+    if (deferAssets) pending.set(name, bytes);
+    else resource.set(name, resourceUrl(bytes, mime(name)));
+  }
   const local = (value, base = '') => {
     if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value)) return null;
     const path = `${base}${value.split(/[?#]/)[0]}`;
@@ -265,14 +278,14 @@ export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript
   for (const [name, bytes] of files) if (/\.css$/i.test(name)) {
     const base = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
     const css = decoder.decode(bytes).replace(/url\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi,
-      (match, _quote, value) => resource.get(local(value, base)) ? `url("${resource.get(local(value, base))}")` : match);
+      (match, _quote, value) => lookup(local(value, base)) ? `url("${lookup(local(value, base))}")` : match);
     resource.set(name, resourceUrl(new TextEncoder().encode(css), 'text/css'));
   }
   const doc = new DOMParser().parseFromString(decoder.decode(files.get('index.html')), 'text/html');
   doc.querySelectorAll('meta[http-equiv="Content-Security-Policy"],base').forEach(node => node.remove());
   for (const node of doc.querySelectorAll('[src],[href],[poster],[data]')) {
     for (const attr of ['src', 'href', 'poster', 'data']) {
-      const value = node.getAttribute(attr), replacement = resource.get(local(value));
+      const value = node.getAttribute(attr), replacement = lookup(local(value));
       if (replacement) node.setAttribute(attr, replacement);
     }
   }
@@ -281,8 +294,9 @@ export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript
   const shim = doc.createElement('script');
   // Both fetch and legacy XMLHttpRequest resolve only bundled game resources.
   // Keep native XHR events, response types and abort behavior after URL mapping.
-  const manifest = JSON.stringify(Object.fromEntries(resource)).replaceAll('<', '\\u003c');
-  shim.textContent = `const portalFiles=${manifest}; const portalFetch=window.fetch.bind(window); const portalResource=input=>{const raw=typeof input==='string'?input:input instanceof URL?input.href:input.url; if(/^(data:|blob:)/.test(raw))return raw; try{const base=new URL(document.baseURI),url=new URL(raw,base); if(url.origin!==base.origin)return null; const directory=base.pathname.endsWith('/')?base.pathname:base.pathname.slice(0,base.pathname.lastIndexOf('/')+1); let path=url.pathname; path=path.startsWith(directory)?path.slice(directory.length):path.replace(/^\\/+/, ''); const rawPath=path;try{path=decodeURIComponent(path);}catch{} return Object.hasOwn(portalFiles,path)?portalFiles[path]:Object.hasOwn(portalFiles,rawPath)?portalFiles[rawPath]:null;}catch{return null;}}; window.fetch=(input,init)=>{const resource=portalResource(input); return resource?portalFetch(resource,init):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));}; const portalOpen=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(method,url,...options){const resource=portalResource(String(url));if(!resource)throw new DOMException('ゲームのファイルが見つかりません：'+String(url).slice(0,300),'NetworkError');return portalOpen.call(this,method,resource,...options);}; if(typeof Worklet!=='undefined'){const addModule=Worklet.prototype.addModule; Worklet.prototype.addModule=function(input,options){const resource=portalResource(input);return resource?addModule.call(this,resource,options):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));};}`;
+  if (deferAssets) window.offlineAssetUrl = lookup;
+  const manifest = deferAssets ? null : JSON.stringify(Object.fromEntries(resource)).replaceAll('<', '\\u003c');
+  shim.textContent = `const portalFiles=${manifest}; const portalLookup=${deferAssets ? 'window.offlineAssetUrl' : '(path=>Object.hasOwn(portalFiles,path)?portalFiles[path]:null)'}; const portalFetch=window.fetch.bind(window); const portalResource=input=>{const raw=typeof input==='string'?input:input instanceof URL?input.href:input.url; if(/^(data:|blob:)/.test(raw))return raw; try{const base=new URL(document.baseURI),url=new URL(raw,base); if(url.origin!==base.origin)return null; const directory=base.pathname.endsWith('/')?base.pathname:base.pathname.slice(0,base.pathname.lastIndexOf('/')+1); let path=url.pathname; path=path.startsWith(directory)?path.slice(directory.length):path.replace(/^\\/+/, ''); const rawPath=path;try{path=decodeURIComponent(path);}catch{} return portalLookup(path)||portalLookup(rawPath)||null;}catch{return null;}}; window.fetch=(input,init)=>{const resource=portalResource(input); return resource?portalFetch(resource,init):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));}; const portalOpen=XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open=function(method,url,...options){const resource=portalResource(String(url));if(!resource)throw new DOMException('ゲームのファイルが見つかりません：'+String(url).slice(0,300),'NetworkError');return portalOpen.call(this,method,resource,...options);}; if(typeof Worklet!=='undefined'){const addModule=Worklet.prototype.addModule; Worklet.prototype.addModule=function(input,options){const resource=portalResource(input);return resource?addModule.call(this,resource,options):Promise.reject(new TypeError('ゲームのファイルが見つかりません：'+String(typeof input==='string'?input:input instanceof URL?input.href:input?.url||input).slice(0,300)));};}`;
   doc.head.prepend(csp, shim);
   shim.textContent += readyScript;
   return '<!doctype html>\n' + doc.documentElement.outerHTML;

@@ -11,7 +11,20 @@ const temp=await mkdtemp(join(tmpdir(),'portal-godot-'));
 try{for(const role of ['creator','player']){
  const context=await chromium.launchPersistentContext(join(temp,role),{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined,headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});try{
  await context.addInitScript(()=>{FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';FileSystemDirectoryHandle.prototype.requestPermission=async()=> 'granted';});
- const page=await context.newPage(),logs=[],errors=[],external=[];page.on('console',m=>logs.push(m.text()));page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('Browser renderer crashed'));await page.goto('http://127.0.0.1:'+server.address().port+'/'+role);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:20000});
+ if(large)await context.addInitScript(()=>{
+   Object.defineProperty(navigator,'deviceMemory',{get:()=>4});
+   Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>2});
+   if(window===parent){
+     window.addEventListener('message',e=>{
+       if(e.data?.type==='offline-bootstrap-ready')e.source.postMessage({type:'other-message'},'*');
+     });
+   }else{
+     const create=URL.createObjectURL.bind(URL);
+     window.testUrlSizes=[];
+     URL.createObjectURL=blob=>{testUrlSizes.push(blob.size);return create(blob);};
+   }
+ });
+ const page=await context.newPage(),logs=[],errors=[],external=[];page.on('console',m=>logs.push(m.text()));page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('Browser renderer crashed'));if(large){const cdp=await context.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});}await page.goto('http://127.0.0.1:'+server.address().port+'/'+role);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:20000});
  const parentCapability=await page.evaluate(()=> 'serviceWorker' in navigator);
  await page.evaluate(async()=>{const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('actual-godot',{create:true}),metadata=await folder.getDirectoryHandle('.gameportal',{create:true});for(const [dir,name,bytes]of[[metadata,'library-id.json',JSON.stringify({schema:1,id:'a'.repeat(32)})],[folder,'Godot.zip',await(await fetch('/fixture.zip')).arrayBuffer()]]){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(bytes);await w.close();}window.showDirectoryPicker=async()=>folder;});
  await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);await expect(page.locator('.card')).toHaveCount(1);
@@ -28,11 +41,21 @@ try{for(const role of ['creator','player']){
  }
  page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});
  await page.evaluate(()=>{const start=player.startPlayer;player.startPlayer=(frame,options,...rest)=>{const wasm=[...options.files].find(([name])=>name.endsWith('.wasm'))?.[1];if(!(wasm instanceof Blob)||wasm.type!=='application/wasm'||!(options.files.get('index.html') instanceof Uint8Array))throw Error('ZIP must hand off large WASM as a typed Blob and HTML as bytes');return start(frame,options,...rest);};});
- for(let cycle=0;cycle<2;cycle++){
-  logs.length=0;if(cycle)await page.locator('#reloadPlaying').click();else await page.locator('.game-title-link').click();
+ for(let cycle=0;cycle<(large?3:2);cycle++){
+  logs.length=0;if(cycle===2){await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();await page.waitForFunction(()=>!busy&&!closingPlayer&&!activePlay);await page.locator('.game-title-link').first().click();}else if(cycle)await page.locator('#reloadPlaying').click();else await page.locator('.game-title-link').click();
   await expect.poll(()=>logs.some(line=>line.includes(large?'GODOT_3D_FIXTURE_READY':'GODOT_FIXTURE_READY')),{timeout:60000}).toBe(true);
   const frame=page.frameLocator('#frame');await expect(frame.locator('canvas')).toBeVisible();assert.equal(await frame.locator('body').evaluate(()=> 'serviceWorker' in navigator),false);
   assert.equal(await frame.locator('body').evaluate(()=>{try{void parent.document;return false;}catch{return true;}}),true);
+  if(large){
+   assert(await page.evaluate(()=>limitedHardware));
+   const result=await frame.locator('body').evaluate(async()=>{
+    const size=52*1024*1024, count=()=>testUrlSizes.filter(n=>n===size).length;
+    const before=count();
+    for(let i=0;i<2;i++){const r=await fetch('textures.bin');await r.body.cancel();}
+    return [before,count()];
+   });
+   assert.deepEqual(result,[0,1],'create the unused 52 MiB asset URL only on demand and reuse it');
+  }
   if(cycle)assert.equal(await frame.locator('body').evaluate(()=>localStorage.getItem('godot-test-save')),String(cycle-1));
   await frame.locator('body').evaluate((_,value)=>localStorage.setItem('godot-test-save',value),String(cycle));await page.waitForFunction(value=>activePlay?.latest?.['godot-test-save']===value,String(cycle));
   assert.equal(await page.evaluate(()=> 'serviceWorker' in navigator),parentCapability,'game guard must not alter parent navigator');
