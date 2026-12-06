@@ -110,7 +110,7 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
 const verifiedArchives = new WeakSet();
 export function isVerifiedArchive(file) { return verifiedArchives.has(file); }
 
-export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes} = {}) {
+export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes,playback=false} = {}) {
   signal?.throwIfAborted();
   const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
@@ -122,13 +122,22 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   signal?.throwIfAborted();
   const length = archive ? archive.size : data.length;
   if (length > archiveLimit || length < 22) throw new Error('invalid_preview');
-  const tailStart = ranged ? Math.max(0,length-65557) : 0;
-  const tail = data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
+  const fullTailStart=ranged ? Math.max(0,length-65557) : 0;
+  let tailStart=ranged && playback ? Math.max(0,length-4096) : fullTailStart;
+  let tail=data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
   signal?.throwIfAborted();
-  let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  let view=new DataView(tail.buffer,tail.byteOffset,tail.byteLength);
+  let end=zipEnd(view,tailStart);
+  if(end<0 && tailStart>fullTailStart){
+    const prefix=new Uint8Array(await archive.slice(fullTailStart,tailStart).arrayBuffer());
+    signal?.throwIfAborted();
+    const complete=new Uint8Array(prefix.length+tail.length);
+    complete.set(prefix);complete.set(tail,prefix.length);
+    tailStart=fullTailStart;tail=complete;view=new DataView(tail.buffer);
+    end=zipEnd(view,tailStart);
+  }
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  const end=zipEnd(view,tailStart);
   if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
   if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
@@ -188,6 +197,14 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   }
   const layout = webArchiveLayout(entries.map(entry => entry.name));
   if (!layout) throw new Error('web_export_required');
+  // macOS companion files are never served. During play, keep directory and
+  // size checks but avoid inflating payloads that would be discarded.
+  if (playback && fileBacked && archive) {
+    const playable=entries.filter(entry=>!archiveMetadata(entry.name));
+    entries.length=0;
+    entries.push(...playable);
+    total=entries.reduce((sum,entry)=>sum+entry.size,0);
+  }
   // Validate the entire directory and size budget before starting any work.
   // Bound concurrent inflation so large exports do not open hundreds of streams.
   const contents = new Array(entries.length); let cursor = 0, completed = 0,failure;
@@ -221,7 +238,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   signal?.throwIfAborted();if(failure)throw failure;
   const normalized = new Map(entries.flatMap((entry, index) => archiveMetadata(entry.name) ? [] : [[entry.name.slice(layout.root.length), contents[index]]]));
   normalized.set('index.html', normalized.get(layout.entry));
-  if (fileBacked && archive) verifiedArchives.add(archive);
+  if (fileBacked && archive && !playback) verifiedArchives.add(archive);
   return normalized;
 }
 
@@ -233,7 +250,7 @@ function dataUrl(bytes, type) {
 
 export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') {
   const resource = new Map();
-  for (const [name, bytes] of files) if (!name.endsWith('.css') && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
+  for (const [name, bytes] of files) if (!/\.css$/i.test(name) && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
   const local = (value, base = '') => {
     if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value)) return null;
     const path = `${base}${value.split(/[?#]/)[0]}`;
@@ -245,7 +262,7 @@ export function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript
     if(files.has(name))return name;
     try{const decoded=decodeURIComponent(name);return files.has(decoded)?decoded:name;}catch{return name;}
   };
-  for (const [name, bytes] of files) if (name.endsWith('.css')) {
+  for (const [name, bytes] of files) if (/\.css$/i.test(name)) {
     const base = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
     const css = decoder.decode(bytes).replace(/url\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi,
       (match, _quote, value) => resource.get(local(value, base)) ? `url("${resource.get(local(value, base))}")` : match);

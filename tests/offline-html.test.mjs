@@ -1039,3 +1039,40 @@ test('a ZIP comment containing an end signature does not hide the game entry',as
  assert.equal(new TextDecoder().decode(files.get('index.html')),'game');
  await preview.checkWebGameZip(archive);
 });
+
+test('playback reads a short ZIP tail, skips platform metadata, and falls back for long comments',async()=>{
+ const {isVerifiedArchive}=await import('../assets/private-preview.js');
+ const original=await packageWebFiles([new File(['game'],'index.html'),new File([(await import('node:crypto')).randomBytes(2*1024*1024)],'game.pck')]);
+ for(const commentSize of [0,65535]){
+  const end=new Uint8Array(await original.slice(-22).arrayBuffer());new DataView(end.buffer).setUint16(20,commentSize,true);
+  const file=new Blob([original.slice(0,-22),end,new Uint8Array(commentSize)]);
+  const reads=[],slice=file.slice.bind(file);
+  file.slice=(...args)=>{const part=slice(...args);part.arrayBuffer=()=>{reads.push(part.size);return Blob.prototype.arrayBuffer.call(part);};return part;};
+  const result=await unpackPrivateZip(file,undefined,{fileBacked:true,playback:true});
+  assert.equal(reads[0],4096);assert.equal(reads.includes(65557-4096),commentSize>0);
+  assert.equal(result.get('game.pck').size,2*1024*1024);assert.equal(isVerifiedArchive(file),false);
+ }
+});
+
+test('large native folder assets use a bounded number of simultaneous transfers',async()=>{
+ for(const [concurrency,expected] of [[2,1],[4,2]]){
+  let active=0,peak=0;const controller=new AbortController();
+  const files=['engine.wasm','scene.pck','level.bin'].map(name=>({kind:'file',name,nativeDesktop:true,
+    getFileInfo:async()=>({size:16*1024*1024}),async getFile({signal}){
+     assert.equal(signal,controller.signal);peak=Math.max(peak,++active);
+     await new Promise(r=>setTimeout(r,2));active--;return {size:16*1024*1024};
+    }}));
+  const result=await readTree({async *values(){yield* files;}},new Map(),{fileBacked:true,signal:controller.signal,concurrency});
+  assert.deepEqual([...result.keys()],files.map(f=>f.name));assert.equal(peak,expected);
+ }
+});
+
+test('macOS companion payloads are verified on submission and omitted from playback expansion',async()=>{
+ const raw=Buffer.from(await (await packageWebFiles([new File(['game'],'index.html'),new File([Buffer.alloc(8*1024*1024)],'copy.bin')])).arrayBuffer());
+ for(let p=raw.indexOf('copy.bin');p>=0;p=raw.indexOf('copy.bin',p+8))raw.write('._py.bin',p);
+ const file=new Blob([raw]);
+ for(const [playback,expectedBytes] of [[true,4],[false,4+8*1024*1024]]){
+  let total;const result=await unpackPrivateZip(file,undefined,{fileBacked:true,playback,onBytes:(_,bytes)=>total=bytes});
+  assert.equal(total,expectedBytes);assert.deepEqual([...result.keys()],['index.html']);
+ }
+});

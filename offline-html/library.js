@@ -325,7 +325,7 @@ export async function scan(root, metadata, {signal,onProgress} = {}) {
   for (const game of games) if (ids.get(game.id) > 1) { game.identityConflict = true; game.settingsError = '同じ作品IDのゲームが複数あります。別作品として追加する場合は「投稿」を使用してください。'; }
   return games.sort((a,b)=>libraryCollator.compare(a.title,b.title));
 }
-export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal} = {}) {
+export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4} = {}) {
   signal?.throwIfAborted();
   const read=operation=>readWithSignal(operation,signal);
   const entries = []; let bytes = 0, visited = 0;
@@ -345,15 +345,18 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
     }
   }
   await walk(folder);
+  const limit=Number.isInteger(concurrency)?Math.min(4,Math.max(1,concurrency)):4;
+  let largeNativeFiles=0;
   // Native reads copy data over the bridge. Reserve the whole game before any
   // resource bodies are fetched; ordinary browser File snapshots remain lazy.
   if(entries.some(({entry})=>typeof entry.getFileInfo==='function')){
     let reserved=0,index=0,failed;
-    await Promise.all(Array.from({length:Math.min(4,entries.length)},async()=>{
+    await Promise.all(Array.from({length:Math.min(limit,entries.length)},async()=>{
       while(!failed&&!signal?.aborted&&index<entries.length){
         const {path,entry}=entries[index++];
         try{const ready=preloaded.get(path),size=ready?ready.byteLength:typeof entry.getFileInfo==='function'?(await read(()=>entry.getFileInfo())).size:0;
           if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');reserved+=size;
+          if(!ready && size>=16*1024*1024)largeNativeFiles++;
           if(reserved>MAX_BYTES)throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
         }catch(error){failed ||= error;}
       }
@@ -363,11 +366,11 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
   }
   // Reserve bytes before allocating buffers; preserve traversal order.
   const contents = new Array(entries.length); let next = 0, failure;
-  await Promise.all(Array.from({length: Math.min(4, entries.length)}, async () => {
+  await Promise.all(Array.from({length: Math.min(largeNativeFiles>1 ? (limit<=2?1:2) : limit, entries.length)}, async () => {
     while (!failure && !signal?.aborted && next < entries.length) {
       const index = next++, {path, entry} = entries[index];
       try {
-        const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.getFile());
+        const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
         bytes += ready ? ready.byteLength : file.size;
         if (bytes > MAX_BYTES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
         // Keep large assets file-backed. Only HTML/CSS need rewriting as text.

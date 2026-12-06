@@ -1129,12 +1129,12 @@ async function loadGame(game,task) {
         async signal=>{
           if(game.kind!=='zip'){
             loadingStage(task,'作品フォルダーの素材を確認中');
-            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);}
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,concurrency:lowResourceMode||limitedHardware?2:4}),signal);}
             finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
           }
           loadingStage(task,'ZIPを展開中');
           const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
+          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,playback:true,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{

@@ -15,6 +15,10 @@ try{
      const game=simple?'<body><script>fetch("game.wasm").then(r=>r.arrayBuffer()).then(()=>document.body.dataset.loaded="yes").catch(e=>document.body.dataset.failure=e.message);</script>':
        '<body><script src="script%20name.js"></script><script>Promise.all([fetch("game.wasm").then(r=>r.arrayBuffer()),fetch("素材%20data.bin").then(r=>r.text()),fetch("100%.dat").then(r=>r.text()),fetch("https://example.invalid/blocked").then(()=>"allowed",()=>"blocked")]).then(async values=>{document.body.dataset.loaded="yes";document.body.dataset.size=values[0].byteLength;document.body.dataset.unicode=values[1];document.body.dataset.percent=values[2];document.body.dataset.network=values[3];if(typeof AudioContext!=="undefined"){const audio=new AudioContext();if(audio.audioWorklet){await audio.audioWorklet.addModule("worklet%20file.js");document.body.dataset.worklet="yes";}await audio.close();}}).catch(e=>document.body.dataset.failure=e.message);</script>';
      let files=new Map([['index.html',encode(game)],['game.wasm',new Uint8Array([0,97,115,109])],['素材 data.bin',encode('unicode')],['100%.dat',encode('percent')],['script name.js',encode('document.body.dataset.staticResource="yes";')],['worklet file.js',encode('class Quiet extends AudioWorkletProcessor{process(){return true;}}registerProcessor("quiet",Quiet);')]]);
+     if(!simple){
+       files.set('styles/LEVEL.CSS',encode('.stage{background-image:url("../sprite.png")}'));
+       files.set('sprite.png',new Uint8Array([0]));
+     }
      if(!simple&&decodeURIComponent(location.pathname).includes('日本語')){
        const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('file-backed-resources',{create:true});
        for(const [name,bytes] of files)await library.writeFile(dir,name,bytes);
@@ -28,6 +32,7 @@ try{
    },expectBug);
    const body=page.frameLocator('#frame').locator('body');
    if(!expectBug){
+     assert.match(await body.evaluate(async()=>await (await fetch('styles/LEVEL.CSS')).text()),/url\("blob:/);
      const xhrResult=await body.evaluate(async()=>{
        const read=(url,type='text')=>new Promise(resolve=>{
          const xhr=new XMLHttpRequest();
