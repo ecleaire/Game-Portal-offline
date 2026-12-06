@@ -25,7 +25,7 @@ try{
  const card=page.locator('.card');
  // Reject oversized entries before allocating buffers, including files placed directly in the library.
  for(const kind of ['html','zip','pyxapp']){
-  await page.evaluate(kind=>{window.entryReadCount=0;window.realEntry=games[0].handle;window.realKind=games[0].kind;games[0].kind=kind;games[0].handle={getFile:async()=>({size:(kind==='html'?201:51)*1024*1024,arrayBuffer:async()=>{window.entryReadCount++;return new ArrayBuffer(0);}})};},kind);
+  await page.evaluate(kind=>{window.entryReadCount=0;window.realEntry=games[0].handle;window.realKind=games[0].kind;games[0].kind=kind;games[0].handle={getFile:async()=>({size:(kind==='pyxapp'?51:201)*1024*1024,arrayBuffer:async()=>{window.entryReadCount++;return new ArrayBuffer(0);}})};},kind);
   await card.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(()=>window.entryReadCount),0,'oversized '+kind+' must not allocate');await expect(page.locator('#playerStatus')).toContainText('以内');assert.equal(await page.evaluate(()=>activePlay),null);await page.locator('#closePlayer').click();await page.evaluate(()=>{games[0].handle=window.realEntry;games[0].kind=window.realKind;});
  }
  // Returning during a slow game read must cancel the launch and release the session.
