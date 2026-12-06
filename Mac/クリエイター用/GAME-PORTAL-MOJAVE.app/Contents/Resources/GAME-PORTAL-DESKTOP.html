@@ -184,7 +184,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   accent-color: var(--accent);
 }
 #player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.32</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.33</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -1120,7 +1120,7 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
 const verifiedArchives = new WeakSet();
 function isVerifiedArchive(file) { return verifiedArchives.has(file); }
 
-async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes} = {}) {
+async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes,playback=false} = {}) {
   signal?.throwIfAborted();
   const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
@@ -1132,13 +1132,22 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   signal?.throwIfAborted();
   const length = archive ? archive.size : data.length;
   if (length > archiveLimit || length < 22) throw new Error('invalid_preview');
-  const tailStart = ranged ? Math.max(0,length-65557) : 0;
-  const tail = data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
+  const fullTailStart=ranged ? Math.max(0,length-65557) : 0;
+  let tailStart=ranged && playback ? Math.max(0,length-4096) : fullTailStart;
+  let tail=data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
   signal?.throwIfAborted();
-  let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+  let view=new DataView(tail.buffer,tail.byteOffset,tail.byteLength);
+  let end=zipEnd(view,tailStart);
+  if(end<0 && tailStart>fullTailStart){
+    const prefix=new Uint8Array(await archive.slice(fullTailStart,tailStart).arrayBuffer());
+    signal?.throwIfAborted();
+    const complete=new Uint8Array(prefix.length+tail.length);
+    complete.set(prefix);complete.set(tail,prefix.length);
+    tailStart=fullTailStart;tail=complete;view=new DataView(tail.buffer);
+    end=zipEnd(view,tailStart);
+  }
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  const end=zipEnd(view,tailStart);
   if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
   if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
@@ -1198,6 +1207,14 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   }
   const layout = webArchiveLayout(entries.map(entry => entry.name));
   if (!layout) throw new Error('web_export_required');
+  // macOS companion files are never served. During play, keep directory and
+  // size checks but avoid inflating payloads that would be discarded.
+  if (playback && fileBacked && archive) {
+    const playable=entries.filter(entry=>!archiveMetadata(entry.name));
+    entries.length=0;
+    entries.push(...playable);
+    total=entries.reduce((sum,entry)=>sum+entry.size,0);
+  }
   // Validate the entire directory and size budget before starting any work.
   // Bound concurrent inflation so large exports do not open hundreds of streams.
   const contents = new Array(entries.length); let cursor = 0, completed = 0,failure;
@@ -1231,7 +1248,7 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   signal?.throwIfAborted();if(failure)throw failure;
   const normalized = new Map(entries.flatMap((entry, index) => archiveMetadata(entry.name) ? [] : [[entry.name.slice(layout.root.length), contents[index]]]));
   normalized.set('index.html', normalized.get(layout.entry));
-  if (fileBacked && archive) verifiedArchives.add(archive);
+  if (fileBacked && archive && !playback) verifiedArchives.add(archive);
   return normalized;
 }
 
@@ -1243,7 +1260,7 @@ function dataUrl(bytes, type) {
 
 function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') {
   const resource = new Map();
-  for (const [name, bytes] of files) if (!name.endsWith('.css') && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
+  for (const [name, bytes] of files) if (!/\.css$/i.test(name) && name !== 'index.html') resource.set(name, resourceUrl(bytes, mime(name)));
   const local = (value, base = '') => {
     if (!value || /^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(value)) return null;
     const path = `${base}${value.split(/[?#]/)[0]}`;
@@ -1255,7 +1272,7 @@ function privatePreviewDocument(files, resourceUrl = dataUrl, readyScript = '') 
     if(files.has(name))return name;
     try{const decoded=decodeURIComponent(name);return files.has(decoded)?decoded:name;}catch{return name;}
   };
-  for (const [name, bytes] of files) if (name.endsWith('.css')) {
+  for (const [name, bytes] of files) if (/\.css$/i.test(name)) {
     const base = name.includes('/') ? name.slice(0, name.lastIndexOf('/') + 1) : '';
     const css = decoder.decode(bytes).replace(/url\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi,
       (match, _quote, value) => resource.get(local(value, base)) ? `url("${resource.get(local(value, base))}")` : match);
@@ -1410,7 +1427,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.32';
+const LAUNCHER_VERSION = '0.27.33';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
@@ -1996,7 +2013,7 @@ async function scan(root, metadata, {signal,onProgress} = {}) {
   for (const game of games) if (ids.get(game.id) > 1) { game.identityConflict = true; game.settingsError = '同じ作品IDのゲームが複数あります。別作品として追加する場合は「投稿」を使用してください。'; }
   return games.sort((a,b)=>libraryCollator.compare(a.title,b.title));
 }
-async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal} = {}) {
+async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4} = {}) {
   signal?.throwIfAborted();
   const read=operation=>readWithSignal(operation,signal);
   const entries = []; let bytes = 0, visited = 0;
@@ -2016,15 +2033,18 @@ async function readTree(folder, preloaded = new Map(), {fileBacked = false,signa
     }
   }
   await walk(folder);
+  const limit=Number.isInteger(concurrency)?Math.min(4,Math.max(1,concurrency)):4;
+  let largeNativeFiles=0;
   // Native reads copy data over the bridge. Reserve the whole game before any
   // resource bodies are fetched; ordinary browser File snapshots remain lazy.
   if(entries.some(({entry})=>typeof entry.getFileInfo==='function')){
     let reserved=0,index=0,failed;
-    await Promise.all(Array.from({length:Math.min(4,entries.length)},async()=>{
+    await Promise.all(Array.from({length:Math.min(limit,entries.length)},async()=>{
       while(!failed&&!signal?.aborted&&index<entries.length){
         const {path,entry}=entries[index++];
         try{const ready=preloaded.get(path),size=ready?ready.byteLength:typeof entry.getFileInfo==='function'?(await read(()=>entry.getFileInfo())).size:0;
           if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');reserved+=size;
+          if(!ready && size>=16*1024*1024)largeNativeFiles++;
           if(reserved>MAX_BYTES)throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
         }catch(error){failed ||= error;}
       }
@@ -2034,11 +2054,11 @@ async function readTree(folder, preloaded = new Map(), {fileBacked = false,signa
   }
   // Reserve bytes before allocating buffers; preserve traversal order.
   const contents = new Array(entries.length); let next = 0, failure;
-  await Promise.all(Array.from({length: Math.min(4, entries.length)}, async () => {
+  await Promise.all(Array.from({length: Math.min(largeNativeFiles>1 ? (limit<=2?1:2) : limit, entries.length)}, async () => {
     while (!failure && !signal?.aborted && next < entries.length) {
       const index = next++, {path, entry} = entries[index];
       try {
-        const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.getFile());
+        const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
         bytes += ready ? ready.byteLength : file.size;
         if (bytes > MAX_BYTES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
         // Keep large assets file-backed. Only HTML/CSS need rewriting as text.
@@ -4647,12 +4667,12 @@ async function loadGame(game,task) {
         async signal=>{
           if(game.kind!=='zip'){
             loadingStage(task,'作品フォルダーの素材を確認中');
-            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);}
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,concurrency:lowResourceMode||limitedHardware?2:4}),signal);}
             finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
           }
           loadingStage(task,'ZIPを展開中');
           const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
+          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,playback:true,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
