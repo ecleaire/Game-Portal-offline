@@ -868,7 +868,12 @@ test('playing ZIPs keeps large binary assets in Blob storage and checks streamed
   end.writeUInt32LE(start+packed.length,16);
   return new Blob([header,packed,central,end]);
  }
- const files=await unpackPrivateZip(archive(0),undefined,{fileBacked:true,concurrency:2});
+ const snapshot=archive(0),progress=[];
+ const files=await unpackPrivateZip(snapshot,undefined,{fileBacked:true,concurrency:2,onBytes:(...row)=>progress.push(row)});
+ const {isVerifiedArchive}=await import('../assets/private-preview.js');
+ assert(isVerifiedArchive(snapshot));assert(!isVerifiedArchive(archive(0)));
+ assert.deepEqual(progress.at(-1),[asset.length+stored.length+Buffer.byteLength(body),asset.length+stored.length+Buffer.byteLength(body),3,3]);
+ assert(progress.some(([bytes,total])=>bytes>0 && bytes<total));
  assert.equal(new TextDecoder().decode(files.get('index.html')),body);
  for(const [name,expected] of [['stored.bin',stored],['game.pck',asset]]){
   assert(files.get(name) instanceof Blob);assert.equal(files.get(name).type,'application/octet-stream');
@@ -996,4 +1001,31 @@ test('initial settings failure preserves a concurrent edit and recovery never ov
   try{await saveGameSettings(m.root,game,{title:'My edit',tags:[],developmentEnvironment:'',thumbnail:null});}catch(error){failure=error;}
   assert.equal(failure?.code,'SETTINGS_SAVE_UNCONFIRMED');assert.equal((await library.verifySettingsSave(m.root,failure.attempt)).state,'changed');
   await assert.rejects(library.retrySettingsSave(m.root,failure.attempt),/上書きしません/);assert.equal(m.files.get('one.html.gameportal.json'),external);assert.equal(m.files.get('one.html'),'original game');
+});
+
+test('offline ZIP diagnostics distinguish invalid archives and preserve the reason in the UI',async()=>{
+ const {describeError}=await import('../offline-html/errors.js');
+ const base=Buffer.from(await (await packageWebFiles([new File(['ok'],'index.html')])).arrayBuffer());
+ const end=base.length-22, directory=base.readUInt32LE(end+16);
+ for(const [number,modify] of [
+  ['GP-3007',b=>b.writeUInt32LE(0,end)],
+  ['GP-3008',b=>b.writeUInt16LE(501,end+10)],
+  ['GP-3009',b=>b.writeUInt16LE(1,directory+8)],
+  ['GP-3010',b=>b.writeUInt16LE(12,directory+10)],
+  ['GP-3011',b=>b.writeUInt32LE(201*1024*1024,directory+24)],
+ ]){
+  const bytes=Buffer.from(base);modify(bytes);
+  await assert.rejects(checkUpload([new File([bytes],'demo.zip')],library,preview,localResources),error=>{
+   const report=describeError(error);
+   return report.number===number && !report.display.includes('invalid_preview');
+  });
+ }
+});
+
+test('a cancelled dependency check does not inspect further resources',async()=>{
+ const controller=new AbortController();
+ const html=new Blob(['<script src="game.js"></script>']);
+ html.text=async()=>{controller.abort();return '<script src="game.js"></script>';};
+ const js=new Blob(['code']);js.text=()=>assert.fail('stale script read');
+ await assert.rejects(inspectUploadDependencies(new Map([['index.html',html],['game.js',js]]),'index.html',localResources,controller.signal),{name:'AbortError'});
 });

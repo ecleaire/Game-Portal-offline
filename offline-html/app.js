@@ -106,6 +106,7 @@ let postSelection = [], editImageRevision = 0;
 const lowResourceMode=document.documentElement.dataset.performance==='low';
 const limitedHardware=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
 const cardBatch=lowResourceMode?12:limitedHardware?24:60;
+let postCheckController,contentCheckController;
 let postCheck=null,postCheckRevision=0,cropBitmap=null,renderLimit=cardBatch,searchTimer;
 let imageProcessing=false,imageError='',playRevision=0,gameLoading=null;
 let settingsReceipts=[];
@@ -731,9 +732,23 @@ $('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGa
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';}
 $('#retryLocalSave').onclick=()=>action(async()=>{if(!await flushSave())return '保存できませんでした。空き容量を確認して再試行してください。';return 'このPCにセーブを保存しました。';});
+function archiveProgress(report){
+  let last=-Infinity;
+  return (bytes,total,count,files)=>{
+    const now=performance.now();
+    if(count!==files && now-last<250)return;
+    last=now;
+    const percent=count===files ? 100 : total ? Math.min(99,Math.floor(100*bytes/total)) : 0;
+    report(percent+'%・'+usageSize(bytes)+' / '+usageSize(total)+'・'+count+' / '+files+'ファイル',percent);
+  };
+}
 function loadingStage(task,name,active=true){
  if(gameLoading!==task||task.cancelled)return;task.stages||=new Set();active?task.stages.add(name):task.stages.delete(name);
- $('#loadStage').hidden=!task.stages.size;$('#loadStage').textContent=[...task.stages].join('・')+(task.stages.size?'。少しお待ちください。':'');
+ const stage=$('#loadStage');stage.hidden=!task.stages.size;stage.textContent=[...task.stages].join('・')+(task.zipProgress?'：'+task.zipProgress:'');
+ if(task.zipProgress){
+   const bar=task.progressBar ||= document.createElement('progress');
+   bar.max=100;bar.value=task.zipPercent;bar.setAttribute('aria-label','ZIPの展開');stage.append(bar);
+ }
 }
 let catalogueFilterGames=null,catalogueDataGames=null,catalogueFilterKey='',catalogueTags=[],catalogueTagCounts=new Map(),knownTagsGames=null,tagLimit=120;
 const tagCategoryByName=new Map(tagPresets.map(tag=>[tag.name,tag.category]));
@@ -1097,7 +1112,9 @@ async function loadGame(game,task) {
   try {
     const entryLimit=game.kind==='pyxapp'?50:200;
     if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
+    loadingStage(task,'起動ファイルを取得中',false);
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
@@ -1110,10 +1127,15 @@ async function loadGame(game,task) {
     } else {
       const [files,saved]=await readTasks.prepareTogether([
         async signal=>{
-          if(game.kind!=='zip')return readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);
+          if(game.kind!=='zip'){
+            loadingStage(task,'作品フォルダーの素材を確認中');
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);}
+            finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
+          }
           loadingStage(task,'ZIPを展開中');
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,()=>{},{signal,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
-          finally{loadingStage(task,'ZIPを展開中',false);}
+          const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
+          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
+          finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
           loadingStage(task,'セーブを確認中');
@@ -1131,6 +1153,8 @@ async function loadGame(game,task) {
     // Reusing a hidden Pyxel frame can leave its new document without a layout.
     const previousFrame=$('#frame'),frame=previousFrame.cloneNode(false);
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
+    loadingStage(task,'ゲームを準備中',false);
+    loadingStage(task,'ゲーム画面を起動中');
     stopGame = player.startPlayer(frame, options, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
@@ -1360,11 +1384,16 @@ document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#upda
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
   if(busy)return;const selected=[...event.target.files];if(!selected.length)return;
   postSelection=selected;postCheck=null;$('#postTechnicalCheck').textContent='';$(id==='postFiles'?'#postDirectory':'#postFiles').value='';updatePostSelection();
+  postCheckController?.abort();
+  postCheckController=new AbortController();
   const revision=++postCheckRevision;$('#postCheck').textContent='ファイルを確認しています…';
   $('#postWarnings').hidden=true;
-  improvements.checkUpload(selected,library,preview,maintenance.localResources).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
+  improvements.checkUpload(selected,library,preview,maintenance.localResources,{
+    signal:postCheckController.signal,
+    onBytes:archiveProgress(detail=>{if(revision===postCheckRevision)$('#postCheck').textContent='ZIPを確認中：'+detail;})
+  }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
 };
-$('#post').addEventListener('close',()=>{postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
+$('#post').addEventListener('close',()=>{postCheckController?.abort();postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
 $('#updatePlaying').onclick=()=>{
   if(!editingEnabled||!openedGame||!updateTools.canUpdateGame(openedGame)||pendingSettings(openedGame.path))return;
   contentTarget=games.find(g=>g.id===openedGame.id&&g.path===openedGame.path)||openedGame;
@@ -1374,13 +1403,17 @@ $('#updatePlaying').onclick=()=>{
 };
 for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
   if(busy)return;const files=[...event.target.files];if(!files.length)return;contentSelection=files;contentCheck=null;
-  $('#'+(id==='updateFiles'?'updateDirectory':'updateFiles')).value='';const revision=++contentCheckRevision;contentControls();$('#updateCheck').textContent='更新前チェック中…（まだ本体を変更していません）';$('#updateWarnings').hidden=true;
-  contentPreflight(files,library,preview).then(result=>{
+  $('#'+(id==='updateFiles'?'updateDirectory':'updateFiles')).value='';contentCheckController?.abort();contentCheckController=new AbortController();
+  const revision=++contentCheckRevision;contentControls();$('#updateCheck').textContent='更新前チェック中…（まだ本体を変更していません）';$('#updateWarnings').hidden=true;
+  contentPreflight(files,library,preview,{
+    signal:contentCheckController.signal,
+    onBytes:archiveProgress(detail=>{if(revision===contentCheckRevision)$('#updateCheck').textContent='更新ZIPを確認中：'+detail;})
+  }).then(result=>{
     if(revision!==contentCheckRevision)return;contentCheck={valid:true,...result};$('#updateCheck').textContent=`チェック完了：${result.entry} / ${result.count}ファイル / ${(result.bytes/1024/1024).toFixed(2)}MB`;
     const warnings=[...result.external,...result.unverified];$('#updateWarningList').replaceChildren(...warnings.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));$('#updateWarnings').hidden=!warnings.length;contentControls();
   }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=errorTools.describeError(error).display;contentControls();});
 };
-$('#updateContent').addEventListener('close',()=>{contentCheckRevision++;contentCheck=null;contentSelection=[];});
+$('#updateContent').addEventListener('close',()=>{contentCheckController?.abort();contentCheckRevision++;contentCheck=null;contentSelection=[];});
 async function withStoppedSave(game,operation){
   const session=activePlay;
   if(session&&(session.libraryId!==localLibrary||session.game.id!==game.id))throw new Error('ゲームが切り替わっています。画面を開き直してください。');
@@ -1400,8 +1433,8 @@ async function stopForContentUpdate(reason='before-update'){
   try{await withStoppedSave(game,()=>localState.backupLocalSave(libraryId,game.id,reason,game.contentRevision||'original'));}
   catch(error){const recovery=stopGame?'ゲーム画面を閉じずに保存を再試行してください。':'「起動を再試行」で再開できます。';throw new Error('セーブを退避できなかったため、本体は変更していません。このPCの保存領域を確認してください。'+recovery+error.message,{cause:error});}
 }
-const contentPreflight=async(files,tools,packageTools)=>{
-  const check=await improvements.checkUpload(files,tools,packageTools,maintenance.localResources);
+const contentPreflight=async(files,tools,packageTools,options)=>{
+  const check=await improvements.checkUpload(files,tools,packageTools,maintenance.localResources,options);
   if(check.kind==='exe')throw new Error('EXEは「ゲームを追加」から追加してください。本体の入れ替えはゲームを終了してから保管フォルダーで行ってください。');
   return check;
 };

@@ -392,7 +392,7 @@ export async function postGame(root, files, packageTools, onProgress = () => {})
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0],root:''}:null:nativeLayout(paths);
   if(native)await validateExe(files[paths.indexOf(native.entry)]);
   if (!single && !native && !packageTools.webArchiveLayout(paths)) throw new Error('起動用HTML、またはEXEと素材をまとめたフォルダーを選んでください。');
-  if (single && /\.zip$/i.test(files[0].name)) {
+  if (single && /\.zip$/i.test(files[0].name) && !packageTools.isVerifiedArchive?.(files[0])) {
     try { await packageTools.unpackPrivateZip(files[0],undefined,{fileBacked:true,concurrency:2}); }
     catch (error) {
       if (error.message === 'web_export_required') throw new Error('起動用HTMLがありません。GodotはWeb書き出しのHTML・JS・WASM・PCKをまとめてZIPにしてください。');

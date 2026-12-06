@@ -36,7 +36,7 @@ const offlinePreview = (await source('assets/private-preview.js')).replaceAll("s
 const script = [
   'const tagPresets=' + JSON.stringify(JSON.parse(await source('offline-html/tag-presets.json')).tags) + ';',
   "const launcherEdition=document.documentElement.dataset.edition==='player'?'player':'creator';",
-  wrap('preview', offlinePreview, 'unpackPrivateZip,webArchiveLayout,privatePreviewDocument'),
+  wrap('preview', offlinePreview, 'unpackPrivateZip,webArchiveLayout,privatePreviewDocument,isVerifiedArchive'),
   wrap('readTasks', await source('offline-html/read-task.js'), 'isTransientFolderReadError,readWithSignal,prepareTogether,readIdleDeadline'),
   wrap('folderSharing', await source('offline-html/folder-sharing.js'), 'connectionInfo,portableLauncher,legacyScope,creatorScope'),
   wrap('compatibilityTools', await source('offline-html/compatibility.js'), 'LAUNCHER_VERSION,checkCompatibility,ensureCompatibility'),

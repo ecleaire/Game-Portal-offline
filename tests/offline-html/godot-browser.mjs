@@ -23,7 +23,7 @@ try{for(const role of ['creator','player']){
    const result = await improvements.checkUpload([file], library, preview, maintenance.localResources);
    if (result.bytes <= 50 * 1024 * 1024 || result.expandedBytes < result.bytes) throw Error('Large archive accounting');
    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('actual-godot');
-   await library.postGame(folder, [file], preview);
+   await library.postGame(folder, [file], {...preview,unpackPrivateZip(){throw Error('Duplicate validation of the same immutable file');}});
   });
  }
  page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});

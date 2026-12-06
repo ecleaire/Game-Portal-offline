@@ -92,15 +92,22 @@ export function analyzeDependencies(source,path,type,documentEntry=path){
   }
   return {required:[...required],external:[...external],unverified:[...unverified],workerEntries:[...workerEntries]};
 }
-export async function inspectUploadDependencies(contents,entry,localResources){
+export async function inspectUploadDependencies(contents,entry,localResources,signal){
   const queue=[{path:entry,base:entry}],visited=new Set(),missing=new Set(),external=new Set(),unverified=new Set();let analyzedBytes=0;
+  let lastYield=performance.now();
   while(queue.length){
+    if(signal && performance.now()-lastYield>16){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      lastYield=performance.now();
+    }
+    signal?.throwIfAborted();
     const {path,base}=queue.shift(),key=path+'\0'+base;if(visited.has(key))continue;visited.add(key);
     const value=contents.get(path);if(!value){missing.add(path);continue;}
     const type=/\.css$/i.test(path)?'css':/\.(?:m?js|cjs)$/i.test(path)?'js':/\.html?$/i.test(path)?'html':null;if(!type)continue;
     const size=value instanceof Uint8Array?value.byteLength:value.size;
     if(size>8*1024*1024||analyzedBytes+size>32*1024*1024){unverified.add(path+'：静的解析の容量上限で未確認です。');continue;}analyzedBytes+=size;
     const text=value instanceof Uint8Array?new TextDecoder().decode(value):await value.text();
+    signal?.throwIfAborted();
     const documentBase=type==='html'?path:base,result=analyzeDependencies(text,path,type,documentBase);
     const refs=new Set(result.required);if(type==='html')for(const ref of localResources(text,path))refs.add(ref);
     for(const ref of refs){if(!contents.has(ref))missing.add(ref);else if(/\.(?:html?|css|m?js|cjs)$/i.test(ref))queue.push({path:ref,base:result.workerEntries.includes(ref)?ref:documentBase});}

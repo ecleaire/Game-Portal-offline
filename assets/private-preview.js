@@ -74,7 +74,7 @@ async function inflate(raw, expected,signal) {
   return result;
 }
 
-async function inflateAsset(raw, expected, type, signal) {
+async function inflateAsset(raw, expected, type, signal, onChunk) {
   signal?.throwIfAborted();
   if (typeof DecompressionStream !== 'function') throw new Error('preview_unsupported');
   let size = 0;
@@ -82,6 +82,7 @@ async function inflateAsset(raw, expected, type, signal) {
     transform(chunk, controller) {
       size += chunk.length;
       if (size > expected || size > MAX_UNPACKED) throw new Error('invalid_preview');
+      onChunk?.(chunk.length);
       controller.enqueue(chunk);
     },
     flush() { if (size !== expected) throw new Error('invalid_preview'); }
@@ -92,8 +93,14 @@ async function inflateAsset(raw, expected, type, signal) {
   return blob;
 }
 
-export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false} = {}) {
+// Selection snapshots are immutable. Remember only that validation completed,
+// never the expanded files, and never identify an archive by name or date.
+const verifiedArchives = new WeakSet();
+export function isVerifiedArchive(file) { return verifiedArchives.has(file); }
+
+export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes} = {}) {
   signal?.throwIfAborted();
+  const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
   // Offline file-backed playback reads archive ranges; in-memory previews keep their smaller cap.
   const archiveLimit = fileBacked && archive ? MAX_UNPACKED : MAX_ZIP;
@@ -113,9 +120,10 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   for (let at = tail.length - 22; at >= Math.max(0, tail.length - 65557); at--) {
     if (u32(at) === 0x06054b50) { end = at; break; }
   }
-  if (end < 0) throw new Error('invalid_preview');
+  if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
-  if (count > MAX_ENTRIES || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
+  if (centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
   const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
     : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
   signal?.throwIfAborted();
@@ -126,13 +134,17 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
     const flags = u16(at + 8), method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24);
     const nameLength = u16(at + 28), extraLength = u16(at + 30), commentLength = u16(at + 32), local = u32(at + 42);
     const next = at + 46 + nameLength + extraLength + commentLength;
-    if (next > directory.length || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
+    if (flags & 1) throw invalid('ZIP_ENCRYPTED','パスワード付きZIPです。暗号化を解除して圧縮してください。');
+    if (![0,8].includes(method)) throw invalid('ZIP_METHOD','ZIPの圧縮方式に対応していません。圧縮なし、またはDeflateで作り直してください。');
+    if (next > directory.length) throw new Error('invalid_preview');
     const name = decoder.decode(directory.subarray(at + 46, at + 46 + nameLength));
     at = next;
     if (name.endsWith('/')) continue;
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
-    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset) throw new Error('invalid_preview');
+    total += size;
+    if (total > MAX_UNPACKED) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開後サイズが200MBを超えています。大きな素材を縮小して書き出してください。');
+    if (local + 30 > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, local, packed });
   }
@@ -171,7 +183,16 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   // Bound concurrent inflation so large exports do not open hundreds of streams.
   const contents = new Array(entries.length); let cursor = 0, completed = 0,failure;
   onProgress(0,entries.length);
-  const workers=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
+  let processedBytes = 0;
+  function advance(amount) {
+    processedBytes += amount;
+    onBytes?.(processedBytes,total,completed,entries.length);
+  }
+  advance(0);
+  const desired=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
+  // Avoid simultaneous large inflation streams on memory-constrained PCs.
+  const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
+  const workers = heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
   await Promise.all(Array.from({ length: Math.min(workers, entries.length) }, async () => {
     while (!failure&&!signal?.aborted&&cursor < entries.length) {
       const index = cursor++, entry = entries[index];
@@ -181,15 +202,17 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
-        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal);
+        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal, onBytes && advance);
         else contents[index] = await inflate(raw, entry.size,signal);
         signal?.throwIfAborted();onProgress(++completed,entries.length);
+        if (onBytes) advance(asset && entry.method===8 && entry.size>=1024*1024 ? 0 : entry.size);
       } catch(error){failure??=error;}
     }
   }));
   signal?.throwIfAborted();if(failure)throw failure;
   const normalized = new Map(entries.flatMap((entry, index) => archiveMetadata(entry.name) ? [] : [[entry.name.slice(layout.root.length), contents[index]]]));
   normalized.set('index.html', normalized.get(layout.entry));
+  if (fileBacked && archive) verifiedArchives.add(archive);
   return normalized;
 }
 

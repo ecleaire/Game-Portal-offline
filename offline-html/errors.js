@@ -21,7 +21,7 @@ const numbers={
  DESKTOP_READ_FALLBACK_FAILED:1012,STORAGE_FULL:2001,SETTINGS_SAVE_UNCONFIRMED:2002,
  CONTENT_UPDATE_UNCONFIRMED:2003,STALE_SAVE_CHOICE:2004,LOCAL_SAVE_FAILED:2005,
  UPLOAD_LIMIT:3001,UPLOAD_TYPE:3002,SINGLE_FILE_LIMIT:3003,ENTRY_MISSING:3004,
- ZIP_INVALID:3005,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
+ ZIP_INVALID:3005,ZIP_INCOMPLETE:3007,ZIP_ENTRY_LIMIT:3008,ZIP_ENCRYPTED:3009,ZIP_METHOD:3010,ZIP_EXPANDED_LIMIT:3011,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
  OPERATION_ABORTED:9001,OPERATION_FAILED:9999
 };
 export function describeError(error, fallback='OPERATION_FAILED'){
@@ -40,7 +40,7 @@ export function describeError(error, fallback='OPERATION_FAILED'){
  // An outer operation error may explain what was preserved and how to retry.
  // Keep that context instead of replacing it with its low-level cause.
  const context=error!==named&&original?original:null;
- const message=domain?.message||context||(typeof named?.userMessage==='string'&&named.userMessage?named.userMessage:null)||(known?known[1]+' '+known[2]:original)||'操作を完了できませんでした。もう一度確認してください。';
+ const message=domain?.userMessage||domain?.message||context||(typeof named?.userMessage==='string'&&named.userMessage?named.userMessage:null)||(known?known[1]+' '+known[2]:original)||'操作を完了できませんでした。もう一度確認してください。';
  const details=chain.map(e=>(typeof e.name==='string'?e.name:'Error')+(typeof e.code==='string'?' / '+e.code:'')+'\n'+(typeof e.message==='string'?e.message:'')).join('\n原因：\n');
  const number="GP-"+numbers[code];
  return {code,number,message,display:message+"（エラー番号 "+number+"）",details};
