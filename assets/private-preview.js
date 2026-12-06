@@ -27,6 +27,21 @@ export function webArchiveLayout(names) {
   return entry ? { root, entry } : null;
 }
 
+// Match the declared comment extent before accepting a signature. Some ZIP
+// writers append padding, so retain a bounded fallback for those archives.
+function zipEnd(view, base=0) {
+  let padded=-1;
+  for(let at=view.byteLength-22; at>=Math.max(0,view.byteLength-65557); at--){
+    if(view.getUint32(at,true)!==0x06054b50)continue;
+    const limit=at+22+view.getUint16(at+20,true);
+    const directoryEnd=view.getUint32(at+16,true)+view.getUint32(at+12,true);
+    if(limit>view.byteLength || directoryEnd>base+at)continue;
+    if(limit===view.byteLength && directoryEnd===base+at)return at;
+    if(padded<0)padded=at;
+  }
+  return padded;
+}
+
 // Validate the Web export before creating a database submission.
 export async function checkWebGameZip(file) {
   if (!file || !/\.zip$/i.test(file.name) || file.size < 22 || file.size > MAX_ZIP) throw new Error('invalid_upload');
@@ -34,10 +49,7 @@ export async function checkWebGameZip(file) {
   const view = new DataView(bytes.buffer);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  let end = -1;
-  for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
-    if (u32(at) === 0x06054b50) { end = at; break; }
-  }
+  const end=zipEnd(view);
   if (end < 0 || u16(end + 4) || u16(end + 6)) throw new Error('invalid_upload');
   const count = u16(end + 10), size = u32(end + 12), start = u32(end + 16);
   if (!count || count > MAX_ENTRIES || start + size > end) throw new Error('invalid_upload');
@@ -116,10 +128,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  let end = -1;
-  for (let at = tail.length - 22; at >= Math.max(0, tail.length - 65557); at--) {
-    if (u32(at) === 0x06054b50) { end = at; break; }
-  }
+  const end=zipEnd(view,tailStart);
   if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
   if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');

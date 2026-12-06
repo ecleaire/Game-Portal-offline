@@ -1029,3 +1029,13 @@ test('a cancelled dependency check does not inspect further resources',async()=>
  const js=new Blob(['code']);js.text=()=>assert.fail('stale script read');
  await assert.rejects(inspectUploadDependencies(new Map([['index.html',html],['game.js',js]]),'index.html',localResources,controller.signal),{name:'AbortError'});
 });
+
+test('a ZIP comment containing an end signature does not hide the game entry',async()=>{
+ const original=Buffer.from(await (await packageWebFiles([new File(['game'],'index.html')])).arrayBuffer());
+ const comment=Buffer.alloc(36,65);comment.writeUInt32LE(0x06054b50,0);
+ original.writeUInt16LE(comment.length,original.length-2);
+ const archive=new File([original,comment],'commented.zip');
+ const files=await unpackPrivateZip(archive,undefined,{fileBacked:true});
+ assert.equal(new TextDecoder().decode(files.get('index.html')),'game');
+ await preview.checkWebGameZip(archive);
+});
