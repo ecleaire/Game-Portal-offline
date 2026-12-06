@@ -175,8 +175,16 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 [data-performance=low] .card,[data-performance=low] .card:hover,[data-performance=low] .card:focus-within{transition:none;transform:none;box-shadow:none}
 [data-performance=low] .cover{background:var(--panel)}
 [data-performance=low] dialog{box-shadow:none}
+
+#loadStage progress {
+  display: block;
+  width: 100%;
+  height: .55rem;
+  margin-top: .45rem;
+  accent-color: var(--accent);
+}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.31</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.32</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -349,6 +357,21 @@ function webArchiveLayout(names) {
   return entry ? { root, entry } : null;
 }
 
+// Match the declared comment extent before accepting a signature. Some ZIP
+// writers append padding, so retain a bounded fallback for those archives.
+function zipEnd(view, base=0) {
+  let padded=-1;
+  for(let at=view.byteLength-22; at>=Math.max(0,view.byteLength-65557); at--){
+    if(view.getUint32(at,true)!==0x06054b50)continue;
+    const limit=at+22+view.getUint16(at+20,true);
+    const directoryEnd=view.getUint32(at+16,true)+view.getUint32(at+12,true);
+    if(limit>view.byteLength || directoryEnd>base+at)continue;
+    if(limit===view.byteLength && directoryEnd===base+at)return at;
+    if(padded<0)padded=at;
+  }
+  return padded;
+}
+
 // Validate the Web export before creating a database submission.
 async function checkWebGameZip(file) {
   if (!file || !/\.zip$/i.test(file.name) || file.size < 22 || file.size > MAX_ZIP) throw new Error('invalid_upload');
@@ -356,10 +379,7 @@ async function checkWebGameZip(file) {
   const view = new DataView(bytes.buffer);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  let end = -1;
-  for (let at = bytes.length - 22; at >= Math.max(0, bytes.length - 65557); at--) {
-    if (u32(at) === 0x06054b50) { end = at; break; }
-  }
+  const end=zipEnd(view);
   if (end < 0 || u16(end + 4) || u16(end + 6)) throw new Error('invalid_upload');
   const count = u16(end + 10), size = u32(end + 12), start = u32(end + 16);
   if (!count || count > MAX_ENTRIES || start + size > end) throw new Error('invalid_upload');
@@ -396,7 +416,7 @@ async function inflate(raw, expected,signal) {
   return result;
 }
 
-async function inflateAsset(raw, expected, type, signal) {
+async function inflateAsset(raw, expected, type, signal, onChunk) {
   signal?.throwIfAborted();
   if (typeof DecompressionStream !== 'function') throw new Error('preview_unsupported');
   let size = 0;
@@ -404,6 +424,7 @@ async function inflateAsset(raw, expected, type, signal) {
     transform(chunk, controller) {
       size += chunk.length;
       if (size > expected || size > MAX_UNPACKED) throw new Error('invalid_preview');
+      onChunk?.(chunk.length);
       controller.enqueue(chunk);
     },
     flush() { if (size !== expected) throw new Error('invalid_preview'); }
@@ -414,8 +435,14 @@ async function inflateAsset(raw, expected, type, signal) {
   return blob;
 }
 
-async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false} = {}) {
+// Selection snapshots are immutable. Remember only that validation completed,
+// never the expanded files, and never identify an archive by name or date.
+const verifiedArchives = new WeakSet();
+function isVerifiedArchive(file) { return verifiedArchives.has(file); }
+
+async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurrency=4,fileBacked=false,onBytes} = {}) {
   signal?.throwIfAborted();
+  const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
   // Offline file-backed playback reads archive ranges; in-memory previews keep their smaller cap.
   const archiveLimit = fileBacked && archive ? MAX_UNPACKED : MAX_ZIP;
@@ -431,13 +458,11 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   let view = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
   const u16 = at => view.getUint16(at, true);
   const u32 = at => view.getUint32(at, true);
-  let end = -1;
-  for (let at = tail.length - 22; at >= Math.max(0, tail.length - 65557); at--) {
-    if (u32(at) === 0x06054b50) { end = at; break; }
-  }
-  if (end < 0) throw new Error('invalid_preview');
+  const end=zipEnd(view,tailStart);
+  if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
-  if (count > MAX_ENTRIES || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
+  if (centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
   const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
     : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
   signal?.throwIfAborted();
@@ -448,13 +473,17 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
     const flags = u16(at + 8), method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24);
     const nameLength = u16(at + 28), extraLength = u16(at + 30), commentLength = u16(at + 32), local = u32(at + 42);
     const next = at + 46 + nameLength + extraLength + commentLength;
-    if (next > directory.length || flags & 1 || ![0, 8].includes(method)) throw new Error('invalid_preview');
+    if (flags & 1) throw invalid('ZIP_ENCRYPTED','パスワード付きZIPです。暗号化を解除して圧縮してください。');
+    if (![0,8].includes(method)) throw invalid('ZIP_METHOD','ZIPの圧縮方式に対応していません。圧縮なし、またはDeflateで作り直してください。');
+    if (next > directory.length) throw new Error('invalid_preview');
     const name = decoder.decode(directory.subarray(at + 46, at + 46 + nameLength));
     at = next;
     if (name.endsWith('/')) continue;
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
-    total += size; if (total > MAX_UNPACKED || local + 30 > centralOffset) throw new Error('invalid_preview');
+    total += size;
+    if (total > MAX_UNPACKED) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開後サイズが200MBを超えています。大きな素材を縮小して書き出してください。');
+    if (local + 30 > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, local, packed });
   }
@@ -493,7 +522,16 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   // Bound concurrent inflation so large exports do not open hundreds of streams.
   const contents = new Array(entries.length); let cursor = 0, completed = 0,failure;
   onProgress(0,entries.length);
-  const workers=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
+  let processedBytes = 0;
+  function advance(amount) {
+    processedBytes += amount;
+    onBytes?.(processedBytes,total,completed,entries.length);
+  }
+  advance(0);
+  const desired=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
+  // Avoid simultaneous large inflation streams on memory-constrained PCs.
+  const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
+  const workers = heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
   await Promise.all(Array.from({ length: Math.min(workers, entries.length) }, async () => {
     while (!failure&&!signal?.aborted&&cursor < entries.length) {
       const index = cursor++, entry = entries[index];
@@ -503,15 +541,17 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
-        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal);
+        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal, onBytes && advance);
         else contents[index] = await inflate(raw, entry.size,signal);
         signal?.throwIfAborted();onProgress(++completed,entries.length);
+        if (onBytes) advance(asset && entry.method===8 && entry.size>=1024*1024 ? 0 : entry.size);
       } catch(error){failure??=error;}
     }
   }));
   signal?.throwIfAborted();if(failure)throw failure;
   const normalized = new Map(entries.flatMap((entry, index) => archiveMetadata(entry.name) ? [] : [[entry.name.slice(layout.root.length), contents[index]]]));
   normalized.set('index.html', normalized.get(layout.entry));
+  if (fileBacked && archive) verifiedArchives.add(archive);
   return normalized;
 }
 
@@ -612,7 +652,7 @@ function mountPrivatePreview(frame, files, shellUrl) {
   });
 }
 
-return {unpackPrivateZip,webArchiveLayout,privatePreviewDocument};})();
+return {unpackPrivateZip,webArchiveLayout,privatePreviewDocument,isVerifiedArchive};})();
 const readTasks=(()=>{// Only for reads: stopping the wait must never interrupt a write or its verification.
 const isTransientFolderReadError=error=>typeof error?.code!=='string'&&['NotReadableError','NetworkError','InvalidStateError','TimeoutError'].includes(error?.name);
 
@@ -690,7 +730,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.31';
+const LAUNCHER_VERSION = '0.27.32';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
@@ -1343,7 +1383,7 @@ async function postGame(root, files, packageTools, onProgress = () => {}) {
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0],root:''}:null:nativeLayout(paths);
   if(native)await validateExe(files[paths.indexOf(native.entry)]);
   if (!single && !native && !packageTools.webArchiveLayout(paths)) throw new Error('起動用HTML、またはEXEと素材をまとめたフォルダーを選んでください。');
-  if (single && /\.zip$/i.test(files[0].name)) {
+  if (single && /\.zip$/i.test(files[0].name) && !packageTools.isVerifiedArchive?.(files[0])) {
     try { await packageTools.unpackPrivateZip(files[0],undefined,{fileBacked:true,concurrency:2}); }
     catch (error) {
       if (error.message === 'web_export_required') throw new Error('起動用HTMLがありません。GodotはWeb書き出しのHTML・JS・WASM・PCKをまとめてZIPにしてください。');
@@ -1695,15 +1735,22 @@ function analyzeDependencies(source,path,type,documentEntry=path){
   }
   return {required:[...required],external:[...external],unverified:[...unverified],workerEntries:[...workerEntries]};
 }
-async function inspectUploadDependencies(contents,entry,localResources){
+async function inspectUploadDependencies(contents,entry,localResources,signal){
   const queue=[{path:entry,base:entry}],visited=new Set(),missing=new Set(),external=new Set(),unverified=new Set();let analyzedBytes=0;
+  let lastYield=performance.now();
   while(queue.length){
+    if(signal && performance.now()-lastYield>16){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      lastYield=performance.now();
+    }
+    signal?.throwIfAborted();
     const {path,base}=queue.shift(),key=path+'\0'+base;if(visited.has(key))continue;visited.add(key);
     const value=contents.get(path);if(!value){missing.add(path);continue;}
     const type=/\.css$/i.test(path)?'css':/\.(?:m?js|cjs)$/i.test(path)?'js':/\.html?$/i.test(path)?'html':null;if(!type)continue;
     const size=value instanceof Uint8Array?value.byteLength:value.size;
     if(size>8*1024*1024||analyzedBytes+size>32*1024*1024){unverified.add(path+'：静的解析の容量上限で未確認です。');continue;}analyzedBytes+=size;
     const text=value instanceof Uint8Array?new TextDecoder().decode(value):await value.text();
+    signal?.throwIfAborted();
     const documentBase=type==='html'?path:base,result=analyzeDependencies(text,path,type,documentBase);
     const refs=new Set(result.required);if(type==='html')for(const ref of localResources(text,path))refs.add(ref);
     for(const ref of refs){if(!contents.has(ref))missing.add(ref);else if(/\.(?:html?|css|m?js|cjs)$/i.test(ref))queue.push({path:ref,base:result.workerEntries.includes(ref)?ref:documentBase});}
@@ -1717,9 +1764,12 @@ const improvements=(()=>{// Read-only upload checks and image geometry shared by
 const {inspectUploadDependencies}=dependencyTools;
 const {nativeLayout,validateExe}=nativeTools;
 function uploadError(code,message){return Object.assign(new Error(message),{code});}
-async function checkUpload(input, library, preview, localResources) {
+async function checkUpload(input, library, preview, localResources, {signal,onBytes} = {}) {
+  signal?.throwIfAborted();
   const files=[...input], bytes=files.reduce((n,f)=>n+f.size,0);
-  if(!files.length||files.length>500||bytes>200*1024*1024)throw uploadError('UPLOAD_LIMIT','投稿は500ファイル・200MB以内にしてください。');
+  if(!files.length)throw uploadError('UPLOAD_LIMIT','ゲームファイルを選んでください。');
+  if(files.length>500)throw uploadError('UPLOAD_LIMIT','選択中は'+files.length+'件です。500ファイル以内にしてください。');
+  if(bytes>200*1024*1024)throw uploadError('UPLOAD_LIMIT','選択中は'+Math.ceil(bytes/1024/1024)+'MBです。200MB以内にしてください。');
   const single=files.length===1&&!files[0].webkitRelativePath;
   const paths=library.uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0]}:null:nativeLayout(paths);
@@ -1730,8 +1780,9 @@ async function checkUpload(input, library, preview, localResources) {
     if(!/\.zip$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
     if(/\.pyxapp$/i.test(file.name)){library.validatePyxapp(await file.arrayBuffer());return{entry:file.name,bytes,expandedBytes:null,count:1,missing:[],external:[],unverified:['PYXAPPの起動情報・構造を確認しました。Pythonの依存とゲーム内動作は実行確認が必要です。'],checkedFiles:0};}
     if(/\.zip$/i.test(file.name)){
-      try{contents=await preview.unpackPrivateZip(file,undefined,{fileBacked:true,concurrency:2});}
+      try{contents=await preview.unpackPrivateZip(file,undefined,{fileBacked:true,concurrency:2,signal,onBytes});}
       catch(error){
+        if(error.userMessage)throw error;
         if(error.message==='web_export_required')throw uploadError('ENTRY_MISSING','起動用HTMLがありません。GodotはWeb書き出しのHTML・JS・WASM・PCKをまとめてZIPにしてください。');
         if(error.message==='invalid_preview')throw uploadError('ZIP_INVALID','ZIPを読み取れません。破損していないWeb書き出しのZIPを選び直してください。');
         throw error;
@@ -1744,7 +1795,7 @@ async function checkUpload(input, library, preview, localResources) {
     const layout=preview.webArchiveLayout(paths);if(!layout)throw uploadError('ENTRY_MISSING','index.html、またはHTMLが1件のWeb書き出しフォルダーを選んでください。');
     entry=layout.root+layout.entry;contents=new Map(paths.map((p,i)=>[p,files[i]]));
   }
-  const result=await inspectUploadDependencies(contents,entry,localResources);
+  const result=await inspectUploadDependencies(contents,entry,localResources,signal);
   if(result.missing.length)throw uploadError('DEPENDENCY_MISSING','参照ファイルが不足しています：'+result.missing.slice(0,8).join('、')+(result.missing.length>8?' ほか'+(result.missing.length-8)+'件':'')+'。素材・JS・WASM・PCKを含めて選び直してください。');
   return{entry,bytes,expandedBytes,count:files.length,...result};
 }
@@ -1779,7 +1830,7 @@ const numbers={
  DESKTOP_READ_FALLBACK_FAILED:1012,STORAGE_FULL:2001,SETTINGS_SAVE_UNCONFIRMED:2002,
  CONTENT_UPDATE_UNCONFIRMED:2003,STALE_SAVE_CHOICE:2004,LOCAL_SAVE_FAILED:2005,
  UPLOAD_LIMIT:3001,UPLOAD_TYPE:3002,SINGLE_FILE_LIMIT:3003,ENTRY_MISSING:3004,
- ZIP_INVALID:3005,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
+ ZIP_INVALID:3005,ZIP_INCOMPLETE:3007,ZIP_ENTRY_LIMIT:3008,ZIP_ENCRYPTED:3009,ZIP_METHOD:3010,ZIP_EXPANDED_LIMIT:3011,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
  OPERATION_ABORTED:9001,OPERATION_FAILED:9999
 };
 function describeError(error, fallback='OPERATION_FAILED'){
@@ -1798,7 +1849,7 @@ function describeError(error, fallback='OPERATION_FAILED'){
  // An outer operation error may explain what was preserved and how to retry.
  // Keep that context instead of replacing it with its low-level cause.
  const context=error!==named&&original?original:null;
- const message=domain?.message||context||(typeof named?.userMessage==='string'&&named.userMessage?named.userMessage:null)||(known?known[1]+' '+known[2]:original)||'操作を完了できませんでした。もう一度確認してください。';
+ const message=domain?.userMessage||domain?.message||context||(typeof named?.userMessage==='string'&&named.userMessage?named.userMessage:null)||(known?known[1]+' '+known[2]:original)||'操作を完了できませんでした。もう一度確認してください。';
  const details=chain.map(e=>(typeof e.name==='string'?e.name:'Error')+(typeof e.code==='string'?' / '+e.code:'')+'\n'+(typeof e.message==='string'?e.message:'')).join('\n原因：\n');
  const number="GP-"+numbers[code];
  return {code,number,message,display:message+"（エラー番号 "+number+"）",details};
@@ -2759,6 +2810,7 @@ let postSelection = [], editImageRevision = 0;
 const lowResourceMode=document.documentElement.dataset.performance==='low';
 const limitedHardware=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
 const cardBatch=lowResourceMode?12:limitedHardware?24:60;
+let postCheckController,contentCheckController;
 let postCheck=null,postCheckRevision=0,cropBitmap=null,renderLimit=cardBatch,searchTimer;
 let imageProcessing=false,imageError='',playRevision=0,gameLoading=null;
 let settingsReceipts=[];
@@ -3384,9 +3436,23 @@ $('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGa
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';}
 $('#retryLocalSave').onclick=()=>action(async()=>{if(!await flushSave())return '保存できませんでした。空き容量を確認して再試行してください。';return 'このPCにセーブを保存しました。';});
+function archiveProgress(report){
+  let last=-Infinity;
+  return (bytes,total,count,files)=>{
+    const now=performance.now();
+    if(count!==files && now-last<250)return;
+    last=now;
+    const percent=count===files ? 100 : total ? Math.min(99,Math.floor(100*bytes/total)) : 0;
+    report(percent+'%・'+usageSize(bytes)+' / '+usageSize(total)+'・'+count+' / '+files+'ファイル',percent);
+  };
+}
 function loadingStage(task,name,active=true){
  if(gameLoading!==task||task.cancelled)return;task.stages||=new Set();active?task.stages.add(name):task.stages.delete(name);
- $('#loadStage').hidden=!task.stages.size;$('#loadStage').textContent=[...task.stages].join('・')+(task.stages.size?'。少しお待ちください。':'');
+ const stage=$('#loadStage');stage.hidden=!task.stages.size;stage.textContent=[...task.stages].join('・')+(task.zipProgress?'：'+task.zipProgress:'');
+ if(task.zipProgress){
+   const bar=task.progressBar ||= document.createElement('progress');
+   bar.max=100;bar.value=task.zipPercent;bar.setAttribute('aria-label','ZIPの展開');stage.append(bar);
+ }
 }
 let catalogueFilterGames=null,catalogueDataGames=null,catalogueFilterKey='',catalogueTags=[],catalogueTagCounts=new Map(),knownTagsGames=null,tagLimit=120;
 const tagCategoryByName=new Map(tagPresets.map(tag=>[tag.name,tag.category]));
@@ -3750,7 +3816,9 @@ async function loadGame(game,task) {
   try {
     const entryLimit=game.kind==='pyxapp'?50:200;
     if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
+    loadingStage(task,'起動ファイルを取得中',false);
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
@@ -3763,10 +3831,15 @@ async function loadGame(game,task) {
     } else {
       const [files,saved]=await readTasks.prepareTogether([
         async signal=>{
-          if(game.kind!=='zip')return readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);
+          if(game.kind!=='zip'){
+            loadingStage(task,'作品フォルダーの素材を確認中');
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal}),signal);}
+            finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
+          }
           loadingStage(task,'ZIPを展開中');
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,()=>{},{signal,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
-          finally{loadingStage(task,'ZIPを展開中',false);}
+          const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
+          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
+          finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
           loadingStage(task,'セーブを確認中');
@@ -3784,6 +3857,8 @@ async function loadGame(game,task) {
     // Reusing a hidden Pyxel frame can leave its new document without a layout.
     const previousFrame=$('#frame'),frame=previousFrame.cloneNode(false);
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
+    loadingStage(task,'ゲームを準備中',false);
+    loadingStage(task,'ゲーム画面を起動中');
     stopGame = player.startPlayer(frame, options, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
@@ -3793,7 +3868,7 @@ async function loadGame(game,task) {
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
     });
-  } catch (e) { $('#loadStage').hidden=true;if(activePlay!==session)return;stopPlayer();if(task.cancelled)return;$('#playerStatus').textContent='ゲームを開けませんでした。接続・作品のファイルを確認して再試行してください：'+e.message;$('#retryPlaying').hidden=false;throw new Error($('#playerStatus').textContent,{cause:e}); }
+  } catch (e) { if(activePlay!==session)return;$('#loadStage').hidden=true;stopPlayer();if(task.cancelled)return;$('#playerStatus').textContent='ゲームを開けませんでした。接続・作品のファイルを確認して再試行してください：'+e.message;$('#retryPlaying').hidden=false;throw new Error($('#playerStatus').textContent,{cause:e}); }
   finally{loading=false;if(releaseRequested)unlock();}
 }
 
@@ -4013,11 +4088,16 @@ document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#upda
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
   if(busy)return;const selected=[...event.target.files];if(!selected.length)return;
   postSelection=selected;postCheck=null;$('#postTechnicalCheck').textContent='';$(id==='postFiles'?'#postDirectory':'#postFiles').value='';updatePostSelection();
+  postCheckController?.abort();
+  postCheckController=new AbortController();
   const revision=++postCheckRevision;$('#postCheck').textContent='ファイルを確認しています…';
   $('#postWarnings').hidden=true;
-  improvements.checkUpload(selected,library,preview,maintenance.localResources).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
+  improvements.checkUpload(selected,library,preview,maintenance.localResources,{
+    signal:postCheckController.signal,
+    onBytes:archiveProgress(detail=>{if(revision===postCheckRevision)$('#postCheck').textContent='ZIPを確認中：'+detail;})
+  }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
 };
-$('#post').addEventListener('close',()=>{postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
+$('#post').addEventListener('close',()=>{postCheckController?.abort();postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
 $('#updatePlaying').onclick=()=>{
   if(!editingEnabled||!openedGame||!updateTools.canUpdateGame(openedGame)||pendingSettings(openedGame.path))return;
   contentTarget=games.find(g=>g.id===openedGame.id&&g.path===openedGame.path)||openedGame;
@@ -4027,13 +4107,17 @@ $('#updatePlaying').onclick=()=>{
 };
 for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
   if(busy)return;const files=[...event.target.files];if(!files.length)return;contentSelection=files;contentCheck=null;
-  $('#'+(id==='updateFiles'?'updateDirectory':'updateFiles')).value='';const revision=++contentCheckRevision;contentControls();$('#updateCheck').textContent='更新前チェック中…（まだ本体を変更していません）';$('#updateWarnings').hidden=true;
-  contentPreflight(files,library,preview).then(result=>{
+  $('#'+(id==='updateFiles'?'updateDirectory':'updateFiles')).value='';contentCheckController?.abort();contentCheckController=new AbortController();
+  const revision=++contentCheckRevision;contentControls();$('#updateCheck').textContent='更新前チェック中…（まだ本体を変更していません）';$('#updateWarnings').hidden=true;
+  contentPreflight(files,library,preview,{
+    signal:contentCheckController.signal,
+    onBytes:archiveProgress(detail=>{if(revision===contentCheckRevision)$('#updateCheck').textContent='更新ZIPを確認中：'+detail;})
+  }).then(result=>{
     if(revision!==contentCheckRevision)return;contentCheck={valid:true,...result};$('#updateCheck').textContent=`チェック完了：${result.entry} / ${result.count}ファイル / ${(result.bytes/1024/1024).toFixed(2)}MB`;
     const warnings=[...result.external,...result.unverified];$('#updateWarningList').replaceChildren(...warnings.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));$('#updateWarnings').hidden=!warnings.length;contentControls();
   }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=errorTools.describeError(error).display;contentControls();});
 };
-$('#updateContent').addEventListener('close',()=>{contentCheckRevision++;contentCheck=null;contentSelection=[];});
+$('#updateContent').addEventListener('close',()=>{contentCheckController?.abort();contentCheckRevision++;contentCheck=null;contentSelection=[];});
 async function withStoppedSave(game,operation){
   const session=activePlay;
   if(session&&(session.libraryId!==localLibrary||session.game.id!==game.id))throw new Error('ゲームが切り替わっています。画面を開き直してください。');
@@ -4053,8 +4137,8 @@ async function stopForContentUpdate(reason='before-update'){
   try{await withStoppedSave(game,()=>localState.backupLocalSave(libraryId,game.id,reason,game.contentRevision||'original'));}
   catch(error){const recovery=stopGame?'ゲーム画面を閉じずに保存を再試行してください。':'「起動を再試行」で再開できます。';throw new Error('セーブを退避できなかったため、本体は変更していません。このPCの保存領域を確認してください。'+recovery+error.message,{cause:error});}
 }
-const contentPreflight=async(files,tools,packageTools)=>{
-  const check=await improvements.checkUpload(files,tools,packageTools,maintenance.localResources);
+const contentPreflight=async(files,tools,packageTools,options)=>{
+  const check=await improvements.checkUpload(files,tools,packageTools,maintenance.localResources,options);
   if(check.kind==='exe')throw new Error('EXEは「ゲームを追加」から追加してください。本体の入れ替えはゲームを終了してから保管フォルダーで行ってください。');
   return check;
 };
