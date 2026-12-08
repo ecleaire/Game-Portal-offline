@@ -72,6 +72,18 @@ try{
  // Exercise pagination using real folder entries, then keyboard tag changes in Player too.
  await page.evaluate(async()=>{for(let i=0;i<125;i++)await library.writeFile(root,'Bulk-'+String(i).padStart(3,'0')+'.html','<h1>Bulk fixture</h1>');await refresh();});
  await expect(page.locator('.card')).toHaveCount(batch);for(let visible=batch;visible<127;){await page.locator('#loadMore').click();visible=Math.min(127,visible+batch);await expect(page.locator('.card')).toHaveCount(visible);}await expect(page.locator('#loadMore')).toBeHidden();assert.equal(new Set(await page.locator('.game-title-link').allTextContents()).size,127);
+ const lastCard=page.locator('.game-title-link').last();
+ const lastTitle=await lastCard.innerText();
+ await lastCard.click();
+ await expect(page.frameLocator('#frame').locator('h1')).toBeVisible();
+ await page.locator('#reloadPlaying').click();
+ await page.waitForFunction(()=>!busy&&!playerRequest);
+ await expect(page.frameLocator('#frame').locator('h1')).toBeVisible();
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('.card')).toHaveCount(127);
+ await expect(lastCard).toHaveText(lastTitle);
+ await expect(lastCard).toBeFocused();
+
  await page.locator('#search').fill('Bulk');await expect(page.locator('#count')).toHaveText('125');await page.locator('#clearFilters').click();await expect(page.locator('.card')).toHaveCount(batch);
  const peer=await context.newPage();peer.on('pageerror',e=>errors.push(e.message));await peer.goto('http://127.0.0.1:'+server.address().port+'/player');await expect(peer.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await peer.evaluate(async()=>{const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('検索追加検証');window.showDirectoryPicker=async()=>folder;});await peer.locator('#setupFolder').click();await peer.waitForFunction(()=>!busy);await peer.locator('#search').focus();await peer.keyboard.press('Tab');await expect(peer.locator('#filterDetails summary')).toBeFocused();await peer.keyboard.press('Enter');
  const playerTag=peer.locator('#tagFilters').getByRole('button',{name:'パズル',exact:true});await playerTag.focus();for(const key of ['Enter','Space','Enter','Space']){await peer.keyboard.press(key);await expect(playerTag).toBeFocused();}await expect(playerTag).toHaveAttribute('aria-pressed','false');await expect(peer.locator('#count')).toHaveText('127');await peer.close();

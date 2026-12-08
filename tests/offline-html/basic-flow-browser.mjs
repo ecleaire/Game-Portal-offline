@@ -23,6 +23,22 @@ try{
  // Freeze visible controls and store the initial submit snapshot, even if code changes the DOM later.
  await page.evaluate(()=>{window.originalSettingsSave=library.saveGameSettings;window.settingsCalls=0;library.saveGameSettings=async(...args)=>{window.settingsCalls++;await new Promise(r=>window.finishSettings=r);return window.originalSettingsSave(...args);};});await page.locator('#saveGameSettings').evaluate(b=>{b.click();b.click();});await page.waitForFunction(()=>!!window.finishSettings);await expect(page.locator('#editTitle')).toBeDisabled();await expect(page.locator('#enableEditing')).toBeDisabled();await page.locator('#editTitle').evaluate(e=>e.value='Changed during save');await page.locator('#cancelEdit').click();await page.keyboard.press('Escape');await expect(page.locator('#edit')).toBeVisible();await page.evaluate(()=>{library.saveGameSettings=window.originalSettingsSave;window.finishSettings();});await expect(page.locator('#edit')).toBeHidden();assert.equal(await page.evaluate(()=>window.settingsCalls),1);assert.equal((await settings()).title,'Basic checked');await expect(page.getByRole('heading',{name:'Basic checked',exact:true})).toBeVisible();
  const card=page.locator('.card');
+ // Fail before iframe setup, then recover from the same player.
+ await page.evaluate(()=>{
+   const check=compatibilityTools.checkCompatibility;
+   compatibilityTools.checkCompatibility=async(...args)=>{
+     compatibilityTools.checkCompatibility=check;
+     throw new DOMException('Game folder temporarily disconnected','NetworkError');
+   };
+ });
+ await card.locator('.game-title-link').click();
+ await expect(page.locator('#player')).toBeVisible();
+ await expect(page.locator('#playerStatus')).toContainText('Game folder temporarily disconnected');
+ await expect(page.locator('#retryPlaying')).toBeEnabled();
+ await page.locator('#retryPlaying').click();
+ await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
+ await page.locator('#closePlayer').click();
+ await expect(card.locator('.game-title-link')).toBeFocused();
  // Reject oversized entries before allocating buffers, including files placed directly in the library.
  for(const kind of ['html','zip','pyxapp']){
   await page.evaluate(kind=>{window.entryReadCount=0;window.realEntry=games[0].handle;window.realKind=games[0].kind;games[0].kind=kind;games[0].handle={getFile:async()=>({size:(kind==='pyxapp'?51:201)*1024*1024,arrayBuffer:async()=>{window.entryReadCount++;return new ArrayBuffer(0);}})};},kind);
