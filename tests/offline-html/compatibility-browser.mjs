@@ -55,7 +55,7 @@ try{
  // Simulate a peer requiring a future reader while this page has an old list.
  await patch.evaluate(async()=>{const marker=JSON.parse(await(await library.getFile(root,'.gameportal/compatibility.json')).text());await library.writeFile(root,'.gameportal/compatibility.json',JSON.stringify({...marker,minLauncherVersion:'9.0.0'}));});
  await page.evaluate(()=>syncLibrary());await expect(page.locator('#compatibilityNotice')).toContainText('v9.0.0');await expect(page.locator('#playerStatus')).toContainText('v9.0.0');await expect(page.locator('#postButton')).toBeDisabled();await expect(page.locator('#updatePlaying')).toBeDisabled();assert.equal(await page.evaluate(()=>activePlay.frameToken),session);
- await page.locator('#closePlayer').click();await page.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);await expect(page.locator('#player')).toBeHidden();await expect(page.locator('#status')).toContainText('v9.0.0');
+ await page.locator('#closePlayer').click();await page.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);await expect(page.locator('#frame')).toBeHidden();assert.equal(await page.evaluate(()=>activePlay),null);await expect(page.locator('#playerStatus')).toContainText('v9.0.0');await page.locator('#closePlayer').click();
  assert.deepEqual(await page.evaluate(({id,game})=>localState.loadLocalSave(id,game),snapshot),{level:'keep'});
  // Read-only sync and rejected APIs leave requirements and game files intact.
  assert.equal(await page.evaluate(async()=>{try{await library.saveGameSettings(root,games[0],{...games[0],title:'Blocked'});}catch(e){return e.code;}}),'LIBRARY_INCOMPATIBLE');

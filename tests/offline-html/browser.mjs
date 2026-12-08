@@ -191,9 +191,12 @@ try {
   const peerCard=peer.locator('.card').filter({has:peer.getByRole('heading',{name:'My portable game',exact:true})});
   await expect(peerCard.locator('button:not(.game-tag):not(.game-tags-more):not(.favorite-button)')).toHaveCount(0);
   await peerCard.locator('.game-title-link').click(); await expect(peer.locator('#status')).toContainText('別のタブで起動中');
-  await expect(peer.locator('#player')).not.toBeVisible();
+  await expect(peer.locator('#playerStatus')).toContainText('別のタブで起動中');
+  await expect(peer.locator('#retryPlaying')).toBeEnabled();
   await page.getByRole('button',{name:'← ゲーム一覧',exact:true}).click();
-  await peerCard.locator('.game-title-link').click(); await expect(peer.frameLocator('#frame').locator('body')).toHaveAttribute('data-previous','saved');
+  await expect(page.locator('#player')).toBeHidden();
+  await peer.locator('#retryPlaying').click();
+  await expect(peer.frameLocator('#frame').locator('body')).toHaveAttribute('data-previous','saved');
   await peer.getByRole('button',{name:'← ゲーム一覧',exact:true}).click(); await peer.close();
   assert.equal(await page.evaluate(async()=>{const dir=await window.testRoot.getDirectoryHandle('.gameportal');try{await dir.getDirectoryHandle('saves');return true;}catch(e){if(e.name==='NotFoundError')return false;throw e;}}),false,'Playing must never create shared NAS saves');
   const zip = await packageWebFiles([new File(['<h1>ZIP offline</h1><script>fetch(new URL("data.json",document.baseURI)).then(r=>r.json()).then(d=>document.body.dataset.loaded=d.value);const audio=new AudioContext();audio.audioWorklet.addModule("test-worklet.js").then(()=>document.body.dataset.worklet="ready",()=>document.body.dataset.worklet="failed");audio.audioWorklet.addModule("https://example.com/external.js").then(()=>document.body.dataset.externalWorklet="allowed",()=>document.body.dataset.externalWorklet="blocked");</script>'],'index.html'),new File(['{"value":"local"}'],'data.json'),new File(['registerProcessor("portal-test",class extends AudioWorkletProcessor{process(){return true;}});'],'test-worklet.js')]);
