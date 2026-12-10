@@ -33,10 +33,20 @@ test('concurrent publications create separate files and conflict without data lo
   const heads=saveHeads([...f.dir().files.values()].map(JSON.parse));assert.equal(heads.length,2);
 });
 test('uncertain shared close persists one intent and verifies the same file on retry',async()=>{
-  for(const committed of [false,true]){
-    const f=fixture(),a=client('1'.repeat(32),{v:'keep'});f.setHook(async(dir,name,text)=>{dir.files.set(name,committed?text:'');throw new DOMException('Disconnected','NetworkError');});
+  for(const mode of ['empty','truncated','committed']){
+    const f=fixture(),a=client('1'.repeat(32),{v:'keep'});f.setHook(async(dir,name,text)=>{dir.files.set(name,mode==='committed'?text:mode==='truncated'?text.slice(0,Math.floor(text.length/2)):'');throw new DOMException('Disconnected','NetworkError');});
     await assert.rejects(f.run(a),/共有結果/);const revision=a.peek().state.pending.revision;assert.deepEqual(a.peek().data,{v:'keep'});f.setHook(null);await f.run(a);assert.equal(a.peek().state.pending,null);assert(f.dir().files.has(revision+'.json'));assert.equal(f.dir().files.size,1);
   }
+});
+test('an uncertain write never overwrites unrelated data at the pending revision',async()=>{
+  const f=fixture(),a=client('1'.repeat(32),{v:'keep'});
+  f.setHook(async(dir,name)=>{dir.files.set(name,'unexpected data');throw new DOMException('Disconnected','NetworkError');});
+  await assert.rejects(f.run(a),/共有結果/);
+  f.setHook(()=>assert.fail('must not overwrite unrelated data'));
+  await assert.rejects(f.run(a),/確認記録が一致しません/);
+  assert.deepEqual(a.peek().data,{v:'keep'});
+  assert(a.peek().state.pending);
+  assert.deepEqual([...f.dir().files.values()],['unexpected data']);
 });
 test('identity changes, corruption, permissions and cancellation never replace the local save',async()=>{
   const f=fixture(),a=client('1'.repeat(32),{v:'keep'});f.setId('c'.repeat(32));await assert.rejects(f.run(a),/ID/);assert.equal(f.dir(),undefined);f.setId(libraryId);
@@ -208,4 +218,21 @@ test('canceling a pending retry stops stalled preflight without touching the rec
     assert.deepEqual(a.peek(),before);
     assert.equal(f.dir().files.size,0);
   }
+});
+
+test('replacing the shared save directory during a write leaves the local receipt pending',async()=>{
+  const f=fixture(),a=client('1'.repeat(32),{v:'keep'});
+  f.setHook(()=>{
+    const parent=f.root.dirs.get('.gameportal').dirs.get('shared-saves');
+    parent.dirs.set(gameId,folder());
+  });
+  await assert.rejects(f.run(a),/共有結果を確認できません/);
+  const {data,state}=a.peek();
+  assert.deepEqual(data,{v:'keep'});
+  assert(state.pending);
+  assert.equal(f.dir().files.size,0);
+  f.setHook(null);
+  await f.run(a);
+  assert(f.dir().files.has(state.pending.revision+'.json'));
+  assert.equal(a.peek().state.pending,null);
 });

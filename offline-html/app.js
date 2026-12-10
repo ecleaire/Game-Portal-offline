@@ -398,7 +398,7 @@ async function action(fn, reconnecting = false, prioritizePlay = false) {
   folderRecoveryAbort?.abort();
   if(prioritizePlay)syncController?.abort();
   document.body.setAttribute('aria-busy','true');document.body.classList.add('working');
-  document.querySelectorAll('button:not([data-close]):not(#closePlayer):not(#reloadPlaying):not(#cancelUsage):not(#cancelInformation):not(#cancelGameInformation)').forEach(b => b.disabled = true);
+  document.querySelectorAll('button:not([data-close]):not(#helpButton):not(#help button):not(#closePlayer):not(#reloadPlaying):not(#cancelUsage):not(#cancelInformation):not(#cancelGameInformation)').forEach(b => b.disabled = true);
   if(root?.nativeReadOnly||nativeReadAbort)for(const id of ['helpButton','settingsButton'])$('#'+id).disabled=false;
   nativeReadControls();
   document.querySelectorAll('#post input,#updateContent input').forEach(input=>input.disabled=true);
@@ -1518,7 +1518,15 @@ $('#closePlayer').onclick = () => {
     if(!await flushSave()){if(playerRequest?.kind==='close')playerRequest=null;return;}
     if(playerRequest?.kind!=='close')return;
     const game=playerRequest.game;
-    stopPlayer();$('#player').close();openedGame=null;playerRequest=null;
+    const oldFrame=$('#frame');
+    stopPlayer();
+    // Remove the old browsing context promptly so a closed game's WASM and
+    // WebGL resources can be reclaimed before the next launch.
+    const emptyFrame=oldFrame.cloneNode(false);
+    emptyFrame.removeAttribute('srcdoc');
+    emptyFrame.hidden=true;
+    oldFrame.replaceWith(emptyFrame);
+    $('#player').close();openedGame=null;playerRequest=null;
     if(game){
       const card=cardCache.get(game.path);
       const link=card?.game.id===game.id && card.node.isConnected ? card.node.querySelector('.game-title-link') : null;

@@ -74,5 +74,5 @@ with zipfile.ZipFile(cache / 'Godot.zip') as base, zipfile.ZipFile(cache / 'Godo
             game.writestr(name, base.read(name))
     with game.open(zipfile.ZipInfo('textures.bin'), 'w') as texture:
         block = bytes(1024 * 1024)
-        for _ in range(52):
+        for _ in range(155):
             texture.write(block)

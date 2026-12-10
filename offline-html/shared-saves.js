@@ -51,20 +51,33 @@ export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnl
       const file=await wait(()=>handle.getFile());
       existing=await wait(()=>file.text());
     }catch(error){if(error.name!=='NotFoundError')throw error;}
-    if(existing&&existing!==text)throw Error('共有セーブの確認記録が一致しません。元データを保持しています。');
+    // Repair only a truncated prefix of this PC's own pending revision.
+    // A complete or unrelated snapshot at the same path requires inspection.
+    if(existing!==null&&existing!==text&&!text.startsWith(existing)){
+      throw Error('共有セーブの確認記録が一致しません。元データを保持しています。');
+    }
     if(verifyOnly){
       if(existing!==text)throw Error('前回のセーブ共有を確認できていません。設定から同期を再試行してください。');
       await checkRoot(root,libraryId,tools,preflightSignal);
       cancelled(preflightSignal);
     }else{
       cancelled(preflightSignal);
-      if(!existing){
+      if(existing!==text){
         // From the first write onward, drain verification before releasing the play lock.
         dir||=await directory(root,gameId,true);
+        await checkRoot(root,libraryId,tools);
         try{await tools.writeFile(dir,name,text);}catch(cause){throw Error('セーブの共有結果を確認できません。このPCのデータと確認記録を残しました。同じPCで同期を再試行してください。',{cause});}
       }
-      if(await(await(await dir.getFileHandle(name)).getFile()).text()!==text)throw Error('共有セーブの保存結果が一致しません。再試行してください。');
-      await checkRoot(root,libraryId,tools);
+      try {
+        const currentDirectory=await directory(root,gameId);
+        if(!currentDirectory)throw Error('共有セーブのフォルダーが見つかりません。');
+        const savedFile=await (await currentDirectory.getFileHandle(name)).getFile();
+        if(await savedFile.text()!==text)throw Error('共有セーブの保存結果が一致しません。');
+        await checkRoot(root,libraryId,tools);
+        dir=currentDirectory;
+      } catch(cause) {
+        throw Error('セーブの共有結果を確認できません。このPCのデータと確認記録を残しました。同じPCで同期を再試行してください。',{cause});
+      }
     }
     await local.commitSaveSync(libraryId,gameId,current,{schema:1,base:saveText(record.data),clock:record.clock,pending:null});
     current=await local.loadSaveSync(libraryId,gameId);
