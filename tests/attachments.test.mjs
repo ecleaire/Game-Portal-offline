@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {validateAttachments,addAttachments,listAttachments,removeAttachment} from '../offline-html/attachments.js';
+
+function folder(){
+  const subfolders=new Map(), files=new Map();
+  const missing=()=>new DOMException('missing','NotFoundError');
+  return {files,async getDirectoryHandle(name,{create}){
+    if(!subfolders.has(name)){if(!create)throw missing();subfolders.set(name,folder());}
+    return subfolders.get(name);
+  },async getFileHandle(key){
+    if(!files.has(key))throw missing();
+    return {getFile:async()=>files.get(key)};
+  },async removeEntry(key){if(!files.delete(key))throw missing();},
+  async *values(){for(const name of files.keys())yield {name,kind:'file'};}};
+}
+
+const png=(name='画像.png')=>new File([Uint8Array.of(137,80,78,71,13,10,26,10)],name);
+const pdf=(name='説明.pdf')=>new File(['%PDF-1.4'],name);
+const game='a'.repeat(32), other='b'.repeat(32);
+const write=async(dir,key,file)=>dir.files.set(key,file);
+
+test('attachments are optional, scoped by game, limited by type, and individually replaceable',async()=>{
+  const root=folder();
+  assert.deepEqual(await listAttachments(root,game),[]);
+  const images=Array.from({length:10},()=>png());
+  const pdfs=Array.from({length:10},()=>pdf());
+  await addAttachments(root,game,[...images,...pdfs],write);
+  const rows=await listAttachments(root,game);
+  assert.equal(rows.length,20);
+  assert.equal(new Set(rows.map(file=>file.key)).size,20);
+  assert.deepEqual(await listAttachments(root,other),[]);
+  await assert.rejects(addAttachments(root,game,[png()],write),/各10件/);
+  await assert.rejects(addAttachments(root,game,[pdf()],write),/各10件/);
+  const removed=rows.find(row=>row.kind==='image');
+  await removeAttachment(root,game,removed.key);
+  await addAttachments(root,game,[png('別の画像.PNG')],write);
+  const next=await listAttachments(root,game);
+  assert.equal(next.length,20);
+  assert(!next.some(file=>file.key===removed.key));
+  assert(next.some(file=>file.name==='別の画像.PNG'));
+  assert.deepEqual(next.filter(file=>file.kind==='pdf'),rows.filter(file=>file.kind==='pdf'));
+});
+
+test('reject mislabeled and oversized optional files before saving, and undo only the failed batch',async()=>{
+  await assert.rejects(validateAttachments([new File(['text'],'fake.pdf')]),/拡張子/);
+  await assert.rejects(validateAttachments([new File(['%PDF-1.4',new Uint8Array(20*1024*1024)],'large.pdf')]),/20 MB/);
+  const root=folder();
+  await addAttachments(root,game,[pdf('previous.pdf')],write);
+  await assert.rejects(addAttachments(root,game,[png(),pdf()],async(dir,key,file)=>{
+    await write(dir,key,file);
+    if(file.name.endsWith('.pdf'))throw Error('disconnected');
+  }),/disconnected/);
+  assert.deepEqual((await listAttachments(root,game)).map(file=>file.name),['previous.pdf']);
+});

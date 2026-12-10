@@ -1387,8 +1387,8 @@ function renderPostCheck(result){
   for(const warning of warnings.slice(0,30)){const item=document.createElement('li');item.textContent=warning.slice(0,1000);$('#postWarningList').append(item);}if(warnings.length>30){const item=document.createElement('li');item.textContent='ほか'+(warnings.length-30)+'件。未確認の参照は実行して確認してください。';$('#postWarningList').append(item);}
 }
 $('#postButton').onclick = () => { if (editingEnabled && root) {postCheckRevision++;postSelection=[];postCheck=null;$('#postDetails').open=false;$('#postTechnicalCheck').textContent='';$('#postWarnings').hidden=true;$('#postWarnings').open=false;$('#postCheck').textContent='選択後に起動ファイルと不足ファイルを確認します。';$('#postFiles').value='';$('#postDirectory').value='';updatePostSelection();$('#post').showModal();status('');} };
-document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
-document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose()))event.preventDefault();}));
+document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
+document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information,#attachments').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose()))event.preventDefault();}));
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
   if(busy)return;const selected=[...event.target.files];if(!selected.length)return;
   postSelection=selected;postCheck=null;$('#postTechnicalCheck').textContent='';$(id==='postFiles'?'#postDirectory':'#postFiles').value='';updatePostSelection();
@@ -1401,7 +1401,7 @@ for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event =
     onBytes:archiveProgress(detail=>{if(revision===postCheckRevision)$('#postCheck').textContent='ZIPを確認中：'+detail;})
   }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
 };
-$('#post').addEventListener('close',()=>{postCheckController?.abort();postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';});
+$('#post').addEventListener('close',()=>{postCheckController?.abort();postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';$('#postAttachments').value='';});
 $('#updatePlaying').onclick=()=>{
   if(!editingEnabled||!openedGame||!updateTools.canUpdateGame(openedGame)||pendingSettings(openedGame.path))return;
   contentTarget=games.find(g=>g.id===openedGame.id&&g.path===openedGame.path)||openedGame;
@@ -1468,12 +1468,23 @@ $('#confirmPost').onclick=()=>writeAction(async()=>{
   if(settingsReceipts.some(a=>a.libraryId===localLibrary&&a.kind==='post'))throw new Error('投稿済みの可能性がある作品があります。先に保存結果を確認してください。');
   const selected=[...postSelection];if(!selected.length)throw new Error('追加する作品を選んでください。');
   if(!postCheck?.valid)throw new Error('投稿前チェックを完了してから追加してください。');
+  const attachments=[...$('#postAttachments').files];
+  await attachmentTools.validateAttachments(attachments);
   const path=await library.postGame(root, selected, preview,progress=>status(progress.phase==='validate'?'作品の形式を確認しています…':progress.phase==='copy'?`ファイルをコピーしています：${progress.current} / ${progress.total}`:'作品情報を保存しています…'));
   announceCatalogChange();
   $('#post').close();
   try {await refresh();}catch(error){throw new Error('ゲームの追加は完了しましたが一覧を更新できません。再投稿せず、接続を確認して「再読み込み」を押してください：'+error.message);}
   const posted=games.find(game=>game.path===path);if(posted){editGame(posted);$('#postEditNotice').hidden=false;$('#editHeading').textContent='名前や画像を決める';$('#cancelEdit').textContent='あとで設定';}
-  return 'ゲームの追加が完了しました。作品情報を設定できます。';
+  if (attachments.length) {
+    if (!posted) throw Error('ゲームは追加済みです。一覧を更新し、作品情報から添付ファイルを追加してください。');
+    try {
+      await requireLibraryConnection(true);
+      await attachmentTools.addAttachments(root, posted.id, attachments, library.writeFile);
+    } catch (cause) {
+      throw Error('ゲームは追加済みです。作品情報から添付ファイルの保存結果を確認してください。' + cause.message, {cause});
+    }
+  }
+  return attachments.length ? 'ゲームと添付ファイルを追加しました。' : 'ゲームの追加が完了しました。作品情報を設定できます。';
 });
 function restoreEditImagePreview(){
   const image=importedInformationThumbnail===undefined?editing?.thumbnail:importedInformationThumbnail;
@@ -1734,6 +1745,163 @@ $('#saveCapture').onclick=()=>writeAction(async()=>{
   $('#capture').close();capturedImage=null;const result=await savedResult('サムネイルを保存しました。');captured.session.game=games.find(g=>g.id===game.id&&g.path===game.path)||game;return result;
 });
 $('#capture').addEventListener('close',()=>{capturedImage=null;$('#capturePreview').removeAttribute('src');});
+
+let attachmentTarget, attachmentRead, attachmentImageUrl;
+
+function clearAttachmentPreview() {
+  $('#attachmentPreview').hidden = true;
+  $('#attachmentImage').removeAttribute('src');
+  if (attachmentImageUrl) URL.revokeObjectURL(attachmentImageUrl);
+  attachmentImageUrl = null;
+}
+
+function attachmentEditingAllowed(target) {
+  return target.folder === root && !target.game.identityConflict && editingEnabled && !syncPaused
+    && launcherEdition !== 'player' && !root.nativeReadOnly;
+}
+
+async function refreshAttachments(target, signal) {
+  const files = await readTasks.readWithSignal(
+    () => attachmentTools.listAttachments(target.folder, target.game.id, signal), signal);
+  if (attachmentTarget !== target || !$('#attachments').open) return;
+  const rows = [];
+  for (const [kind, title] of [['image', '画像'], ['pdf', 'PDF']]) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    const items = files.filter(file => file.kind === kind);
+    heading.textContent = title + '（' + items.length + ' / 10）';
+    section.append(heading);
+    if (!items.length) {
+      const empty = document.createElement('p');
+      empty.className = 'hint';
+      empty.textContent = 'まだ追加されていません。';
+      section.append(empty);
+    }
+    for (const file of items) {
+      const row = document.createElement('div');
+      row.className = 'attachment-row';
+      const label = document.createElement('span');
+      label.textContent = file.name;
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'secondary';
+      open.textContent = kind === 'pdf' ? 'ダウンロード' : '画像を見る';
+      open.setAttribute('aria-label', file.name + (kind === 'pdf' ? 'をダウンロード' : 'を見る'));
+      open.onclick = () => showAttachment(target, file);
+      row.append(label, open);
+      if (attachmentEditingAllowed(target)) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'secondary';
+        remove.textContent = '削除';
+        remove.setAttribute('aria-label', file.name + 'を削除');
+        remove.onclick = () => {
+          if (busy || !confirm('「' + file.name + '」を削除しますか？')) return;
+          return writeAction(async () => {
+            await checkAttachmentTarget(target);
+            await attachmentTools.removeAttachment(target.folder, target.game.id, file.key);
+            clearAttachmentPreview();
+            await refreshAttachments(target);
+            return '添付ファイルを削除しました。';
+          });
+        };
+        row.append(remove);
+      }
+      section.append(row);
+    }
+    rows.push(section);
+  }
+  $('#attachmentList').replaceChildren(...rows);
+}
+
+async function showAttachment(target, file) {
+  attachmentRead?.abort();
+  const read = new AbortController();
+  attachmentRead = read;
+  clearAttachmentPreview();
+  $('#attachmentStatus').textContent = 'ファイルを読み込んでいます…';
+  try {
+    const blob = await readTasks.readWithSignal(
+      () => attachmentTools.readAttachment(target.folder, target.game.id, file.key, library.getFile, read.signal), read.signal);
+    if (read.signal.aborted || attachmentTarget !== target || !$('#attachments').open) return;
+    const url = URL.createObjectURL(blob);
+    if (file.kind === 'image') {
+      attachmentImageUrl = url;
+      $('#attachmentImage').src = url;
+      $('#attachmentImage').alt = file.name;
+      $('#attachmentCaption').textContent = file.name;
+      $('#attachmentPreview').hidden = false;
+    } else {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    $('#attachmentStatus').textContent = '';
+  } catch (error) {
+    if (!read.signal.aborted) $('#attachmentStatus').textContent = numberedMessage(error);
+  }
+}
+
+async function checkAttachmentTarget(target) {
+  if (attachmentTarget !== target || !attachmentEditingAllowed(target)) {
+    throw new Error('作品と保存先を開き直してから編集してください。');
+  }
+  await requireLibraryConnection(true);
+  if (!games.some(game => game.path === target.game.path && game.id === target.game.id && !game.identityConflict)) {
+    throw new Error('作品が見つかりません。一覧を更新してください。');
+  }
+}
+
+function openAttachments(game) {
+  if (!root || !game || game.identityConflict || $('#attachments').open) return;
+  const target = {folder: root, game};
+  attachmentTarget = target;
+  const read = new AbortController();
+  attachmentRead = read;
+  $('#attachmentGame').textContent = game.title;
+  $('#attachmentEditor').hidden = !attachmentEditingAllowed(target);
+  $('#attachmentFiles').value = '';
+  $('#attachmentList').replaceChildren();
+  $('#attachmentStatus').textContent = '添付ファイルを確認しています…';
+  $('#attachments').showModal();
+  refreshAttachments(target, read.signal).then(() => {
+    if (!read.signal.aborted && attachmentTarget === target) $('#attachmentStatus').textContent = '';
+  }).catch(error => {
+    if (!read.signal.aborted) $('#attachmentStatus').textContent = numberedMessage(error);
+  });
+}
+
+$('#attachments').addEventListener('close', () => {
+  attachmentRead?.abort();
+  attachmentRead = null;
+  attachmentTarget = null;
+  clearAttachmentPreview();
+});
+$('#playAttachments').onclick = () => openAttachments(openedGame);
+$('#editAttachments').onclick = () => openAttachments(editing);
+$('#addAttachments').onclick = () => {
+  const target = attachmentTarget;
+  const files = [...$('#attachmentFiles').files];
+  if (!target || !files.length) {
+    $('#attachmentStatus').textContent = '追加する画像またはPDFを選んでください。';
+    return;
+  }
+  return writeAction(async () => {
+    await checkAttachmentTarget(target);
+    const input = $('#attachmentFiles');
+    input.disabled = true;
+    try {
+      await attachmentTools.addAttachments(target.folder, target.game.id, files, library.writeFile);
+      input.value = '';
+      await refreshAttachments(target);
+      return '添付ファイルを追加しました。';
+    } finally {
+      input.disabled = false;
+    }
+  });
+};
 
 $('#editPlaying').onclick=()=>{if(editingEnabled&&openedGame&&!openedGame.settingsError)editGame(openedGame);};
 
