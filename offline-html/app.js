@@ -849,9 +849,10 @@ async function render() {
   const playable=matches.filter(game=>!game.settingsError&&game.kind!=='exe');
   const random=$('#randomGame');random.hidden=!playable.length;
   random.onclick=()=>{
-    if(revision!==renderRevision||!playable.length)return;
+    if(root!==folder||localLibrary!==viewLibrary||!playable.length)return;
     const selected=playable[Math.floor(Math.random()*playable.length)];
-    return action(()=>playGame(selected),false,true);
+    const current=games.find(game=>game.id===selected.id&&game.path===selected.path&&!game.settingsError);
+    if(current)return action(()=>playGame(current),false,true);
   };
   $('#count').textContent = String(matches.length); $('#emptyState').hidden = matches.length > 0;
   $('#loadMore').hidden=matches.length<=renderLimit;$('#loadMore').textContent=`さらに表示（残り${Math.max(0,matches.length-renderLimit)}件）`;
