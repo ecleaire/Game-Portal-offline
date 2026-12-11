@@ -124,6 +124,10 @@ function webBootstrap(nonce) {
     window.offlineWatchMedia = volume.watchMedia;
     port.onmessage = async event => {
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
+      if (event.data?.type === 'save-checkpoint') {
+        port.postMessage({type:'save-checkpoint-ack',requestId:event.data.requestId});
+        return;
+      }
       if (event.data?.type !== 'capture') return;
       try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
       catch(error) { port.postMessage({type:'thumbnail',requestId:event.data.requestId,error:error.message}); }
@@ -267,9 +271,22 @@ function pyxelBootstrap(nonce) {
 }
 export function startPlayer(frame, options, preview, onMessage) {
   const channel = new MessageChannel();
+  const canSave = options.kind !== 'pyxapp';
   let capture = null;
+  let checkpoint = null;
+  function finishCheckpoint(confirmed) {
+    if (!checkpoint) return;
+    const pending = checkpoint;
+    checkpoint = null;
+    clearTimeout(pending.timer);
+    pending.resolve(confirmed);
+  }
   channel.port1.onmessage = event => {
     const message=event.data;
+    if (message?.type === 'save-checkpoint-ack') {
+      if (checkpoint?.id === message.requestId) finishCheckpoint(true);
+      return;
+    }
     if(message?.type === 'thumbnail') {
       if(!capture || message.requestId !== capture.id)return;
       const pending=capture;capture=null;clearTimeout(pending.timer);
@@ -300,12 +317,28 @@ export function startPlayer(frame, options, preview, onMessage) {
   frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;background:#080c0e;color:white}canvas{image-rendering:pixelated}</style><script>${(helpers + '(' + boot.toString() + ')(' + JSON.stringify(nonce) + ');').replaceAll('</script', '<\\/script')}<\/script>`;
   const stop = () => {
     options = null;
+    finishCheckpoint(false);
     if(capture){clearTimeout(capture.timer);capture.reject(new Error('ゲームを終了したため撮影を中止しました。'));capture=null;}
     window.removeEventListener('message', ready); channel.port1.close(); channel.port2.close(); frame.srcdoc = '';
   };
   stop.setVolume = value => {
     if(options) options.volume = value;
     else channel.port1.postMessage({type:'volume',value});
+  };
+  stop.waitForSaveMessages = () => {
+    // With an untransferred port the game cannot have sent any saves yet.
+    if (!canSave || options) return Promise.resolve(true);
+    if (checkpoint) return checkpoint.promise;
+    const id = crypto.randomUUID();
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    checkpoint = {id, resolve, promise, timer:setTimeout(() => finishCheckpoint(false), 1800)};
+    try {
+      channel.port1.postMessage({type:'save-checkpoint',requestId:id});
+    } catch {
+      finishCheckpoint(false);
+    }
+    return promise;
   };
   stop.capture = () => new Promise((resolve,reject)=>{
     if(capture){reject(new Error('撮影中です。'));return;}

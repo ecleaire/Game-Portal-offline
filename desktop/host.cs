@@ -207,7 +207,7 @@ internal sealed class DesktopForm : Form {
     async void OnClosing(object sender,FormClosingEventArgs e){
         if(closing||view.CoreWebView2==null)return;e.Cancel=true;if(files.HasWriters){MessageBox.Show(ActiveHost,"保存処理中です。完了してから閉じてください。","GAME PORTAL");return;}if(nativeGames>0){MessageBox.Show(ActiveHost,"起動中のEXEゲームを終了してから閉じてください。","GAME PORTAL");return;}if(closePending)return;closePending=true;
         try{
-            await view.CoreWebView2.ExecuteScriptAsync("(async()=>{let allowed=false;try{if(typeof busy==='undefined')allowed=true;else if(!busy&&!syncPromise&&!hasEditChanges()&&await flushSave()){stopPlayer();allowed=true;}}finally{chrome.webview.postMessage({id:2147483647,op:'closeReady',allowed});}})()");
+            await view.CoreWebView2.ExecuteScriptAsync("(async()=>{let allowed=false;try{if(typeof busy==='undefined')allowed=true;else if(!busy&&!syncPromise&&!hasEditChanges()&&await saveBeforeLeavingPlayer()){stopPlayer();allowed=true;}}finally{chrome.webview.postMessage({id:2147483647,op:'closeReady',allowed});}})()");
         }catch{closePending=false;if(!files.HasWriters&&MessageBox.Show(ActiveHost,"画面の保存状態を確認できません。未保存の入力は失われます。終了しますか？","GAME PORTAL",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes){closing=true;Close();}}
     }
 }

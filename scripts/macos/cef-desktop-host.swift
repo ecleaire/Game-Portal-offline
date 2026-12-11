@@ -294,7 +294,7 @@ final class PortalDesktop: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !engineReady { closing = true; NSApplication.shared.terminate(nil); return }
         guard !closePending else { return }; closePending = true
         if pendingWrites > 0 || files.hasWriters { closePending = false; notice("保存中です", "保存が完了してから閉じてください。"); return }
-                portal_cef_evaluate("(async()=>{let allowed=false;try{if(typeof busy==='undefined')allowed=true;else if(!busy&&!syncPromise&&!hasEditChanges()&&await flushSave()){stopPlayer();allowed=true;}}finally{window.__portalSend(JSON.stringify({id:2147483647,op:'closeReady',allowed}));}})()")
+                portal_cef_evaluate("(async()=>{let allowed=false;try{if(typeof busy==='undefined')allowed=true;else if(!busy&&!syncPromise&&!hasEditChanges()&&await saveBeforeLeavingPlayer()){stopPlayer();allowed=true;}}finally{window.__portalSend(JSON.stringify({id:2147483647,op:'closeReady',allowed}));}})()")
                 let timer = DispatchWorkItem { self.closePending = false; let alert = NSAlert(); alert.messageText = "画面から応答がありません"; alert.informativeText = "終了すると未保存の入力は失われます。終了しますか？"; alert.addButton(withTitle: "戻る"); alert.addButton(withTitle: "終了"); if alert.runModal() == .alertSecondButtonReturn { self.finishClose() } }; self.closeTimer = timer; DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: timer)
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

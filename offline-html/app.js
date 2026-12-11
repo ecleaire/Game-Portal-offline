@@ -776,7 +776,12 @@ $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset
 $('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGames').value='played';else if($('#sortGames').value==='played')$('#sortGames').value='name-asc';renderLimit=cardBatch;render().catch(e=>reportError(e));};
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';$('#forceClosePlayer').hidden=state!=='failed';}
-$('#retryLocalSave').onclick=()=>action(async()=>{if(!await flushSave())return '保存できませんでした。空き容量を確認して再試行してください。';return 'このPCにセーブを保存しました。';});
+$('#retryLocalSave').onclick = () => action(async () => {
+  if (!await saveBeforeLeavingPlayer()) return 'セーブを確認できませんでした。ゲームを開いたまま再試行してください。';
+  showLocalSave('saved','このPCに保存済み');
+  $('#playerStatus').textContent = '';
+  return 'このPCにセーブを保存しました。';
+});
 function archiveProgress(report){
   let last=-Infinity;
   return (bytes,total,count,files)=>{
@@ -1093,6 +1098,18 @@ function receiveSave(session, data) {
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
   pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 150);
 }
+async function saveBeforeLeavingPlayer() {
+  const player = stopGame;
+  const session = activePlay;
+  const confirmed = session?.supportsSave && !session.temporary && player
+    ? await player.waitForSaveMessages() : true;
+  const saved = await flushSave();
+  if (!saved) return false;
+  if (confirmed || stopGame !== player || activePlay !== session) return true;
+  showLocalSave('failed', 'ゲームから最後のセーブを確認できませんでした。少し待ってから再試行してください。');
+  $('#playerStatus').textContent = '最後のセーブを確認できません。もう一度操作するか、未保存の進行を破棄して終了できます。';
+  return false;
+}
 function stopPlayer(preserveLoad=false) {
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}updateGameLoadControls();
@@ -1126,8 +1143,9 @@ function runPlayerReloads(){
   playerReloadWorker=(async()=>{
     while(playerRequest?.kind==='reload'){
       const request=playerRequest;
-      if(!await flushSave()){if(playerRequest===request)playerRequest=null;return;}
-      if(playerRequest!==request)continue;
+      const saved = await saveBeforeLeavingPlayer();
+      if (playerRequest !== request) continue;
+      if (!saved) { playerRequest = null; return; }
       stopPlayer();$('#frame').hidden=true;$('#playerStatus').textContent='再読込を準備しています…';
       // A cancelled read settles promptly. A started write must finish before
       // another action or play session can begin; the List button stays usable.
@@ -1288,11 +1306,9 @@ $('#muteGame').onclick = () => {
   applyGameVolume();
 };
 $('#forceClosePlayer').onclick = () => {
-  if (flushing || !pendingSave || $('#forceClosePlayer').hidden) return;
+  if (flushing || $('#forceClosePlayer').hidden) return;
   if (!confirm('このプレイの未保存の進行を破棄して終了しますか？ 前回保存したセーブは残ります。')) return;
-  clearTimeout(saveTimer);
-  pendingSave = null;
-  return $('#closePlayer').onclick();
+  return closePlayer(true);
 };
 $('#restartWithoutSave').onclick=()=>{
   if(!activePlay||!stopGame||$('#restartWithoutSave').hidden)return;
@@ -1703,7 +1719,7 @@ async function withStoppedSave(game,operation){
   // Keep the play lock while final saves and the backup transaction commit.
   const release=session?null:await localState.acquirePlaySession(localLibrary,game.id);let stopped=false;
   try{
-    if(!await flushSave())throw new Error('このPCへのセーブを完了してから操作してください。');
+    if(!await saveBeforeLeavingPlayer())throw new Error('このPCへのセーブを完了してから操作してください。');
     if(stopGame){stopGame();stopGame=null;}stopped=true;playRevision++;
     $('#frame').hidden=true;$('#saveTools').hidden=true;$('#retryPlaying').hidden=false;
     if(!await flushSave())throw new Error('セーブの保存を完了できませんでした。');
@@ -1821,14 +1837,27 @@ $('#editForm').onsubmit = event => { event.preventDefault();if(busy)return;addEn
   else if (image === true) image = await asDataURL(await library.getFile(root, `.gameportal/thumbnails/${editing.id}.webp`));
   await requireLibraryConnection(true);await library.saveGameSettings(root, editing, { ...values,thumbnail: image || null }); $('#edit').close();return savedResult('作品情報を保存しました。');
 }); };
-$('#closePlayer').onclick = () => {
-  requestPlayerOperation('close');
+function closePlayer(discard = false) {
+  const requested = requestPlayerOperation('close');
+  requested.discard = discard;
   if(playerCloseOperation)return playerCloseOperation;
   closingPlayer=true;
   playerCloseOperation=(async()=>{
-    if(!await flushSave()){if(playerRequest?.kind==='close')playerRequest=null;return;}
-    if(playerRequest?.kind!=='close')return;
-    const game=playerRequest.game;
+    let request;
+    while (playerRequest?.kind === 'close') {
+      request = playerRequest;
+      if (request.discard) {
+        clearTimeout(saveTimer);
+        pendingSave = null;
+        break;
+      }
+      const saved = await saveBeforeLeavingPlayer();
+      if (playerRequest !== request) continue;
+      if (!saved) { playerRequest = null; return; }
+      break;
+    }
+    if (!request || playerRequest !== request || request.kind !== 'close') return;
+    const game = request.game;
     const oldFrame=$('#frame');
     stopPlayer();
     // Remove the old browsing context promptly so a closed game's WASM and
@@ -1845,7 +1874,8 @@ $('#closePlayer').onclick = () => {
     }
   })().finally(()=>{closingPlayer=false;playerCloseOperation=null;updateGameLoadControls();});
   return playerCloseOperation;
-};
+}
+$('#closePlayer').onclick = () => closePlayer();
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
 function focusFullscreenGame() {
   const frame = $('#frame');
@@ -1972,7 +2002,7 @@ $('#importSave').onchange = event => action(async () => {
   }
   if (!localState.validSave(data)) throw new Error('セーブの形式を確認してください。');
   if (!confirm('このPCの現在のセーブを、選択したファイルで置き換えてゲームを再起動しますか？')) return;
-  if (!await flushSave() || activePlay !== session || playerRequest) return;
+  if (!await saveBeforeLeavingPlayer() || activePlay !== session || playerRequest) return;
   stopPlayer();const restart=playRevision;
   try{await localState.writeLocalSave(session.libraryId,session.game.id,data);}
   catch(error){const message='セーブの読み込みに失敗しました。既存のセーブは保持しています。このPCの保存領域を確認してください。';if(playRevision===restart&&$('#player').open){$('#frame').hidden=true;$('#playerStatus').textContent=message+'「起動を再試行」で元のセーブから再開できます。';$('#retryPlaying').hidden=false;}throw new Error(message,{cause:error});}

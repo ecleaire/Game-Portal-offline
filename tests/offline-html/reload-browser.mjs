@@ -93,6 +93,45 @@ try{
   await body.evaluate(()=>localStorage.score='discard');await reload.click();await expect(body.locator('output')).toHaveText('none');await page.waitForFunction(()=>!playerReloadWorker);
   await page.locator('#playerMoreTools > summary').click();await expect(page.locator('#saveTools')).toBeHidden();await page.locator('#restartWithoutSave').click();
   await expect(body.locator('output')).toHaveText('last-close');await expect(page.locator('#temporaryPlayNotice')).toBeHidden();await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
+  // Hold a save in the frame until its checkpoint response. Teardown without
+  // confirmation would discard a save while the parent has nothing queued.
+  await page.locator('.game-title-link').filter({hasText:'Game'}).click();
+  await expect(body.locator('output')).toHaveText('last-close');
+  const expectedSave = 'queued-' + edition;
+  await body.evaluate((_, score) => {
+    const send = MessagePort.prototype.postMessage;
+    let queued;
+    MessagePort.prototype.postMessage = function(message,...args) {
+      if (message?.type === 'save' && message.data?.score === score) {
+        queued = structuredClone(message);
+        return;
+      }
+      if (message?.type === 'save-checkpoint-ack' && queued) {
+        send.call(this,queued);
+        queued = undefined;
+      }
+      return send.call(this,message,...args);
+    };
+    localStorage.score=score;
+  },expectedSave);
+  assert.equal(await page.evaluate(()=>pendingSave),null);
+  await reload.click();
+  await expect(body.locator('output')).toHaveText(expectedSave);
+  await body.evaluate(()=>{
+    const send = MessagePort.prototype.postMessage;
+    window.restoreSavePort = () => { MessagePort.prototype.postMessage = send; };
+    MessagePort.prototype.postMessage = function(message,...args) {
+      if (message?.type !== 'save-checkpoint-ack') return send.call(this,message,...args);
+    };
+  });
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#playerStatus')).toContainText('最後のセーブを確認できません');
+  await expect(page.locator('#forceClosePlayer')).toBeVisible();
+  await expect(body.locator('output')).toHaveText(expectedSave);
+  await body.evaluate(()=>restoreSavePort());
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  await page.waitForFunction(()=>!closingPlayer);
   await page.locator('#search').fill('');await page.waitForTimeout(200);
   // Pyxel must obtain a fresh rendered document on repeated reloads, including fallback codecs.
   await context.addInitScript(()=>{Uint8Array.fromBase64=undefined;Uint8Array.prototype.toBase64=undefined;});
