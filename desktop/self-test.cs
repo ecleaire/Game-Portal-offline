@@ -24,6 +24,16 @@ internal static class DesktopSelfTest {
         Assert(File.ReadAllText(leftoverPath)=="do not read or delete","leftover preserved");results.Add("locked metadata temporary file does not block listing and is preserved");
         service.Entry(root,"game.html",false,true);service.Write(root,"game.html",new MemoryStream(Encoding.UTF8.GetBytes("old")));service.Write(root,"game.html",new MemoryStream(Encoding.UTF8.GetBytes("new")));Assert(File.ReadAllText(Path.Combine(disk,"game.html"))=="new","atomic replacement");results.Add("atomic replacement");
         Fails(()=>DesktopFiles.Atomic(Path.Combine(disk,"game.html"),new MemoryStream(new byte[4]),3),"oversize preserves old file",results);Assert(File.ReadAllText(Path.Combine(disk,"game.html"))=="new","old file retained");
+        int depth = 205 - disk.Length;
+        if (depth > 1) {
+            string deep = Path.Combine(disk,new String('d',depth));
+            Directory.CreateDirectory(deep);
+            string longFile = Path.Combine(deep,new String('x',34)+".pdf");
+            DesktopFiles.Atomic(longFile,new MemoryStream(Encoding.UTF8.GetBytes("previous")),128);
+            DesktopFiles.Atomic(longFile,new MemoryStream(Encoding.UTF8.GetBytes("updated")),128);
+            Assert(File.ReadAllText(longFile)=="updated","atomic write near Windows path limit");
+            results.Add("atomic replacement near the Windows path limit");
+        }
         string binary="binary # 日本語.zip";byte[] payload=new byte[262177];for(int n=0;n<payload.Length;n++)payload[n]=(byte)(n%251);File.WriteAllBytes(Path.Combine(disk,binary),payload);
         var first=service.Parse(service.Serialize(service.ReadPart(root,binary,0,-1,"")));string stamp=DesktopFiles.Text(first,"stamp");byte[] left=Convert.FromBase64String(DesktopFiles.Text(first,"data"));Assert(left.Length==262144,"bounded native read part");
         var secondPart=service.Parse(service.Serialize(service.ReadPart(root,binary,left.Length,payload.Length,stamp)));byte[] right=Convert.FromBase64String(DesktopFiles.Text(secondPart,"data"));var combined=new byte[left.Length+right.Length];Array.Copy(left,0,combined,0,left.Length);Array.Copy(right,0,combined,left.Length,right.Length);Assert(Convert.ToBase64String(combined)==Convert.ToBase64String(payload),"native parts preserve exact bytes");results.Add("bounded parts preserve Unicode file bytes");
