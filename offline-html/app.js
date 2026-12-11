@@ -1973,15 +1973,23 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 writeControls();
 
 $('#exportSave').onclick = () => action(async () => {
-  const session = activePlay; if (!session) throw new Error('ゲームを起動してから操作してください。');
+  const session = activePlay, currentPlayer = stopGame;
+  if (!session || !currentPlayer || !session.supportsSave || session.temporary) throw new Error('セーブに対応するゲームを通常モードで起動してください。');
   const controller=new AbortController();saveFileRead=controller;
   try{
     const stored=session.latest||await readTasks.readWithSignal(()=>localState.loadLocalSave(session.libraryId,session.game.id),controller.signal);
     controller.signal.throwIfAborted();if(activePlay!==session||playerRequest)return;
-    // Gameplay may have produced a newer snapshot while the saved copy was read.
+    const confirmed=await readTasks.readWithSignal(()=>currentPlayer.waitForSaveMessages(),controller.signal);
+    controller.signal.throwIfAborted();if(activePlay!==session||playerRequest)return;
+    if(!confirmed){
+      $('#playerStatus').textContent='最新のセーブを確認できませんでした。少し待ってから「セーブ書き出し」をもう一度押してください。';
+      return;
+    }
+    // An acknowledged checkpoint follows all earlier saves on the same port.
     const data=session.latest||stored;
     const blob = new Blob([JSON.stringify({ schema: 1, gameId: session.game.id, data }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob), link = document.createElement('a'); link.href = url; link.download = 'game-save-' + session.game.id + '.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('#playerStatus').textContent='セーブのダウンロードを開始しました。';
   }finally{if(saveFileRead===controller)saveFileRead=null;}
 });
 $('#importSaveButton').onclick = () => $('#importSave').click();

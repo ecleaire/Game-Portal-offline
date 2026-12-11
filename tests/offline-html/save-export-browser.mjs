@@ -17,6 +17,42 @@ try{
   await page.evaluate(()=>localState.writeLocalSave(localLibrary,games[0].id,{score:'existing'}));
   const open=async()=>{await page.locator('.game-title-link').click();await expect(page.frameLocator('#frame').locator('output')).toHaveText('existing');await page.waitForFunction(()=>!busy&&!!activePlay);};
   await open();
+  const gameBody=page.frameLocator('#frame').locator('body');
+  await page.locator('#playerMoreTools summary').click();
+  await gameBody.evaluate(()=>{
+   const send=MessagePort.prototype.postMessage;
+   let pending;
+   MessagePort.prototype.postMessage=function(message,...args){
+    if(message?.type==='save'&&message.data?.score==='at-export'){pending=structuredClone(message);return;}
+    if(message?.type==='save-checkpoint-ack'&&pending){send.call(this,pending);pending=null;}
+    return send.call(this,message,...args);
+   };
+   localStorage.score='at-export';
+  });
+  const immediateDownload=page.waitForEvent('download');
+  await page.locator('#exportSave').click();
+  const immediateFile=await immediateDownload;
+  assert.deepEqual(JSON.parse(await readFile(await immediateFile.path(),'utf8')).data,{score:'at-export'});
+  await page.waitForFunction(()=>!busy);
+  await gameBody.evaluate(()=>{
+   window.normalSend=MessagePort.prototype.postMessage;
+   MessagePort.prototype.postMessage=function(message,...args){
+    if(message?.type!=='save-checkpoint-ack')return normalSend.call(this,message,...args);
+   };
+  });
+  const beforeTimeout=downloads.length;
+  await page.locator('#exportSave').click();
+  await expect(page.locator('#playerStatus')).toContainText('最新のセーブを確認できません');
+  assert.equal(downloads.length,beforeTimeout);
+  await gameBody.evaluate(()=>{MessagePort.prototype.postMessage=normalSend;});
+  const retryDownload=page.waitForEvent('download');
+  await page.locator('#exportSave').click();
+  await retryDownload;
+  await page.waitForFunction(()=>!busy);
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  await page.evaluate(()=>localState.writeLocalSave(localLibrary,games[0].id,{score:'existing'}));
+  await open();
   for(const intent of ['reload','close'])for(const outcome of ['resolve','reject']){
    const before=downloads.length;
    await page.evaluate(()=>{window.finishExport=null;window.lateExportDone=false;let hold=true;localState.loadLocalSave=(...args)=>{if(!hold)return normalExportLoad(...args);hold=false;return new Promise((resolve,reject)=>window.finishExport=outcome=>outcome==='reject'?reject(Error('Late export read failed')):resolve({score:'old'})).finally(()=>window.lateExportDone=true);};});
