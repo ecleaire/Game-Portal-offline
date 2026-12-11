@@ -194,7 +194,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 #attachmentImage { display:block; max-width:100%; max-height:50vh; object-fit:contain; }
 #attachmentCaption { overflow-wrap:anywhere; }
 #player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.43</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.44</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -1592,7 +1592,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.43';
+const LAUNCHER_VERSION = '0.27.44';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -3370,6 +3370,28 @@ async function getCurrentFile(folder, key) {
   catch (error) { if (error.name === 'NotFoundError') return null; throw error; }
 }
 
+async function attachmentVersion(folder, key, file) {
+  try {
+    const handle = await folder?.getFileHandle(key);
+    if (!handle) return null;
+    if (typeof handle.getFileInfo === 'function') {
+      const info = await handle.getFileInfo();
+      if (info.modified !== undefined && info.modified !== '') {
+        return {size:info.size, modified:info.modified};
+      }
+    }
+    const snapshot = file ?? await handle.getFile();
+    return {size:snapshot.size, modified:snapshot.lastModified};
+  } catch (error) {
+    if (error.name === 'NotFoundError') return null;
+    throw error;
+  }
+}
+
+function sameAttachmentVersion(first, second) {
+  return !!first && first.size === second.size && first.modified === second.modified;
+}
+
 async function hashFile(file) {
   if (!file || !file.size || file.size > maximumProjectBytes) throw new Error('添付ファイルのサイズを確認できません。');
   const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
@@ -3400,11 +3422,11 @@ async function listFolder(folder, signal, withVersion = false) {
     signal?.throwIfAborted();
     const match = entry.kind === 'file' && storedName.exec(entry.name);
     if (!match) continue;
-    const version = withVersion ? await getCurrentFile(folder, entry.name) : null;
+    const version = withVersion ? await attachmentVersion(folder, entry.name) : null;
     signal?.throwIfAborted();
     if (withVersion && !version) continue;
     files.push({key: entry.name, name: match[1], kind: fileKind(match[1]),
-      ...(version ? {size:version.size, modified:version.lastModified} : {})});
+      ...(version ?? {})});
   }
   return files.sort((a, b) => a.name.localeCompare(b.name, 'ja') || a.key.localeCompare(b.key));
 }
@@ -3463,22 +3485,26 @@ function attachmentKey(key) {
 }
 
 async function removeAttachment(root, gameId, row, writeFile) {
-  const {size, modified} = row;
   const key = attachmentKey(row.key);
   const folder = await attachmentFolder(root, gameId);
+  if (!sameAttachmentVersion(await attachmentVersion(folder, key), row)) {
+    throw new Error('一覧を開いた後に添付が変わりました。開き直して確認してください。');
+  }
   const first = await getCurrentFile(folder, key);
-  if (!first || first.size !== size || first.lastModified !== modified) throw new Error('一覧を開いた後に添付が変わりました。開き直して確認してください。');
+  if (!first || first.size !== row.size) {
+    throw new Error('読み込み中に添付が変わりました。開き直して確認してください。');
+  }
   const digest = await hashFile(first);
   const trash = await (await attachmentFolder(root, gameId, true, 'attachment-trash')).getDirectoryHandle(digest, {create:true});
   const prior = await getCurrentFile(trash, key);
   if (!prior) await writeFile(trash, key, first);
   await verifyFile(trash, key, digest);
   const current = await getCurrentFile(folder, key);
-  if (!current || current.lastModified !== modified || await hashFile(current) !== digest) {
+  if (!current || await hashFile(current) !== digest || !sameAttachmentVersion(await attachmentVersion(folder, key), row)) {
     throw new Error('削除前に添付が変わりました。元ファイルには手を加えていません。');
   }
   await folder.removeEntry(key);
-  if (await getCurrentFile(folder, key)) throw new Error('削除結果を確認できません。添付画面を開き直してください。');
+  if (await attachmentVersion(folder, key)) throw new Error('削除結果を確認できません。添付画面を開き直してください。');
 }
 
 async function listAttachmentTrash(root, gameId, signal) {
@@ -3492,7 +3518,7 @@ async function listAttachmentTrash(root, gameId, signal) {
     const folder = await trash.getDirectoryHandle(dir.name);
     for (const row of await listFolder(folder, signal)) {
       // A backup left by a failed delete/restore must never duplicate a live entry.
-      const current = await getCurrentFile(active, row.key);
+      const current = await attachmentVersion(active, row.key);
       if (!current?.size) rows.push({...row,digest:dir.name});
     }
   }
@@ -3556,8 +3582,10 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
       pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
       page.cleanup();
+      return true;
     } catch {
       pageLabel.textContent = 'ページを表示できません。ダウンロードして開いてください。';
+      return false;
     } finally {
       busy = false;
       previous.disabled = pageNumber <= 1;
@@ -3589,9 +3617,11 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
         useSystemFonts:true, maxImageSize:16000000,
       }).promise;
       pageLabel.textContent = 'PDFを描画しています…';
-      await showPage();
+      if (!await showPage()) throw new Error('PDF rendering failed');
+      parent.postMessage({type:'pdf-frame-rendered',nonce}, '*');
     } catch {
       pageLabel.textContent = 'この環境またはPDFでは表示できません。ダウンロードして開いてください。';
+      parent.postMessage({type:'pdf-frame-failed',nonce}, '*');
     }
   });
   parent.postMessage({type:'pdf-frame-ready',nonce}, '*');
@@ -3605,29 +3635,53 @@ async function showPDFInFrame(frame, blob, signal) {
   const main = decoder.decode(player.decodeBase64(runtime.main));
   const worker = decoder.decode(player.decodeBase64(runtime.worker));
   const nonce = crypto.randomUUID();
-  function send(event) {
-    if (event.source !== frame.contentWindow || event.data?.type !== 'pdf-frame-ready' || event.data.nonce !== nonce) return;
-    window.removeEventListener('message',send);
-    frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker}, '*', [bytes]);
-  }
-  window.addEventListener('message',send,{signal});
+  const rendered = new Promise((resolve, reject) => {
+    let sent = false;
+    function finish(done, value) {
+      window.removeEventListener('message', receive);
+      signal?.removeEventListener('abort', abort);
+      done(value);
+    }
+    const abort = () => finish(reject, signal.reason);
+    function receive(event) {
+      if (event.source !== frame.contentWindow || event.data?.nonce !== nonce) return;
+      if (event.data.type === 'pdf-frame-ready' && !sent) {
+        sent = true;
+        try {
+          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker}, '*', [bytes]);
+        } catch (error) {
+          finish(reject, error);
+        }
+      } else if (sent && event.data.type === 'pdf-frame-rendered') {
+        finish(resolve);
+      } else if (sent && event.data.type === 'pdf-frame-failed') {
+        finish(reject, new Error('PDFを表示できませんでした。添付一覧のダウンロードから開いてください。'));
+      }
+    }
+    if (signal?.aborted) return abort();
+    window.addEventListener('message', receive);
+    signal?.addEventListener('abort', abort, {once:true});
+  });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
     '<style>body{margin:0;background:#e7eef1;color:#172029;font:14px system-ui}nav{position:sticky;top:0;display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}canvas{display:block;max-width:100%;height:auto;margin:auto}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><canvas></canvas>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
+  return rendered;
 }
 
 return {showPDFInFrame};})();
-const libraryBackup=(()=>{async function sameFileContents(first, second, signal) {
+const libraryBackup=(()=>{const {readWithSignal}=readTasks;
+
+async function sameFileContents(first, second, signal) {
   if (first.size !== second.size) return false;
   const chunkSize = 1024 * 1024;
   for (let offset = 0; offset < first.size; offset += chunkSize) {
     signal?.throwIfAborted();
     const end = offset + chunkSize;
-    const [left, right] = await Promise.all([
+    const [left, right] = await readWithSignal(() => Promise.all([
       first.slice(offset, end).arrayBuffer(), second.slice(offset, end).arrayBuffer(),
-    ]);
+    ]), signal);
     const a = new Uint8Array(left), b = new Uint8Array(right);
     if (a.length !== b.length || a.some((value, index) => value !== b[index])) return false;
   }
@@ -3638,7 +3692,8 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   const records = [];
   for await (const item of directory.values()) {
     signal?.throwIfAborted();
-    if (item.name.startsWith('GAME-PORTAL-backup-') || item.name.endsWith('.crswap')) continue;
+    if (item.kind === 'directory' && item.name.startsWith('GAME-PORTAL-backup-')) continue;
+    if (item.name.endsWith('.crswap')) continue;
     if (++state.seen > 10000) throw new Error('バックアップの項目数が1万件を超えています。');
     if (/^\.gameportal-(?:uploading|content-pending\.json)$/.test(item.name)) {
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
@@ -3652,24 +3707,26 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
       for (const record of await snapshot(item, tools, signal, path + '/', state)) records.push(record);
     } else if (item.kind === 'file') {
       const file = typeof item.getFileInfo === 'function' ? await item.getFileInfo() : await item.getFile();
-      records.push({path, kind:'file', size:file.size});
+      const modified = file.modified ?? file.lastModified ?? null;
+      records.push({path, kind:'file', size:file.size, modified});
     }
   }
   return records.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
 async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes}={}) {
-  if (!source || !destination || source === destination || await source.isSameEntry?.(destination) ||
-      (typeof source.resolve === 'function' && await source.resolve(destination)) ||
-      await source.containsBackupDestination?.(destination)) {
+  const read = operation => readWithSignal(operation, signal);
+  if (!source || !destination || source === destination || await read(() => source.isSameEntry?.(destination)) ||
+      await read(() => source.resolve?.(destination)) ||
+      await read(() => source.containsBackupDestination?.(destination))) {
     throw new Error('ゲーム保管フォルダーの外にバックアップ先を選んでください。');
   }
-  const libraryId = await tools.loadLibraryId(source);
+  const libraryId = await read(() => tools.loadLibraryId(source));
   if (!libraryId) throw new Error('先にゲームの保存先を初期化してください。');
-  const items = await snapshot(source, tools, signal);
+  const items = await read(() => snapshot(source, tools, signal));
   const files = items.filter(item => item.kind === 'file');
   const bytes = files.reduce((total, item) => total + item.size, 0);
-  const estimate = availableBytes ? await availableBytes(destination) : await destination.availableBytes?.();
+  const estimate = await read(() => availableBytes ? availableBytes(destination) : destination.availableBytes?.());
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
@@ -3687,22 +3744,25 @@ async function backupLibrary(source, destination, tools, {signal, onProgress, av
         for (const part of tools.safePath(item.path)) dir = await dir.getDirectoryHandle(part,{create:true});
         continue;
       }
-      const original = await tools.getFile(source, item.path, {signal});
+      const original = await read(() => tools.getFile(source, item.path, {signal}));
       if (original.size !== item.size) throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
       await tools.writeFile(copy, item.path, original);
       onProgress?.({phase:'copy', completed:++completed, total, bytes});
     }
-    const after = await snapshot(source, tools, signal);
-    if (JSON.stringify(items) !== JSON.stringify(after) || await tools.loadLibraryId(source) !== libraryId) {
-      throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
-    }
     completed = 0;
     for (const item of files) {
-      const [original, saved] = await Promise.all([
+      const [original, saved] = await read(() => Promise.all([
         tools.getFile(source, item.path, {signal}), tools.getFile(copy, item.path, {signal}),
-      ]);
+      ]));
       if (!await sameFileContents(original, saved, signal)) throw new Error('コピー内容が一致しません。');
       onProgress?.({phase:'verify', completed:++completed, total, bytes});
+    }
+    // Check timestamps and membership after content verification. An edit to a
+    // file verified earlier must leave this backup incomplete.
+    const after = await read(() => snapshot(source, tools, signal));
+    if (JSON.stringify(items) !== JSON.stringify(after) ||
+        await read(() => tools.loadLibraryId(source)) !== libraryId) {
+      throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
     }
     signal?.throwIfAborted();
     const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes});
@@ -4209,7 +4269,7 @@ const desktopHost=(()=>{
       async *values(){for(const entry of (await rpc('list',{root:root.token,path})).entries)yield handle(root,child(path,entry.name),entry.name,entry.kind);},
       async *entries(){for await(const entry of h.values())yield [entry.name,entry];}
     });else Object.assign(h,{
-      getFileInfo:async()=>{const info=await rpc('stat',{root:root.token,path});if(info.kind!=='file')throw error({name:'TypeMismatchError',message:'ファイルではありません。'});return {size:info.size};},
+      getFileInfo:async()=>{const info=await rpc('stat',{root:root.token,path});if(info.kind!=='file')throw error({name:'TypeMismatchError',message:'ファイルではありません。'});return {size:info.size,modified:info.modified};},
       getFile:async()=>{
         const parts=[];let offset=0,reader=null,release=null;const job={id:0,reject:()=>{},cancelled:false};reads.add(job);notify();
         try{release=await acquireReadSlot(job);if(job.cancelled)throw new DOMException('読み込みを中止しました。','NativeReadCancelled');reader=await rpc('beginRead',{root:root.token,path});do{if(job.cancelled)throw new DOMException('読み込みを中止しました。','NativeReadCancelled');const part=await rpc('readChunk',{root:root.token,reader:reader.reader,offset});const size=reader.size;if(part.size!==size)throw Error('読み込み中にファイルが変わりました。');if(!Number.isSafeInteger(size)||size<0||size>200*1024*1024)throw Error('ファイルは200MB以内にしてください。');const bytes=player.decodeBase64(part.data);if(!bytes.length&&offset<size)throw Error('読み込みが途中で止まりました。');parts.push(bytes);offset+=bytes.length;}while(offset<reader.size);await rpc('endRead',{root:root.token,reader:reader.reader});reader=null;return new File(parts,name);}finally{if(reader)void rpc('abortRead',{root:root.token,reader:reader.reader}).catch(()=>{});if(release)release();reads.delete(job);notify();}
@@ -6517,9 +6577,12 @@ async function showAttachment(target, file, previewPDF=false) {
     if (read.signal.aborted || attachmentTarget !== target || !$('#attachments').open) return;
     if (previewPDF && file.kind === 'pdf') {
       const frame = $('#attachmentPdf');
-      await pdfPreview.showPDFInFrame(frame,blob,read.signal);
       frame.hidden = false;
+      $('#attachmentStatus').textContent = 'PDFの最初のページを表示しています…';
+      await pdfPreview.showPDFInFrame(frame,blob,read.signal);
+      if (read.signal.aborted || attachmentRead !== read || !$('#attachments').open) return;
       $('#attachmentStatus').textContent = '';
+      frame.scrollIntoView({block:'nearest'});
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -6535,6 +6598,7 @@ async function showAttachment(target, file, previewPDF=false) {
       $('#attachmentZoom').oninput();
       $('#attachmentCaption').textContent = file.name;
       $('#attachmentPreview').hidden = false;
+      $('#attachmentPreview').scrollIntoView({block:'nearest'});
     } else {
       const link = document.createElement('a');
       link.href = url;
@@ -6544,6 +6608,7 @@ async function showAttachment(target, file, previewPDF=false) {
     }
     $('#attachmentStatus').textContent = '';
   } catch (error) {
+    if (previewPDF && attachmentRead === read) clearAttachmentPreview();
     attachmentReadFailed(target, read, error);
   } finally {
     stop();
@@ -6916,7 +6981,8 @@ function updateBackupControls() {
 
 async function runLibraryBackup({automatic=false}={}) {
   if (launcherEdition === 'player' || !backupFolderSelected() || backupOperation) return;
-  const {source, destination} = backupTarget;
+  const target = backupTarget;
+  const {source, destination} = target;
   const controller = new AbortController();
   backupOperation = controller;
   updateBackupControls();
@@ -6936,12 +7002,15 @@ async function runLibraryBackup({automatic=false}={}) {
         if (automatic) $('#status').textContent = '自動バックアップ ' + backupProgress.textContent;
       },
     });
-    nextBackupTime = Date.now() + backupInterval;
+    if (backupTarget === target) nextBackupTime = Date.now() + backupInterval;
     backupProgress.textContent = 'バックアップ完了。' + result.files + 'ファイルを照合しました。保存先 ' + result.name;
     await storeBackupPreference();
     return backupProgress.textContent;
   } catch (error) {
-    nextBackupTime = Date.now() + 60 * 60 * 1000;
+    if (backupTarget === target) {
+      nextBackupTime = Date.now() + 60 * 60 * 1000;
+      await storeBackupPreference();
+    }
     if (controller.signal.aborted) {
       backupProgress.textContent = '中止しました。元のライブラリは保持されています。';
       return backupProgress.textContent;
@@ -6972,6 +7041,10 @@ $('#chooseBackupDestination').onclick = async () => {
   try {
     const destination = await window.showDirectoryPicker({mode:'readwrite',id:'game-portal-backups'});
     if (source !== root || libraryId !== localLibrary) throw new Error('ゲームの保管フォルダーが変わりました。');
+    if (!backupFolderSelected()) {
+      backupSchedule.checked = false;
+      nextBackupTime = 0;
+    }
     backupTarget = {source, libraryId, destination};
     updateBackupControls();
     await storeBackupPreference();
@@ -6998,7 +7071,11 @@ if (launcherEdition !== 'player') {
     await readBackupPreference();
     if (!backupSchedule.checked || !backupFolderSelected() || Date.now() < nextBackupTime) return;
     if (!homeIsIdle() || starting || busy || syncPaused || folderWatchPromise || syncPromise || document.hidden) return;
-    const permission = await backupTarget.destination.queryPermission({mode:'readwrite'}).catch(() => 'denied');
+    const target = backupTarget;
+    const permission = await target.destination.queryPermission({mode:'readwrite'}).catch(() => 'denied');
+    if (backupTarget !== target || !backupFolderSelected() || !backupSchedule.checked ||
+        Date.now() < nextBackupTime || !homeIsIdle() || starting || busy || syncPaused ||
+        folderWatchPromise || syncPromise || document.hidden) return;
     if (permission !== 'granted') {
       backupSchedule.checked = false;
       await storeBackupPreference();
