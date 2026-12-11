@@ -23,7 +23,7 @@ try{
   await page.evaluate(()=>reportError(new Error('DO_NOT_EXPORT private-folder')));
   const download=page.waitForEvent('download');await page.locator('#exportDiagnostics').click();
   const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
-  await page.keyboard.press('Escape');await page.locator('#randomGame').click();
+  await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#games article')).toHaveCount(1);await page.locator('#randomGame').click();
   const body=page.frameLocator('#frame').locator('body'),reload=page.locator('#reloadPlaying');await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
   await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
@@ -93,6 +93,7 @@ try{
   await body.evaluate(()=>localStorage.score='discard');await reload.click();await expect(body.locator('output')).toHaveText('none');await page.waitForFunction(()=>!playerReloadWorker);
   await page.locator('#playerMoreTools > summary').click();await expect(page.locator('#saveTools')).toBeHidden();await page.locator('#restartWithoutSave').click();
   await expect(body.locator('output')).toHaveText('last-close');await expect(page.locator('#temporaryPlayNotice')).toBeHidden();await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
+  await page.locator('#search').fill('');await page.waitForTimeout(200);
   // Pyxel must obtain a fresh rendered document on repeated reloads, including fallback codecs.
   await context.addInitScript(()=>{Uint8Array.fromBase64=undefined;Uint8Array.prototype.toBase64=undefined;});
   await page.evaluate(async bytes=>{const handle=await fixtureRoot.getFileHandle('Tiny.pyxapp',{create:true}),writer=await handle.createWritable();await writer.write(new Uint8Array(bytes));await writer.close();await refresh();},pyxelBytes);
