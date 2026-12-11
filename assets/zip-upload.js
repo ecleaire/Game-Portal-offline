@@ -12,7 +12,7 @@ function crc32(bytes) {
   for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
   return (crc ^ 0xffffffff) >>> 0;
 }
-export async function packageWebFiles(files) {
+export async function packageWebFiles(files, {maxBytes = MAX_BYTES} = {}) {
   const selected = [...files];
   if (!selected.length || selected.length > 500) throw new Error('invalid_upload');
   if (selected.length === 1 && /\.zip$/i.test(selected[0].name)) return selected[0];
@@ -22,9 +22,9 @@ export async function packageWebFiles(files) {
     const name = file.webkitRelativePath || file.name;
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').some(part => !part || part === '..' || part === '.') || names.has(name)) throw new Error('invalid_upload');
     const filename = encoder.encode(name);
-    if (filename.length > 65535 || file.size > MAX_BYTES) throw new Error('invalid_upload');
+    if (filename.length > 65535 || file.size > maxBytes) throw new Error('invalid_upload');
     size += 30 + filename.length + file.size + 46 + filename.length;
-    if (size > MAX_BYTES) throw new Error('invalid_upload');
+    if (size > maxBytes) throw new Error('invalid_upload');
     names.add(name);
     const bytes = new Uint8Array(await file.arrayBuffer());
     let packed = bytes, method = 0;

@@ -1,8 +1,9 @@
 // Raise the floor only when a library format requires new reader/writer behavior.
-export const LAUNCHER_VERSION = '0.27.42';
+export const LAUNCHER_VERSION = '0.27.43';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
-const FEATURES = [...BASE_FEATURES,'extended-tags-v1'];
+const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
+const FEATURES = [...TAG_FEATURES, 'game-trash-v1'];
 const FILE = 'compatibility.json';
 function failure(message) {
   const error = new Error(message + ' 全PCのGAME-PORTAL.htmlを対応版へ交換し、再読み込みしてください。互換性情報は削除・書き換えないでください。');
@@ -39,8 +40,10 @@ export async function checkCompatibility(root, version = LAUNCHER_VERSION) {
   const text = await read(root);
   return text === null ? null : validate(text, version);
 }
-export async function ensureCompatibility(root,{extendedTags=false}={}) {
-  const minimum=extendedTags?'0.22.0':MINIMUM_VERSION,required=extendedTags?FEATURES:BASE_FEATURES;
+export async function ensureCompatibility(root,{extendedTags=false,gameTrash=false}={}) {
+  const minimum = gameTrash ? '0.27.43' : extendedTags ? '0.22.0' : MINIMUM_VERSION;
+  const required = [...(extendedTags ? TAG_FEATURES : BASE_FEATURES)];
+  if (gameTrash) required.push('game-trash-v1');
   const current = await checkCompatibility(root);
   // Never lower a shared requirement or discard fields written by another version.
   if (current && !older(current.minLauncherVersion, minimum) && required.every(f => current.requiredFeatures.includes(f))) return current;

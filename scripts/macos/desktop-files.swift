@@ -365,7 +365,7 @@ final class DesktopFiles {
             return ["data": Data(bytes.prefix(count)).base64EncodedString(), "size": reader.before.st_size] as [String: Any]
         }
         if op == "abortWrite" { if let writer = data["writer"] as? String, state({ writers[writer]?.root.token }) == token { removeWriter(writer) }; return true }
-        let root = try get(token), url = try bound(root.url, path, allowRoot: ["list", "stat", "remember", "sharedConnection", "shareConnection", "recoverSharedConnection"].contains(op))
+        let root = try get(token), url = try bound(root.url, path, allowRoot: ["list", "stat", "remember", "sharedConnection", "shareConnection", "recoverSharedConnection", "backupDestination", "availableBytes"].contains(op))
         switch op {
         case "remember": try remember(root); return true
         case "sharedConnection": return try sharedInfo(root)
@@ -375,6 +375,15 @@ final class DesktopFiles {
         case "shareConnection":
             guard !player else { throw DesktopError("共有先の変更はクリエイター版で行ってください。", "NotAllowedError") }
             try publishShared(root, expected: data["revision"] as? String ?? ""); return record(root)
+        case "backupDestination":
+            let target = try get(data["target"] as? String ?? "")
+            let parent = root.url.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            let child = target.url.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            return child.count >= parent.count && zip(parent, child).allSatisfy { $0.0.caseInsensitiveCompare($0.1) == .orderedSame }
+        case "availableBytes":
+            if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]),
+               let bytes = values.volumeAvailableCapacity { return bytes }
+            return NSNull()
         case "stat":
             let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey])
             guard values.isDirectory == true || values.isRegularFile == true else { throw DesktopError("通常のファイルではありません。") }

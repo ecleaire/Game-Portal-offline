@@ -118,6 +118,12 @@ export function parseGameSettings(text, path = '') {
       typeof data.developmentEnvironment !== 'string' || data.developmentEnvironment.length > 120 ||
       (data.description !== undefined && (typeof data.description !== 'string' || data.description.length > 2000)) ||
       (data.instructions !== undefined && (typeof data.instructions !== 'string' || data.instructions.length > 4000)) ||
+      ['author','group'].some(key => data[key] !== undefined &&
+        (typeof data[key] !== 'string' || data[key].length > 80)) ||
+      (data.createdAt !== undefined &&
+        (typeof data.createdAt !== 'string' || !Number.isFinite(Date.parse(data.createdAt)))) ||
+      (data.deletedAt !== undefined && data.deletedAt !== null &&
+        (typeof data.deletedAt !== 'string' || !Number.isFinite(Date.parse(data.deletedAt)))) ||
       (data.thumbnail !== null && (typeof data.thumbnail !== 'string' || !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(data.thumbnail)))) {
       throw new Error('ゲーム設定の形式を確認してください：' + path + '.gameportal.json');
     }
@@ -173,10 +179,25 @@ export async function saveGameSettings(root, game, values, options={}) {
   next.description=next.description.trim();next.instructions=next.instructions.trim();
   if (!next.title || next.title.length > 120 || next.developmentEnvironment.length > 120 ||
     (next.thumbnail !== null && (typeof next.thumbnail !== 'string' || !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(next.thumbnail)))) throw new Error('ゲーム設定の入力内容を確認してください。');
+  for (const key of ['author','group']) {
+    if (!Object.hasOwn(values,key)) continue;
+    if (typeof values[key] !== 'string' || values[key].length > 80) throw new Error('作者名・所属は80文字以内にしてください。');
+    next[key] = values[key].trim();
+  }
+  if (options.kind === 'post' && !next.createdAt) next.createdAt = next.updatedAt;
+  if (Object.hasOwn(values, 'deletedAt')) {
+    next.deletedAt = values.deletedAt;
+    if (next.deletedAt !== null &&
+        (typeof next.deletedAt !== 'string' || !Number.isFinite(Date.parse(next.deletedAt)))) {
+      throw new Error('作品の削除日時を確認できません。');
+    }
+  }
   const text = JSON.stringify(next, null, 2) + '\n';
   if (new TextEncoder().encode(text).length > 2 * 1024 * 1024) throw new Error('ゲーム設定のサイズが大きすぎます。');
-  if(next.tags.length>12)await ensureCompatibility(root,{extendedTags:true});
-  const attempt={schema:1,id:game.id,gamePath:game.path,historyName:crypto.randomUUID()+'.json',expectedHash:await settingsDigest(text),beforeHash:current.text===null?null:await settingsDigest(current.text),kind:options.kind||'edit',uploadFolder:options.uploadFolder||null};
+  if (next.tags.length > 12 || next.deletedAt) {
+    await ensureCompatibility(root, {extendedTags: next.tags.length > 12, gameTrash: !!next.deletedAt});
+  }
+  const attempt={schema:1,id:game.id,gamePath:game.path,libraryId:options.libraryId||null,historyName:crypto.randomUUID()+'.json',expectedHash:await settingsDigest(text),beforeHash:current.text===null?null:await settingsDigest(current.text),kind:options.kind||'edit',uploadFolder:options.uploadFolder||null};
   const parts = safePath(game.path + '.gameportal.json'); let folder = root;
   for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
   let tracked=false;
@@ -219,7 +240,7 @@ export async function saveGameSettings(root, game, values, options={}) {
 export async function retrySettingsSave(root,attempt){
   const result=await verifySettingsSave(root,attempt);if(result.state!=='not-saved')throw new Error('未反映と確認できた保存だけ再試行できます。保存済みや別の変更を上書きしません。');
   const previous=attempt.beforeHash===null?null:(await loadGameSettings(root,attempt.gamePath)).text;
-  await saveGameSettings(root,{path:attempt.gamePath,id:attempt.id,settingsText:previous},result.game,{kind:attempt.kind,uploadFolder:attempt.uploadFolder,retryAttempt:attempt});
+  await saveGameSettings(root,{path:attempt.gamePath,id:attempt.id,settingsText:previous},result.game,{kind:attempt.kind,uploadFolder:attempt.uploadFolder,retryAttempt:attempt,libraryId:attempt.libraryId});
 }
 export function validatePyxapp(buffer) {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
@@ -272,7 +293,7 @@ export async function gameId(path) {
   pathIds.set(path,pending);if(pathIds.size>1024)pathIds.delete(pathIds.keys().next().value);
   try{return await pending;}catch(error){if(pathIds.get(path)===pending)pathIds.delete(path);throw error;}
 }
-export async function scan(root, metadata, {signal,onProgress} = {}) {
+export async function scan(root, metadata, {signal,onProgress,includeDeleted=false} = {}) {
   const games = [], candidates = []; let visited = 0,prepared=0;
   const progress=()=>{signal?.throwIfAborted();onProgress?.({visited,prepared,total:candidates.length});};
   const read=operation=>readWithSignal(operation,signal);
@@ -293,7 +314,8 @@ export async function scan(root, metadata, {signal,onProgress} = {}) {
       developmentEnvironment: settings.data?.developmentEnvironment || (kind === 'pyxapp' ? 'Pyxel' : ''),
       description: typeof saved?.description === 'string' ? saved.description.slice(0,2000) : '',
       instructions: typeof saved?.instructions === 'string' ? saved.instructions.slice(0,4000) : '',
-      updatedAt: settings.data?.updatedAt || '',
+      author: settings.data?.author || '', group: settings.data?.group || '', createdAt: settings.data?.createdAt || '',
+      updatedAt: settings.data?.updatedAt || '', deletedAt: settings.data?.deletedAt || null,
       thumbnail: settings.data ? saved.thumbnail : saved?.thumbnail === true,...replacement,settingsError };
   }
   async function walk(folder, prefix = '', depth = 0) {
@@ -323,7 +345,43 @@ export async function scan(root, metadata, {signal,onProgress} = {}) {
   signal?.throwIfAborted();
   const ids = new Map(); for (const game of games) ids.set(game.id, (ids.get(game.id) || 0) + 1);
   for (const game of games) if (ids.get(game.id) > 1) { game.identityConflict = true; game.settingsError = '同じ作品IDのゲームが複数あります。別作品として追加する場合は「投稿」を使用してください。'; }
-  return games.sort((a,b)=>libraryCollator.compare(a.title,b.title));
+  const visible = includeDeleted ? games : games.filter(game => !game.deletedAt);
+  return visible.sort((a,b) => libraryCollator.compare(a.title, b.title));
+}
+export async function setGameDeleted(root, game, deleted) {
+  if (game.settingsError || game.identityConflict || game.contentPending) {
+    throw new Error('先に作品設定や本体更新の状態を確認してください。');
+  }
+  if (Boolean(game.deletedAt) === deleted) throw new Error('作品の状態を一覧で確認してください。');
+  const parts = safePath(game.path);
+  let folder = root;
+  for (const part of parts.slice(0,-1)) folder = await folder.getDirectoryHandle(part);
+  await folder.getFileHandle(parts.at(-1));
+  const current = await loadGameSettings(root, game.path);
+  if (current.text !== game.settingsText || (current.data?.id ?? await gameId(game.path)) !== game.id) {
+    throw new Error('別の画面で作品が変更されました。一覧を更新してください。');
+  }
+  let thumbnail = typeof game.thumbnail === 'string' ? game.thumbnail : null;
+  if (!current.data && game.thumbnail === true) {
+    try {
+      const file = await getFile(root,'.gameportal/thumbnails/' + game.id + '.webp');
+      if (file.size > 1500 * 1024) throw new Error('以前のサムネイルが大きすぎます。');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 8192) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+      }
+      thumbnail = 'data:image/webp;base64,' + btoa(binary);
+    } catch (error) {
+      if (error.name !== 'NotFoundError') throw error;
+    }
+  }
+  const values = current.data ?? {
+    title: game.title, tags: game.tags, developmentEnvironment: game.developmentEnvironment,
+    description: game.description, instructions: game.instructions,
+    thumbnail,
+  };
+  await saveGameSettings(root, game, {...values, deletedAt: deleted ? new Date().toISOString() : null});
 }
 export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4} = {}) {
   signal?.throwIfAborted();
@@ -383,7 +441,7 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
   if (failure) throw failure;
   return new Map(entries.map(({path}, index) => [path, contents[index]]));
 }
-export async function postGame(root, files, packageTools, onProgress = () => {}) {
+export async function postGame(root, files, packageTools, onProgress = () => {}, options = {}) {
   await checkCompatibility(root);
   files = [...files];
   onProgress({phase:'validate',current:0,total:files.length});
@@ -404,6 +462,10 @@ export async function postGame(root, files, packageTools, onProgress = () => {})
     }
   }
   if (single && /\.pyxapp$/i.test(files[0].name)) validatePyxapp(await files[0].arrayBuffer());
+  const available = await root.availableBytes?.();
+  if (Number.isSafeInteger(available) && available >= 0 && available < files.reduce((sum,file) => sum + file.size, 0)) {
+    throw new Error('ゲームを保存する空き容量が足りません。');
+  }
   const title = (single ? files[0].name.replace(/\.[^.]+$/, '') : files[0].webkitRelativePath.split('/')[0]).slice(0, 120);
   const name = 'game-' + crypto.randomUUID();
   const dir = await root.getDirectoryHandle(name, { create: true });
@@ -429,7 +491,7 @@ export async function postGame(root, files, packageTools, onProgress = () => {})
     const relative = name + '/' + entry;
     onProgress({phase:'settings',current:files.length,total:files.length});
     await saveGameSettings(root, { path: relative, id: crypto.randomUUID().replaceAll('-', ''), settingsText: null },
-      { title, tags: [], thumbnail: null, developmentEnvironment: /\.pyxapp$/i.test(entry) ? 'Pyxel' : '' },{kind:'post',uploadFolder:name});
+      { title, tags: [], thumbnail: null, developmentEnvironment: /\.pyxapp$/i.test(entry) ? 'Pyxel' : '', ...options.values },{kind:'post',uploadFolder:name,libraryId:options.libraryId});
     await dir.removeEntry('.gameportal-uploading');
     return relative;
   } catch (e) { if(e.code!=='SETTINGS_SAVE_UNCONFIRMED')try{await root.removeEntry(name,{recursive:true});}catch{const failure=new Error(e.message+' 追加途中のフォルダーが残っている可能性があります。接続を戻して「ライブラリ点検」で確認してください。',{cause:e});failure.name=e.name;throw failure;}throw e; }

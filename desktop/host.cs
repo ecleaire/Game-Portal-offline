@@ -139,6 +139,16 @@ internal sealed class DesktopForm : Form {
             case "readPart":
                 object offset,size;if(!data.TryGetValue("offset",out offset)||!(offset is int)||!data.TryGetValue("size",out size)||!(size is int))throw new InvalidDataException("読み込み位置を確認してください。");
                 return files.ReadPart(root,path,(int)offset,(int)size,DesktopFiles.Text(data,"stamp"));
+            case "backupDestination":
+                var target = files.Get(DesktopFiles.Text(data, "target"));
+                return target.Path.StartsWith(root.Path.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+            case "availableBytes":
+                try {
+                    string volume = Path.GetPathRoot(root.Path);
+                    if (volume.StartsWith("\\\\", StringComparison.Ordinal)) return null;
+                    return new DriveInfo(volume).AvailableFreeSpace;
+                } catch (IOException) { return null; }
+                  catch (UnauthorizedAccessException) { return null; }
             case "stat":return files.Stat(root,path);
             case "list":return files.List(root,path);
             case "directory":if(DesktopFiles.Flag(data,"create"))DesktopProgram.CheckPlayerWrite(path,true);files.Entry(root,path,true,DesktopFiles.Flag(data,"create"));return true;

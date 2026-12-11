@@ -43,6 +43,71 @@ async function captureGameCanvas() {
     } catch(error) { reject(new Error('画面を撮影できません。外部画像を使用する作品は「編集」から画像を選択してください。')); }
   }));
 }
+function createVolumeControl(initial) {
+  let volume = 1;
+  const gains = new WeakMap();
+  const activeGains = new Set();
+  const media = new Map();
+  const proto = window.AudioNode?.prototype;
+  if (proto) {
+    const connect = proto.connect;
+    const disconnect = proto.disconnect;
+    proto.connect = function(destination, ...args) {
+      const context = this.context;
+      const isPlayback = window.AudioContext && context instanceof AudioContext;
+      if (!isPlayback || destination !== context.destination) return connect.call(this, destination, ...args);
+      let gain = gains.get(context);
+      if (!gain) {
+        gain = context.createGain();
+        gain.gain.value = volume;
+        gains.set(context, gain);
+        activeGains.add(gain);
+        connect.call(gain, destination);
+      }
+      const input = args[1] ?? 0;
+      if (input !== 0) return connect.call(this, destination, ...args);
+      connect.call(this, gain, ...args);
+      return destination;
+    };
+    proto.disconnect = function(destination, ...args) {
+      const gain = gains.get(this.context);
+      const output = gain && destination === this.context.destination ? gain : destination;
+      return arguments.length ? disconnect.call(this, output, ...args) : disconnect.call(this);
+    };
+  }
+
+  const mediaVolume = window.HTMLMediaElement &&
+    Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+  function applyMedia(element, requested) {
+    media.set(element, requested);
+    mediaVolume.set.call(element, requested * volume);
+  }
+  function watchMedia() {
+    if (!mediaVolume) return;
+    document.addEventListener('play', event => {
+      const element = event.target;
+      if (element instanceof HTMLMediaElement) applyMedia(element, media.get(element) ?? mediaVolume.get.call(element));
+    }, true);
+  }
+
+  function setVolume(value) {
+    if (!Number.isFinite(value)) return;
+    volume = Math.max(0, Math.min(1, value));
+    for (const gain of activeGains) {
+      if (gain.context.state === 'closed') activeGains.delete(gain);
+      else gain.gain.value = volume;
+    }
+    for (const [element, requested] of media) applyMedia(element, requested);
+    if (mediaVolume) {
+      for (const element of document.querySelectorAll('audio,video')) {
+        if (!media.has(element)) applyMedia(element, mediaVolume.get.call(element));
+      }
+    }
+  }
+
+  setVolume(initial);
+  return {setVolume, watchMedia};
+}
 function webBootstrap(nonce) {
   // Opaque game frames cannot use service workers. Hide the unsupported
   // capability without invoking its throwing getter (Godot probes it at boot).
@@ -55,7 +120,10 @@ function webBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0];
+    const volume = createVolumeControl(event.data.volume);
+    window.offlineWatchMedia = volume.watchMedia;
     port.onmessage = async event => {
+      if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type !== 'capture') return;
       try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
       catch(error) { port.postMessage({type:'thumbnail',requestId:event.data.requestId,error:error.message}); }
@@ -115,7 +183,7 @@ function webBootstrap(nonce) {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
       const fn = window.offlinePreview;
-      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
+      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();
     } catch (e) { port.postMessage({ type: 'error', message: e.message }); }
   });
@@ -130,7 +198,10 @@ function pyxelBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
+    const volume = createVolumeControl(event.data.volume);
+    volume.watchMedia();
     port.onmessage = async event => {
+      if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type !== 'capture') return;
       try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
       catch(error) { port.postMessage({type:'thumbnail',requestId:event.data.requestId,error:error.message}); }
@@ -211,7 +282,7 @@ export function startPlayer(frame, options, preview, onMessage) {
   };
   const mimeTypes = { html:'text/html',htm:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',gif:'image/gif',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2' };
   // privatePreviewDocument is pure apart from these two browser helpers.
-  const helpers = `const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
+  const helpers = `const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
   const boot = options.kind === 'pyxapp' ? pyxelBootstrap : webBootstrap;
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();
@@ -231,6 +302,10 @@ export function startPlayer(frame, options, preview, onMessage) {
     options = null;
     if(capture){clearTimeout(capture.timer);capture.reject(new Error('ゲームを終了したため撮影を中止しました。'));capture=null;}
     window.removeEventListener('message', ready); channel.port1.close(); channel.port2.close(); frame.srcdoc = '';
+  };
+  stop.setVolume = value => {
+    if(options) options.volume = value;
+    else channel.port1.postMessage({type:'volume',value});
   };
   stop.capture = () => new Promise((resolve,reject)=>{
     if(capture){reject(new Error('撮影中です。'));return;}

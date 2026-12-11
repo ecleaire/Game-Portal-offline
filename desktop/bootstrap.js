@@ -8,7 +8,7 @@ const desktopHost=(()=>{
   function rpc(op,args={},objects=null,signal=null){
     return new Promise((resolve,reject)=>{
       if(signal?.aborted){reject(signal.reason);return;}
-      const id=++serial,readonly=['restore','stat','list','selectPath','dropFolder','sharedConnection'].includes(op)||op==='readPart'||(['file','directory'].includes(op)&&!args.create),job={id};
+      const id=++serial,readonly=['restore','stat','list','selectPath','dropFolder','sharedConnection','backupDestination','availableBytes'].includes(op)||op==='readPart'||(['file','directory'].includes(op)&&!args.create),job={id};
       const abort=()=>{requests.delete(id);clearTimeout(job.timer);reads.delete(job);notify();job.reject(signal.reason);};
       job.resolve=value=>{signal?.removeEventListener('abort',abort);resolve(value);};
       job.reject=cause=>{signal?.removeEventListener('abort',abort);reject(cause);};
@@ -23,6 +23,10 @@ const desktopHost=(()=>{
     const h={name,kind,nativeDesktop:true,desktopToken:root.token,queryPermission:async()=> 'granted',requestPermission:async()=> 'granted',isSameEntry:async other=>other?.desktopToken===root.token&&other?.desktopPath===path};
     Object.defineProperty(h,'desktopPath',{value:path});handles.set(key,h);
     if(kind==='directory')Object.assign(h,{
+      containsBackupDestination: other => other?.nativeDesktop
+        ? rpc('backupDestination',{root:root.token,target:other.desktopToken})
+        : false,
+      availableBytes: () => rpc('availableBytes',{root:root.token}),
       getDirectoryHandle:async(name,options={})=>{const next=child(path,name);await rpc('directory',{root:root.token,path:next,create:!!options.create});return handle(root,next,name,'directory');},
       getFileHandle:async(name,options={})=>{const next=child(path,name);await rpc('file',{root:root.token,path:next,create:!!options.create});return handle(root,next,name,'file');},
       removeEntry:async(name,options={})=>rpc('remove',{root:root.token,path:child(path,name),recursive:!!options.recursive}),

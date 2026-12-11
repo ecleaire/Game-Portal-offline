@@ -1081,3 +1081,44 @@ test('macOS companion payloads are verified on submission and omitted from playb
   assert.equal(total,expectedBytes);assert.deepEqual([...result.keys()],['index.html']);
  }
 });
+
+test('works in trash keep their identity and bytes and stale settings cannot move them',async () => {
+  const fixture = memoryFolder();
+  fixture.files.set('Game.html','<h1>Original</h1>');
+  const [original] = await scan(fixture.root,{games:{}});
+  await library.setGameDeleted(fixture.root,original,true);
+  assert.equal((await scan(fixture.root,{games:{}})).length,0);
+  await assert.rejects(library.setGameDeleted(fixture.root,original,true),/変更/);
+  await assert.rejects(checkCompatibility(fixture.root,'0.27.42'),/対応/);
+  const [deleted] = await scan(fixture.root,{games:{}},{includeDeleted:true});
+  assert.equal(deleted.id,original.id);
+  assert.equal(deleted.path,original.path);
+  assert(deleted.deletedAt);
+  await library.setGameDeleted(fixture.root,deleted,false);
+  const [restored] = await scan(fixture.root,{games:{}});
+  assert.equal(restored.id,original.id);
+  assert.equal(restored.deletedAt,null);
+  assert.equal(fixture.files.get('Game.html'),'<h1>Original</h1>');
+});
+
+test('library backup checks capacity, retains incomplete markers and copies all management data',async () => {
+  const {backupLibrary} = await import('../offline-html/library-backup.js');
+  const source = memoryFolder();
+  await ensureLibraryId(source.root);
+  await library.writeFile(source.root,'Game.html','<h1>Original</h1>');
+  await library.writeFile(source.root,'.gameportal/attachments/important.pdf','private');
+  const target = memoryFolder();
+  await assert.rejects(backupLibrary(source.root,target.root,library,{availableBytes:() => 1}),/空き容量/);
+  assert.equal(target.folders.size,0);
+  const result = await backupLibrary(source.root,target.root,library);
+  const completed = target.folders.get(result.name).folders.get('library');
+  assert.equal(await (await library.getFile(completed.root,'Game.html')).text(),'<h1>Original</h1>');
+  assert.equal(await (await library.getFile(completed.root,'.gameportal/attachments/important.pdf')).text(),'private');
+  assert(!completed.files.has('.gameportal-uploading'));
+  const corrupt = memoryFolder({read:async (name,files) => {if (name==='Game.html') files.set(name,'<h1>Modified</h1>');}});
+  await assert.rejects(backupLibrary(source.root,corrupt.root,library),/一致しません/);
+  const incomplete = [...corrupt.folders.values()][0];
+  assert(incomplete.folders.get('library').files.has('.gameportal-uploading'));
+  assert(!incomplete.files.has('complete.json'));
+  assert.equal(await (await library.getFile(source.root,'Game.html')).text(),'<h1>Original</h1>');
+});

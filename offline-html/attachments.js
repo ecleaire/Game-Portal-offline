@@ -1,28 +1,34 @@
-const maximumPerKind = 10;
+const maximumPerKind = {image:10, pdf:10, project:1};
+const maximumProjectBytes = 200 * 1024 * 1024;
 const maximumBytes = 20 * 1024 * 1024;
-const storedName = /^[a-f0-9]{32}-([^/\\\u0000-\u001f]+\.(?:png|jpe?g|pdf))$/iu;
+const storedName = /^[a-f0-9]{32}-([^/\\\u0000-\u001f]+\.(?:png|jpe?g|pdf|zip|sb3))$/iu;
 
 function fileKind(name) {
+  if (/\.(?:zip|sb3)$/i.test(name)) return 'project';
   return /\.pdf$/i.test(name) ? 'pdf' : /\.(?:png|jpe?g)$/i.test(name) ? 'image' : null;
 }
 
 function checkCounts(entries) {
-  if (['image', 'pdf'].some(kind => entries.filter(entry => entry.kind === kind).length > maximumPerKind)) {
+  if (['image', 'pdf'].some(kind => entries.filter(entry => entry.kind === kind).length > maximumPerKind[kind])) {
     throw new Error('添付ファイルは作品ごとに画像とPDFを各10件まで追加できます。');
+  }
+  if (entries.filter(entry => entry.kind === 'project').length > maximumPerKind.project) {
+    throw new Error('制作ファイルは作品ごとに1件まで追加できます。');
   }
 }
 
 async function checkFile(file, name) {
   const kind = fileKind(name);
-  if (!kind) throw new Error('PNG・JPEG・JPG・PDFを選んでください。');
-  if (!file.size || file.size > maximumBytes) throw new Error('添付ファイルは1件20 MB以内にしてください。');
+  if (!kind) throw new Error('PNG・JPEG・JPG・PDF・ZIP・SB3を選んでください。');
+  const limit = kind === 'project' ? maximumProjectBytes : maximumBytes;
+  if (!file.size || file.size > limit) throw new Error(kind === 'project' ? '制作ファイルは200 MB以内にしてください。' : '添付ファイルは1件20 MB以内にしてください。');
   const bytes = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   const png = /\.png$/i.test(name);
-  const signature = kind === 'pdf' ? [37, 80, 68, 70, 45] : png ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
+  const signature = kind === 'project' ? [80, 75, 3, 4] : kind === 'pdf' ? [37, 80, 68, 70, 45] : png ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255];
   if (!signature.every((byte, index) => bytes[index] === byte)) {
     throw new Error('ファイルの内容と拡張子が一致しません：' + name);
   }
-  return kind === 'pdf' ? 'application/pdf' : png ? 'image/png' : 'image/jpeg';
+  return kind === 'project' ? 'application/zip' : kind === 'pdf' ? 'application/pdf' : png ? 'image/png' : 'image/jpeg';
 }
 
 export async function validateAttachments(files) {
@@ -54,8 +60,21 @@ async function getCurrentFile(folder, key) {
 }
 
 async function hashFile(file) {
-  if (!file || !file.size || file.size > maximumBytes) throw new Error('添付ファイルのサイズを確認できません。');
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())), x => x.toString(16).padStart(2, '0')).join('');
+  if (!file || !file.size || file.size > maximumProjectBytes) throw new Error('添付ファイルのサイズを確認できません。');
+  const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
+  let value;
+  if (file.size <= maximumBytes) {
+    value = await digest(await file.arrayBuffer());
+  } else {
+    const blockSize = 1024 * 1024;
+    const hashes = new Uint8Array(Math.ceil(file.size / blockSize) * 32);
+    for (let offset = 0; offset < file.size; offset += blockSize) {
+      const block = await file.slice(offset, offset + blockSize).arrayBuffer();
+      hashes.set(new Uint8Array(await digest(block)), offset / blockSize * 32);
+    }
+    value = await digest(hashes);
+  }
+  return Array.from(new Uint8Array(value), x => x.toString(16).padStart(2, '0')).join('');
 }
 
 async function verifyFile(folder, key, expected) {
@@ -87,6 +106,10 @@ export async function listAttachments(root, gameId, signal, withVersion = false)
 export async function addAttachments(root, gameId, files, writeFile) {
   if (!files.length) return;
   await validateAttachments(files);
+  const available = await root.availableBytes?.();
+  if (Number.isSafeInteger(available) && available >= 0 && available < files.reduce((sum,file) => sum + file.size, 0)) {
+    throw new Error('添付ファイルを保存する空き容量が足りません。');
+  }
   const folder = await attachmentFolder(root, gameId, true);
   checkCounts([...await listFolder(folder), ...files.map(file => ({kind: fileKind(file.name)}))]);
   const added = [];
@@ -114,10 +137,10 @@ export async function addAttachments(root, gameId, files, writeFile) {
   }
 }
 
-export async function readAttachment(root, gameId, key, getFile, signal) {
+export async function readAttachment(root, gameId, key, getFile, signal, allowProject=false) {
   checkGameId(gameId);
   const match = storedName.exec(key);
-  if (!match) throw new Error('添付ファイルを確認できません。');
+  if (!match || fileKind(key) === 'project' && !allowProject) throw new Error('添付ファイルを確認できません。');
   const file = await getFile(root, '.gameportal/attachments/' + gameId + '/' + key, {signal});
   const type = await checkFile(file, match[1]);
   return file.slice(0, file.size, type);
@@ -158,7 +181,8 @@ export async function listAttachmentTrash(root, gameId, signal) {
     const folder = await trash.getDirectoryHandle(dir.name);
     for (const row of await listFolder(folder, signal)) {
       // A backup left by a failed delete/restore must never duplicate a live entry.
-      if (!await getCurrentFile(active, row.key)) rows.push({...row,digest:dir.name});
+      const current = await getCurrentFile(active, row.key);
+      if (!current?.size) rows.push({...row,digest:dir.name});
     }
   }
   return rows;
@@ -174,10 +198,23 @@ export async function restoreAttachment(root, gameId, row, writeFile) {
   const backup = await getCurrentFile(folder, key);
   if (await hashFile(backup) !== digest) throw new Error('バックアップの内容が一致しません。');
   const active = await attachmentFolder(root, gameId, true);
-  if (await getCurrentFile(active,key)) throw new Error('添付は既に復元されています。一覧を開き直してください。');
-  checkCounts([...await listFolder(active), {kind:fileKind(key)}]);
-  if (await getCurrentFile(active,key)) throw new Error('添付は既に復元されています。一覧を開き直してください。');
-  await writeFile(active,key,backup);
+  const rows = (await listFolder(active)).filter(item => item.key !== key);
+  checkCounts([...rows, {kind:fileKind(key)}]);
+  const existing = await getCurrentFile(active,key);
+  if (existing?.size) throw new Error('添付は既に復元されています。一覧を開き直してください。');
+  if (existing) {
+    const handle = await active.getFileHandle(key);
+    const writer = await handle.createWritable({mode:'exclusive'});
+    try {
+      if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
+      await writer.write(backup);
+      if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
+      await writer.close();
+    } catch (error) {
+      await writer.abort().catch(() => {});
+      throw error;
+    }
+  } else await writeFile(active,key,backup);
   await verifyFile(active,key,digest);
   // Keep the checked backup, including when removal or restore is interrupted.
 }

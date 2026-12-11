@@ -5,8 +5,8 @@ const collator=new Intl.Collator('ja');
 const gameRecords=new WeakMap(),catalogues=new WeakMap();
 function recordFor(game){
  const old=gameRecords.get(game),tags=game.tags;
- if(old&&old.title===game.title&&old.path===game.path&&old.kind===game.kind&&old.environment===game.developmentEnvironment&&old.description===game.description&&old.instructions===game.instructions&&old.updatedAt===game.updatedAt&&old.tags.length===tags.length&&old.tags.every((tag,i)=>tag===tags[i]))return old;
- const record={game,title:game.title,path:game.path,kind:game.kind,environment:game.developmentEnvironment,description:game.description,instructions:game.instructions,updatedAt:game.updatedAt,time:null,tags:[...tags],text:new Map()};
+ if(old&&old.title===game.title&&old.path===game.path&&old.kind===game.kind&&old.environment===game.developmentEnvironment&&old.description===game.description&&old.instructions===game.instructions&&old.updatedAt===game.updatedAt&&old.createdAt===game.createdAt&&old.author===game.author&&old.group===game.group&&old.tags.length===tags.length&&old.tags.every((tag,i)=>tag===tags[i]))return old;
+ const record={game,title:game.title,path:game.path,kind:game.kind,environment:game.developmentEnvironment,description:game.description,instructions:game.instructions,updatedAt:game.updatedAt,createdAt:game.createdAt,author:game.author,group:game.group,time:null,tags:[...tags],text:new Map()};
  gameRecords.set(game,record);return record;
 }
 function catalogueFor(games,records){
@@ -17,8 +17,8 @@ function catalogueFor(games,records){
 const timeFor=record=>record.time??(record.time=Date.parse(record.updatedAt)||0);
 const byTitle=(a,b)=>collator.compare(a.title,b.title)||collator.compare(a.path,b.path);
 function ordered(index,sort){
- const key=sort==='updated'?'updated':sort==='name-desc'?'name-desc':'name';
- if(!index.orders.has(key)){const compare=key==='updated'?(a,b)=>timeFor(b)-timeFor(a)||byTitle(a,b):key==='name-desc'?(a,b)=>-byTitle(a,b):byTitle;const alreadySorted=index.records.every((record,i)=>!i||compare(index.records[i-1],record)<=0);index.orders.set(key,alreadySorted?index.records:[...index.records].sort(compare));}
+ const key=['updated','added','name-desc'].includes(sort)?sort:'name';
+ if(!index.orders.has(key)){const compare=key==='updated'?(a,b)=>timeFor(b)-timeFor(a)||byTitle(a,b):key==='added'?(a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)||byTitle(a,b):key==='name-desc'?(a,b)=>-byTitle(a,b):byTitle;const alreadySorted=index.records.every((record,i)=>!i||compare(index.records[i-1],record)<=0);index.orders.set(key,alreadySorted?index.records:[...index.records].sort(compare));}
  return index.orders.get(key);
 }
 function optionsFor(options){
@@ -43,7 +43,7 @@ function matches(record,options){
  if(!options.words.length)return true;
  const scope=options.scope;
  if(!record.text.has(scope)){
-  const fields={title:record.title,tags:record.tags.join(' '),environment:record.environment,description:(record.description||'')+' '+(record.instructions||'')};
+  const fields={title:record.title,tags:record.tags.join(' '),environment:record.environment,description:[record.description,record.instructions,record.author,record.group].filter(Boolean).join(' ')};
   if(record.text.size>=2)record.text.delete(record.text.keys().next().value);
   record.text.set(scope,normalized(scope==='all'?Object.values(fields).join(' '):Object.hasOwn(fields,scope)?fields[scope]:''));
  }
