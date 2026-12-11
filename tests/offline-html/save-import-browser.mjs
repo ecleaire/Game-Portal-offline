@@ -18,7 +18,8 @@ try{
    window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('save-import',{create:true});
    if(edition==='creator'){await library.ensureLibraryId(fixtureRoot);await library.writeFile(fixtureRoot,'Game.html','<h1>Save game</h1><output></output><script>document.querySelector("output").textContent=localStorage.score||"none";document.body.dataset.boot=String(Math.random());</script>');}
    window.showDirectoryPicker=async()=>fixtureRoot;window.confirmations=0;window.importWrites=0;window.normalText=File.prototype.text;window.normalWrite=localState.writeLocalSave;
-   window.confirm=()=>{window.confirmations++;return true;};localState.writeLocalSave=(...args)=>{if(args[2]?.score==='imported')window.importWrites++;return normalWrite(...args);};
+   window.normalImport=localState.importLocalSave;
+   window.confirm=()=>{window.confirmations++;return true;};localState.importLocalSave=(...args)=>{window.importWrites++;return normalImport(...args);};
   },edition);
   await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
   await page.evaluate(async()=>{window.fixtureGame=games.find(game=>game.path==='Game.html');await localState.writeLocalSave(localLibrary,fixtureGame.id,{score:'existing'});});
@@ -39,16 +40,40 @@ try{
   }
   // A pending game save drains first. A later priority Reload cancels the import
   // before it starts a replacement write, even when both await the same flush.
-  await page.evaluate(()=>{window.releaseSave=null;localState.writeLocalSave=async(...args)=>{if(args[2]?.score==='latest')await new Promise(resolve=>window.releaseSave=resolve);if(args[2]?.score==='imported')window.importWrites++;return normalWrite(...args);};receiveSave(activePlay,{score:'latest'});});await page.waitForFunction(()=>!!window.releaseSave);
+  await page.evaluate(()=>{window.releaseSave=null;localState.writeLocalSave=async(...args)=>{if(args[2]?.score==='latest')await new Promise(resolve=>window.releaseSave=resolve);return normalWrite(...args);};receiveSave(activePlay,{score:'latest'});});await page.waitForFunction(()=>!!window.releaseSave);
   const save=await page.evaluate(()=>({schema:1,gameId:fixtureGame.id,data:{score:'imported'}}));
   await page.locator('#importSave').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(save))});await page.waitForFunction(()=>confirmations===1&&busy);
   await page.locator('#reloadPlaying').click();assert.equal(await page.evaluate(()=>busy),true);await page.evaluate(()=>{localState.writeLocalSave=normalWrite;releaseSave();});await page.waitForFunction(()=>!busy&&!playerReloadWorker);await expect(body.locator('output')).toHaveText('latest');assert.equal(await page.evaluate(()=>importWrites),0);
   // An import that has already started writing must finish safely. List cancels
   // the queued restart but cannot cancel this commit or reopen the closed game.
-  await page.evaluate(()=>{window.releaseImport=null;localState.writeLocalSave=async(...args)=>{if(args[2]?.score==='imported'){window.importWrites++;await new Promise(resolve=>window.releaseImport=resolve);}return normalWrite(...args);};});
+  await page.evaluate(()=>{window.releaseImport=null;localState.importLocalSave=async(...args)=>{window.importWrites++;await new Promise(resolve=>window.releaseImport=resolve);return normalImport(...args);};});
   await page.locator('#importSave').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(save))});await page.waitForFunction(()=>!!window.releaseImport&&busy);await page.locator('#reloadPlaying').click();await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();assert.equal(await page.evaluate(()=>busy),true);
-  await page.evaluate(()=>{localState.writeLocalSave=normalWrite;releaseImport();});await page.waitForFunction(()=>!busy&&!playerReloadWorker&&!closingPlayer);await expect(page.locator('#player')).toBeHidden();assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,fixtureGame.id)),{score:'imported'});assert.equal(await page.evaluate(()=>importWrites),1);assert.equal(await page.evaluate(()=>confirmations),2);
-  await page.locator('.game-title-link').filter({hasText:'Game'}).click();await expect(body.locator('output')).toHaveText('imported');await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!busy);
+  await assert.rejects(page.evaluate(()=>localState.acquirePlaySession(localLibrary,fixtureGame.id)),/別のタブ/);
+  await page.evaluate(()=>{localState.importLocalSave=normalImport;releaseImport();});await page.waitForFunction(()=>!busy&&!playerReloadWorker&&!closingPlayer);await expect(page.locator('#player')).toBeHidden();assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,fixtureGame.id)),{score:'imported'});assert.equal(await page.evaluate(()=>importWrites),1);assert.equal(await page.evaluate(()=>confirmations),2);
+  const backups=await page.evaluate(()=>localState.loadSaveBackups(localLibrary,fixtureGame.id));
+  assert.deepEqual(backups[0].data,{score:'latest'});
+  await page.locator('.game-title-link').filter({hasText:'Game'}).click();
+  await expect(body.locator('output')).toHaveText('imported');await page.waitForFunction(()=>!busy);
+  await page.evaluate(()=>{
+   window.normalPut=IDBObjectStore.prototype.put;
+   IDBObjectStore.prototype.put=function(...args){
+    if(this.name==='saves')throw new DOMException('Full disk','QuotaExceededError');
+    return normalPut.apply(this,args);
+   };
+  });
+  await page.locator('#importSave').setInputFiles({name:'save.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...save,data:{score:'rejected'}}))});
+  await expect(page.locator('#playerStatus')).toContainText('既存のセーブは保持しています');
+  await page.waitForFunction(()=>!busy);
+  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,fixtureGame.id)),{score:'imported'});
+  assert.deepEqual(await page.evaluate(()=>localState.loadSaveBackups(localLibrary,fixtureGame.id)),backups);
+  await page.evaluate(()=>{IDBObjectStore.prototype.put=normalPut;});
+  await page.locator('#retryPlaying').click();await expect(body.locator('output')).toHaveText('imported');
+  await page.locator('#playerMoreTools summary').click();
+  await page.locator('#saveBackupsButton').click();
+  await page.locator('[data-restore-backup]').first().click();
+  await expect(page.locator('#saveBackups')).toBeHidden();
+  await page.locator('#retryPlaying').click();await expect(body.locator('output')).toHaveText('latest');
+  await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!busy);
  }
  assert.deepEqual(errors,[]);console.log('Save import priority passed in Creator and Player: held reads interrupted by Reload/List, late success/failure ignored without prompts or writes, old save preserved, pending flush honored and started import commit drained without reopening.');
 }finally{await context.close();await new Promise(resolve=>server.close(resolve));await rm(profile,{recursive:true,force:true,maxRetries:10,retryDelay:200});}

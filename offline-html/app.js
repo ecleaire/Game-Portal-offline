@@ -1110,7 +1110,7 @@ async function saveBeforeLeavingPlayer() {
   $('#playerStatus').textContent = '最後のセーブを確認できません。もう一度操作するか、未保存の進行を破棄して終了できます。';
   return false;
 }
-function stopPlayer(preserveLoad=false) {
+function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}updateGameLoadControls();
   playRevision++;
@@ -1119,7 +1119,7 @@ function stopPlayer(preserveLoad=false) {
     const seconds = Math.min(86400, Math.floor((performance.now() - session.startedAt) / 1000));
     if (seconds > 0) void changeGameView(session.game,{seconds},session.libraryId).catch(viewPreferenceError);
   }
-  try { if (stopGame) stopGame(); } finally { stopGame = null; if (activePlay) activePlay.release(); activePlay = null; }
+  try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; }
 }
 function updateGameLoadControls(){
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
@@ -2001,12 +2001,18 @@ $('#importSave').onchange = event => action(async () => {
     data = parsed.data;
   }
   if (!localState.validSave(data)) throw new Error('セーブの形式を確認してください。');
-  if (!confirm('このPCの現在のセーブを、選択したファイルで置き換えてゲームを再起動しますか？')) return;
+  if (!confirm('このPCの現在のセーブを退避し、選択したファイルに切り替えてゲームを再起動しますか？')) return;
   if (!await saveBeforeLeavingPlayer() || activePlay !== session || playerRequest) return;
-  stopPlayer();const restart=playRevision;
-  try{await localState.writeLocalSave(session.libraryId,session.game.id,data);}
+  let restart;
+  try{
+    stopPlayer(false, {retainPlayLock: true});
+    restart=playRevision;
+    await localState.importLocalSave(session.libraryId,session.game.id,data,session.game.contentRevision||'original');
+  }
   catch(error){const message='セーブの読み込みに失敗しました。既存のセーブは保持しています。このPCの保存領域を確認してください。';if(playRevision===restart&&$('#player').open){$('#frame').hidden=true;$('#playerStatus').textContent=message+'「起動を再試行」で元のセーブから再開できます。';$('#retryPlaying').hidden=false;}throw new Error(message,{cause:error});}
-  if(playRevision!==restart||!$('#player').open)return 'セーブを読み込みました。ゲームは一覧から開けます。';await playGame(session.game);
+  finally{session.release();}
+  if(playRevision!==restart||!$('#player').open)return 'セーブを読み込み、変更前のセーブを退避しました。ゲームは一覧から開けます。';
+  await playGame(session.game);
 });
 
 const issueLabels = {missing:'ファイル不足',config:'設定の確認',duplicate:'重複ID',upload:'投稿途中',package:'作品形式・破損',unreadable:'読み取りエラー',limit:'点検上限'};

@@ -179,9 +179,9 @@ export async function loadSaveBackups(libraryId, gameId) {
   if (!validSaveBackups(value)) throw new Error('このPCのセーブ退避履歴が壊れています。自動で上書きせず、ブラウザーの保存データを確認してください。');
   return value;
 }
-// Read the current save and history, then commit both together when restoring.
+// Read the current save and history, then commit both together when replacing a save.
 // No schema upgrade: older compatible HTML keeps these independent settings keys.
-async function changeSaveBackups(libraryId, gameId, reason, contentRevision, restoreId = null) {
+async function changeSaveBackups(libraryId, gameId, reason, contentRevision, {restoreId = null, importedSave} = {}) {
   const key = backupKey(libraryId, gameId);
   if (!backupReasons.includes(reason) || typeof contentRevision !== 'string' || contentRevision.length > 100) throw new Error('セーブ退避の種類・本体情報を確認してください。');
   const db = await openDatabase();
@@ -199,8 +199,9 @@ async function changeSaveBackups(libraryId, gameId, reason, contentRevision, res
         if (restoreId !== null && !selected) throw new Error('選択した退避データが見つかりません。履歴を開き直してください。');
         const backup = { schema: 1, id: crypto.randomUUID(), createdAt: new Date().toISOString(), reason, contentRevision, data: current };
         settings.put([backup, ...history].slice(0, BACKUP_LIMIT), key);
-        if (selected) saves.put(selected.data, [libraryId, gameId]);
-        result = selected ? selected.data : backup;
+        const replacement = selected ? selected.data : importedSave;
+        if (replacement !== undefined) saves.put(replacement, [libraryId, gameId]);
+        result = replacement ?? backup;
       } catch (error) { failure = error; tx.abort(); }
     };
     historyRequest.onsuccess = ready; saveRequest.onsuccess = ready;
@@ -214,7 +215,11 @@ export async function backupLocalSave(libraryId, gameId, reason, contentRevision
 }
 export async function restoreLocalSaveBackup(libraryId, gameId, backupId, contentRevision = 'original') {
   if (typeof backupId !== 'string' || !backupId) throw new Error('復元する退避データを選んでください。');
-  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, backupId);
+  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, {restoreId: backupId});
+}
+export async function importLocalSave(libraryId, gameId, data, contentRevision = 'original') {
+  if (!validSave(data)) throw new Error('セーブのサイズ・形式を確認してください。');
+  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, {importedSave: data});
 }
 export async function acquirePlaySession(libraryId, gameId) {
   if(!navigator.locks?.request)throw new Error('このブラウザーではゲームの起動に必要な機能が使えません。PC版ChromeでHTMLを開いてください。');
