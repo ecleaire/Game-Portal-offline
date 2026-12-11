@@ -989,9 +989,12 @@ function updateFormCounters(){
   const environment=$('#editEnvironment').value.trim();$('#editEnvironment').setCustomValidity(!environment?'作成ツールを入力または選択してください。':environment.length>32||/[,、\n]/.test(environment)?'作成ツールは区切り文字を使わず32文字以内で入力してください。':'');
 }
 for(const id of ['editTitle','editEnvironment','editDescription','editInstructions'])$('#'+id).addEventListener('input',updateFormCounters);
-async function thumbnail(file,adjust=false,adjustment=null) {
+async function decodeThumbnail(file) {
   if (file.size > 10 * 1024 * 1024 || !/\.(png|jpe?g|webp)$/i.test(file.name) && !['image/png','image/jpeg','image/webp'].includes(file.type)) throw new Error('画像はJPG・PNG・WebPの10MB以内で選択してください。');
-  const bitmap = await createImageBitmap(file);
+  return createImageBitmap(file);
+}
+async function thumbnail(file,adjust=false,adjustment=null) {
+  const bitmap = await decodeThumbnail(file);
   try {
     const canvas = document.createElement('canvas'); canvas.width = 960; canvas.height = 540;
     drawThumbnail(canvas.getContext('2d'),bitmap,adjust&&(adjustment?.enabled??$('#enableCrop').checked),adjustment);
@@ -1552,20 +1555,36 @@ function restoreEditImagePreview(){
   $('#editImagePreview').hidden=$('#clearImage').checked||typeof image!=='string';
   if(typeof image==='string')$('#editImagePreview').src=image;else $('#editImagePreview').removeAttribute('src');
 }
+function clearThumbnailError() {
+  if (imageError && $('#status').textContent === imageError) status('');
+  imageError='';
+  $('#editImage').setCustomValidity('');
+}
 $('#editImage').onchange=async()=>{
   const revision=++editImageRevision,file=$('#editImage').files[0];
+  clearThumbnailError();
   if(!file){
-    imageProcessing=false;imageError='';$('#editImage').setCustomValidity('');$('#imageStatus').textContent='';
+    imageProcessing=false;$('#imageStatus').textContent='';
     resetCropState();restoreEditImagePreview();updateEditDirty();if(!busy)writeControls();return;
   }
-  imageProcessing=true;imageError='';$('#editImage').setCustomValidity('');$('#imageStatus').textContent='画像を確認しています…';$('#saveGameSettings').disabled=true;
+  imageProcessing=true;$('#imageStatus').textContent='画像を確認しています…';$('#saveGameSettings').disabled=true;
   resetCropState();$('#editImagePreview').hidden=true;
-  try {await thumbnail(file);if(revision!==editImageRevision)return;const bitmap=await createImageBitmap(file);if(revision!==editImageRevision){bitmap.close();return;}if(cropBitmap)cropBitmap.close();cropBitmap=bitmap;$('#cropZoom').value='1';$('#cropX').value='50';$('#cropY').value='50';$('#clearImage').checked=false;$('#cropControls').hidden=false;selectEditTab('Image');renderCropPreview();}
+  try {
+    const bitmap=await decodeThumbnail(file);
+    if(revision!==editImageRevision || !$('#edit').open){bitmap.close();return;}
+    cropBitmap=bitmap;
+    $('#clearImage').checked=false;
+    $('#cropControls').hidden=false;
+    renderCropPreview();
+  }
   catch(error){if(revision===editImageRevision){imageError=/画像は/.test(error.message)?error.message:'画像を読み取れません。正常なJPG・PNGを選び直すか、サムネイルを解除してください。';$('#editImage').setCustomValidity(imageError);$('#imageStatus').textContent=imageError;status(imageError);}}
   finally{if(revision===editImageRevision){imageProcessing=false;if(!imageError)$('#imageStatus').textContent='画像の読み込みが完了しました。';if(!busy)writeControls();}}
 };
 $('#clearImage').onchange=()=>{
-  editImageRevision++;imageProcessing=false;imageError='';$('#editImage').setCustomValidity('');$('#imageStatus').textContent='';if($('#clearImage').checked){$('#editImage').value='';$('#editImagePreview').hidden=true;resetCropState();}
+  editImageRevision++;imageProcessing=false;clearThumbnailError();
+  // Undo must discard a pending or failed replacement as well as its preview.
+  $('#editImage').value='';resetCropState();
+  if($('#clearImage').checked)$('#editImagePreview').hidden=true;
   else restoreEditImagePreview();
   $('#imageStatus').textContent=$('#clearImage').checked?'保存するとサムネイルを外します。チェックを外すと元の画像に戻ります。':'';
   updateEditDirty();
@@ -1616,7 +1635,10 @@ document.addEventListener('fullscreenchange', focusFullscreenGame);
 document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
 // The dialog close event can arrive after the next keydown. Restore input
 // when the modal disappears, only if focus returned to its player button.
-for (const [dialog, opener] of [[$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')]]) {
+for (const [dialog, opener] of [
+  [$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')],
+  [$('#edit'), $('#editPlaying')], [$('#updateContent'), $('#updatePlaying')]
+]) {
   new MutationObserver(() => {
     if (!dialog.open && activePlay && $('#player').open && !$('#frame').hidden &&
         document.activeElement === opener) {

@@ -25,6 +25,33 @@ try{
  // Clearing the file selection must also clear a failed or still-pending decode.
  await page.locator('#tabImage').click();
  const originalThumbnail=await page.locator('#editImagePreview').getAttribute('src');
+ // A slow thumbnail must not move the user out of a different editor tab.
+ await page.evaluate(()=>{
+   const decode=window.createImageBitmap;
+   window.decodeCount=0;
+   window.createImageBitmap=async(...args)=>{
+     if(++window.decodeCount===1)await new Promise(resolve=>window.resumeDecode=resolve);
+     return decode(...args);
+   };
+   window.restoreDecoder=()=>{window.createImageBitmap=decode;};
+ });
+ await page.locator('#editImage').setInputFiles({name:'slow.webp',mimeType:'image/webp',buffer:Buffer.from(originalThumbnail.split(',')[1],'base64')});
+ await page.waitForFunction(()=>!!window.resumeDecode);
+ await page.locator('#tabDescription').click();
+ await page.locator('#editDescription').focus();
+ await page.evaluate(()=>resumeDecode());
+ await expect(page.locator('#saveGameSettings')).toBeEnabled();
+ assert.equal(await page.locator('#panelDescription').isVisible(),true);
+ await expect(page.locator('#editDescription')).toBeFocused();
+ assert.equal(await page.evaluate(()=>{restoreDecoder();return decodeCount;}),1);
+ await page.locator('#tabImage').click();
+ await page.locator('#clearImage').check();
+ await page.locator('#editImage').setInputFiles({name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')});
+ await expect(page.locator('#imageStatus')).toContainText('画像を読み取れません');
+ await page.locator('#clearImage').uncheck();
+ await expect(page.locator('#editImage')).toHaveValue('');
+ await expect(page.locator('#editImagePreview')).toHaveAttribute('src',originalThumbnail);
+ await expect(page.locator('#edit [data-dialog-status]')).not.toContainText('画像を読み取れません');
  await page.locator('#editImage').setInputFiles({name:'broken.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
  await expect(page.locator('#imageStatus')).toContainText('画像を読み取れません');await expect(page.locator('#saveGameSettings')).toBeDisabled();
  await page.locator('#editImage').setInputFiles([]);
@@ -42,7 +69,7 @@ try{
  await page.locator('#editTags').fill(Array.from({length:32},(_,i)=>'tag'+i).join(', '));await page.locator('#saveGameSettings').click();await expect(page.locator('#edit')).toBeVisible();assert.equal((await saved()).title,'Demo');assert.equal(await page.locator('#editTags').evaluate(e=>e.validity.valid),false);
  await page.locator('#newTag').fill('上限を超えるタグ');await page.locator('#addTag').click();await expect(page.locator('#newTagStatus')).toContainText('32こまで');await expect(page.locator('#editTags')).not.toHaveValue(/上限を超えるタグ/);await page.locator('#newTag').fill('');
  await page.locator('#editTags').fill('Scratch, パズル, Scratch');await page.locator('#newTag').fill('みんなの作品');await page.locator('#addTag').click();await page.locator('#tabImage').click();await expect(page.locator('#tabImage')).toHaveText('サムネイル');await page.locator('#clearImage').check();await expect(page.locator('#tabImage')).toHaveAttribute('data-dirty','true');await expect(page.locator('#imageStatus')).toContainText('保存すると');await page.locator('#saveGameSettings').click();await expect(page.locator('#edit')).toBeHidden();await page.waitForFunction(()=>!busy);const settings=await saved();assert.equal(settings.title,'Edited');assert.equal(settings.developmentEnvironment,'Scratch');assert.deepEqual(settings.tags,['Scratch','パズル','みんなの作品']);assert.equal(settings.thumbnail,null);await expect(page.locator('#captureButton')).toHaveText('プレイ画面を撮影');
- await page.locator('#editPlaying').click();await expect(page.locator('#editTags')).toHaveValue('Scratch, パズル, みんなの作品');await expect(page.locator('#tagCategories button').filter({hasText:'みんなの作品'})).toHaveAttribute('aria-pressed','true');await page.locator('#cancelEdit').click();
+ await page.locator('#editPlaying').click();await expect(page.locator('#editTags')).toHaveValue('Scratch, パズル, みんなの作品');await expect(page.locator('#tagCategories button').filter({hasText:'みんなの作品'})).toHaveAttribute('aria-pressed','true');await page.locator('#cancelEdit').click();await expect(page.locator('#frame')).toBeFocused();
  await page.locator('#closePlayer').click();await page.locator('#settingsButton').click();await page.locator('#enableEditing').uncheck();await page.waitForFunction(()=>!busy);await page.locator('#settings [data-close]').click();await expect(page.locator('#postButton')).toBeHidden();await expect(page.locator('#editingIndicator')).toBeHidden();await expect(page.locator('body')).not.toHaveClass(/editing-mode/);assert.deepEqual(await theme(),normalTheme);await page.screenshot({path:'offline-release/ui-checks/editing-off.png'});assert.deepEqual(errors,[]);
  console.log('Editor UI passed: fixed-on preferences and legacy-off migration, fixed editor tabs/actions, on-only mode indicator, focus-revealed search options, hidden add button, inspection in settings, folded tag filters, required fields, software tags/change/duplicates/overflow, thumbnail removal and clearing invalid/pending image selections without stale decoding.');
 }finally{await browser.close();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});}
