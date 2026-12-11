@@ -385,9 +385,10 @@ final class DesktopFiles {
                let bytes = values.volumeAvailableCapacity { return bytes }
             return NSNull()
         case "stat":
-            let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey])
+            let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
             guard values.isDirectory == true || values.isRegularFile == true else { throw DesktopError("通常のファイルではありません。") }
-            return ["kind": values.isDirectory == true ? "directory" : "file", "size": values.isDirectory == true ? 0 : values.fileSize ?? 0] as [String: Any]
+            return ["kind": values.isDirectory == true ? "directory" : "file", "size": values.isDirectory == true ? 0 : values.fileSize ?? 0,
+                    "modified": values.contentModificationDate?.timeIntervalSince1970.description ?? ""] as [String: Any]
         case "list":
             let children = try fm.contentsOfDirectory(at: url, includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]); guard children.count <= 10000 else { throw DesktopError("項目が多すぎます。") }
             return ["entries": try children.compactMap { child -> [String: String]? in

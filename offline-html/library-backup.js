@@ -1,12 +1,14 @@
+import {readWithSignal} from './read-task.js';
+
 export async function sameFileContents(first, second, signal) {
   if (first.size !== second.size) return false;
   const chunkSize = 1024 * 1024;
   for (let offset = 0; offset < first.size; offset += chunkSize) {
     signal?.throwIfAborted();
     const end = offset + chunkSize;
-    const [left, right] = await Promise.all([
+    const [left, right] = await readWithSignal(() => Promise.all([
       first.slice(offset, end).arrayBuffer(), second.slice(offset, end).arrayBuffer(),
-    ]);
+    ]), signal);
     const a = new Uint8Array(left), b = new Uint8Array(right);
     if (a.length !== b.length || a.some((value, index) => value !== b[index])) return false;
   }
@@ -17,7 +19,8 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   const records = [];
   for await (const item of directory.values()) {
     signal?.throwIfAborted();
-    if (item.name.startsWith('GAME-PORTAL-backup-') || item.name.endsWith('.crswap')) continue;
+    if (item.kind === 'directory' && item.name.startsWith('GAME-PORTAL-backup-')) continue;
+    if (item.name.endsWith('.crswap')) continue;
     if (++state.seen > 10000) throw new Error('バックアップの項目数が1万件を超えています。');
     if (/^\.gameportal-(?:uploading|content-pending\.json)$/.test(item.name)) {
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
@@ -31,24 +34,26 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
       for (const record of await snapshot(item, tools, signal, path + '/', state)) records.push(record);
     } else if (item.kind === 'file') {
       const file = typeof item.getFileInfo === 'function' ? await item.getFileInfo() : await item.getFile();
-      records.push({path, kind:'file', size:file.size});
+      const modified = file.modified ?? file.lastModified ?? null;
+      records.push({path, kind:'file', size:file.size, modified});
     }
   }
   return records.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
 export async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes}={}) {
-  if (!source || !destination || source === destination || await source.isSameEntry?.(destination) ||
-      (typeof source.resolve === 'function' && await source.resolve(destination)) ||
-      await source.containsBackupDestination?.(destination)) {
+  const read = operation => readWithSignal(operation, signal);
+  if (!source || !destination || source === destination || await read(() => source.isSameEntry?.(destination)) ||
+      await read(() => source.resolve?.(destination)) ||
+      await read(() => source.containsBackupDestination?.(destination))) {
     throw new Error('ゲーム保管フォルダーの外にバックアップ先を選んでください。');
   }
-  const libraryId = await tools.loadLibraryId(source);
+  const libraryId = await read(() => tools.loadLibraryId(source));
   if (!libraryId) throw new Error('先にゲームの保存先を初期化してください。');
-  const items = await snapshot(source, tools, signal);
+  const items = await read(() => snapshot(source, tools, signal));
   const files = items.filter(item => item.kind === 'file');
   const bytes = files.reduce((total, item) => total + item.size, 0);
-  const estimate = availableBytes ? await availableBytes(destination) : await destination.availableBytes?.();
+  const estimate = await read(() => availableBytes ? availableBytes(destination) : destination.availableBytes?.());
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
@@ -66,22 +71,25 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
         for (const part of tools.safePath(item.path)) dir = await dir.getDirectoryHandle(part,{create:true});
         continue;
       }
-      const original = await tools.getFile(source, item.path, {signal});
+      const original = await read(() => tools.getFile(source, item.path, {signal}));
       if (original.size !== item.size) throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
       await tools.writeFile(copy, item.path, original);
       onProgress?.({phase:'copy', completed:++completed, total, bytes});
     }
-    const after = await snapshot(source, tools, signal);
-    if (JSON.stringify(items) !== JSON.stringify(after) || await tools.loadLibraryId(source) !== libraryId) {
-      throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
-    }
     completed = 0;
     for (const item of files) {
-      const [original, saved] = await Promise.all([
+      const [original, saved] = await read(() => Promise.all([
         tools.getFile(source, item.path, {signal}), tools.getFile(copy, item.path, {signal}),
-      ]);
+      ]));
       if (!await sameFileContents(original, saved, signal)) throw new Error('コピー内容が一致しません。');
       onProgress?.({phase:'verify', completed:++completed, total, bytes});
+    }
+    // Check timestamps and membership after content verification. An edit to a
+    // file verified earlier must leave this backup incomplete.
+    const after = await read(() => snapshot(source, tools, signal));
+    if (JSON.stringify(items) !== JSON.stringify(after) ||
+        await read(() => tools.loadLibraryId(source)) !== libraryId) {
+      throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
     }
     signal?.throwIfAborted();
     const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes});

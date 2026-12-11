@@ -54,7 +54,8 @@ function updateBackupControls() {
 
 async function runLibraryBackup({automatic=false}={}) {
   if (launcherEdition === 'player' || !backupFolderSelected() || backupOperation) return;
-  const {source, destination} = backupTarget;
+  const target = backupTarget;
+  const {source, destination} = target;
   const controller = new AbortController();
   backupOperation = controller;
   updateBackupControls();
@@ -74,12 +75,15 @@ async function runLibraryBackup({automatic=false}={}) {
         if (automatic) $('#status').textContent = '自動バックアップ ' + backupProgress.textContent;
       },
     });
-    nextBackupTime = Date.now() + backupInterval;
+    if (backupTarget === target) nextBackupTime = Date.now() + backupInterval;
     backupProgress.textContent = 'バックアップ完了。' + result.files + 'ファイルを照合しました。保存先 ' + result.name;
     await storeBackupPreference();
     return backupProgress.textContent;
   } catch (error) {
-    nextBackupTime = Date.now() + 60 * 60 * 1000;
+    if (backupTarget === target) {
+      nextBackupTime = Date.now() + 60 * 60 * 1000;
+      await storeBackupPreference();
+    }
     if (controller.signal.aborted) {
       backupProgress.textContent = '中止しました。元のライブラリは保持されています。';
       return backupProgress.textContent;
@@ -110,6 +114,10 @@ $('#chooseBackupDestination').onclick = async () => {
   try {
     const destination = await window.showDirectoryPicker({mode:'readwrite',id:'game-portal-backups'});
     if (source !== root || libraryId !== localLibrary) throw new Error('ゲームの保管フォルダーが変わりました。');
+    if (!backupFolderSelected()) {
+      backupSchedule.checked = false;
+      nextBackupTime = 0;
+    }
     backupTarget = {source, libraryId, destination};
     updateBackupControls();
     await storeBackupPreference();
@@ -136,7 +144,11 @@ if (launcherEdition !== 'player') {
     await readBackupPreference();
     if (!backupSchedule.checked || !backupFolderSelected() || Date.now() < nextBackupTime) return;
     if (!homeIsIdle() || starting || busy || syncPaused || folderWatchPromise || syncPromise || document.hidden) return;
-    const permission = await backupTarget.destination.queryPermission({mode:'readwrite'}).catch(() => 'denied');
+    const target = backupTarget;
+    const permission = await target.destination.queryPermission({mode:'readwrite'}).catch(() => 'denied');
+    if (backupTarget !== target || !backupFolderSelected() || !backupSchedule.checked ||
+        Date.now() < nextBackupTime || !homeIsIdle() || starting || busy || syncPaused ||
+        folderWatchPromise || syncPromise || document.hidden) return;
     if (permission !== 'granted') {
       backupSchedule.checked = false;
       await storeBackupPreference();

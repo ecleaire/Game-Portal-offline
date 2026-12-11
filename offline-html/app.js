@@ -2208,9 +2208,12 @@ async function showAttachment(target, file, previewPDF=false) {
     if (read.signal.aborted || attachmentTarget !== target || !$('#attachments').open) return;
     if (previewPDF && file.kind === 'pdf') {
       const frame = $('#attachmentPdf');
-      await pdfPreview.showPDFInFrame(frame,blob,read.signal);
       frame.hidden = false;
+      $('#attachmentStatus').textContent = 'PDFの最初のページを表示しています…';
+      await pdfPreview.showPDFInFrame(frame,blob,read.signal);
+      if (read.signal.aborted || attachmentRead !== read || !$('#attachments').open) return;
       $('#attachmentStatus').textContent = '';
+      frame.scrollIntoView({block:'nearest'});
       return;
     }
     const url = URL.createObjectURL(blob);
@@ -2226,6 +2229,7 @@ async function showAttachment(target, file, previewPDF=false) {
       $('#attachmentZoom').oninput();
       $('#attachmentCaption').textContent = file.name;
       $('#attachmentPreview').hidden = false;
+      $('#attachmentPreview').scrollIntoView({block:'nearest'});
     } else {
       const link = document.createElement('a');
       link.href = url;
@@ -2235,6 +2239,7 @@ async function showAttachment(target, file, previewPDF=false) {
     }
     $('#attachmentStatus').textContent = '';
   } catch (error) {
+    if (previewPDF && attachmentRead === read) clearAttachmentPreview();
     attachmentReadFailed(target, read, error);
   } finally {
     stop();

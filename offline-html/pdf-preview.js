@@ -23,8 +23,10 @@ function pdfFrame(nonce) {
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
       pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
       page.cleanup();
+      return true;
     } catch {
       pageLabel.textContent = 'ページを表示できません。ダウンロードして開いてください。';
+      return false;
     } finally {
       busy = false;
       previous.disabled = pageNumber <= 1;
@@ -56,9 +58,11 @@ function pdfFrame(nonce) {
         useSystemFonts:true, maxImageSize:16000000,
       }).promise;
       pageLabel.textContent = 'PDFを描画しています…';
-      await showPage();
+      if (!await showPage()) throw new Error('PDF rendering failed');
+      parent.postMessage({type:'pdf-frame-rendered',nonce}, '*');
     } catch {
       pageLabel.textContent = 'この環境またはPDFでは表示できません。ダウンロードして開いてください。';
+      parent.postMessage({type:'pdf-frame-failed',nonce}, '*');
     }
   });
   parent.postMessage({type:'pdf-frame-ready',nonce}, '*');
@@ -72,15 +76,37 @@ export async function showPDFInFrame(frame, blob, signal) {
   const main = decoder.decode(player.decodeBase64(runtime.main));
   const worker = decoder.decode(player.decodeBase64(runtime.worker));
   const nonce = crypto.randomUUID();
-  function send(event) {
-    if (event.source !== frame.contentWindow || event.data?.type !== 'pdf-frame-ready' || event.data.nonce !== nonce) return;
-    window.removeEventListener('message',send);
-    frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker}, '*', [bytes]);
-  }
-  window.addEventListener('message',send,{signal});
+  const rendered = new Promise((resolve, reject) => {
+    let sent = false;
+    function finish(done, value) {
+      window.removeEventListener('message', receive);
+      signal?.removeEventListener('abort', abort);
+      done(value);
+    }
+    const abort = () => finish(reject, signal.reason);
+    function receive(event) {
+      if (event.source !== frame.contentWindow || event.data?.nonce !== nonce) return;
+      if (event.data.type === 'pdf-frame-ready' && !sent) {
+        sent = true;
+        try {
+          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker}, '*', [bytes]);
+        } catch (error) {
+          finish(reject, error);
+        }
+      } else if (sent && event.data.type === 'pdf-frame-rendered') {
+        finish(resolve);
+      } else if (sent && event.data.type === 'pdf-frame-failed') {
+        finish(reject, new Error('PDFを表示できませんでした。添付一覧のダウンロードから開いてください。'));
+      }
+    }
+    if (signal?.aborted) return abort();
+    window.addEventListener('message', receive);
+    signal?.addEventListener('abort', abort, {once:true});
+  });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
     '<style>body{margin:0;background:#e7eef1;color:#172029;font:14px system-ui}nav{position:sticky;top:0;display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}canvas{display:block;max-width:100%;height:auto;margin:auto}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><canvas></canvas>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
+  return rendered;
 }

@@ -33,7 +33,7 @@ const desktopHost=(()=>{
       async *values(){for(const entry of (await rpc('list',{root:root.token,path})).entries)yield handle(root,child(path,entry.name),entry.name,entry.kind);},
       async *entries(){for await(const entry of h.values())yield [entry.name,entry];}
     });else Object.assign(h,{
-      getFileInfo:async()=>{const info=await rpc('stat',{root:root.token,path});if(info.kind!=='file')throw error({name:'TypeMismatchError',message:'ファイルではありません。'});return {size:info.size};},
+      getFileInfo:async()=>{const info=await rpc('stat',{root:root.token,path});if(info.kind!=='file')throw error({name:'TypeMismatchError',message:'ファイルではありません。'});return {size:info.size,modified:info.modified};},
       getFile:async(options={})=>{
         const controller=new AbortController(),job={controller};reads.add(job);notify();
         const relay=()=>controller.abort(options.signal.reason);

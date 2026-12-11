@@ -53,7 +53,7 @@ const script = [
   wrap('sharedSaves', (await source('offline-html/shared-saves.js')).replace("import {readWithSignal} from './read-task.js';",'const {readWithSignal}=readTasks;'), 'syncSave,saveText,saveHeads,validSnapshot,validClock'),
   wrap('attachmentTools', await source('offline-html/attachments.js'), 'validateAttachments,listAttachments,addAttachments,readAttachment,removeAttachment,listAttachmentTrash,restoreAttachment'),
   wrap('pdfPreview', await source('offline-html/pdf-preview.js'), 'showPDFInFrame'),
-  wrap('libraryBackup', await source('offline-html/library-backup.js'), 'backupLibrary,sameFileContents'),
+  wrap('libraryBackup', (await source('offline-html/library-backup.js')).replace("import {readWithSignal} from './read-task.js';",'const {readWithSignal}=readTasks;'), 'backupLibrary,sameFileContents'),
   wrap('usageTools', await source('offline-html/usage.js'), 'measureLibraryUsage'),
   wrap('syncTools', await source('offline-html/sync.js'), 'sameLibraryView,cardViewKey,sameCardView'),
   wrap('player', await source('offline-html/player.js'), 'startPlayer,decodeBase64,encodeBase64'),

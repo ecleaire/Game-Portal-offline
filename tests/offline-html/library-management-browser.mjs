@@ -79,6 +79,17 @@ try {
   assert.deepEqual(await page.frameLocator('#attachmentPdf').locator('canvas').evaluate(canvas=>{
     return [...canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data];
   }),[0,128,255,255]);
+  // A failed PDF must release its iframe and keep the download action usable.
+  await page.locator('#attachmentFiles').setInputFiles({
+    name:'Broken.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF\n'),
+  });
+  await page.locator('#addAttachments').click();
+  await page.getByRole('button',{name:'Broken.pdfをPDF表示'}).click();
+  await expect(page.locator('#attachmentStatus')).toContainText('PDFを表示できませんでした',{timeout:20000});
+  await expect(page.locator('#attachmentPdf')).toBeHidden();
+  await expect(page.getByRole('button',{name:'Broken.pdfをダウンロード'})).toBeEnabled();
+  await page.getByRole('button',{name:'Handout.pdfをPDF表示'}).click();
+  await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
   await page.locator('#attachments [data-close]').click();
 
   await page.evaluate(()=>{window.showDirectoryPicker = async ()=>classFolder;});

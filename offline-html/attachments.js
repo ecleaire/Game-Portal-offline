@@ -59,6 +59,28 @@ async function getCurrentFile(folder, key) {
   catch (error) { if (error.name === 'NotFoundError') return null; throw error; }
 }
 
+async function attachmentVersion(folder, key, file) {
+  try {
+    const handle = await folder?.getFileHandle(key);
+    if (!handle) return null;
+    if (typeof handle.getFileInfo === 'function') {
+      const info = await handle.getFileInfo();
+      if (info.modified !== undefined && info.modified !== '') {
+        return {size:info.size, modified:info.modified};
+      }
+    }
+    const snapshot = file ?? await handle.getFile();
+    return {size:snapshot.size, modified:snapshot.lastModified};
+  } catch (error) {
+    if (error.name === 'NotFoundError') return null;
+    throw error;
+  }
+}
+
+function sameAttachmentVersion(first, second) {
+  return !!first && first.size === second.size && first.modified === second.modified;
+}
+
 async function hashFile(file) {
   if (!file || !file.size || file.size > maximumProjectBytes) throw new Error('添付ファイルのサイズを確認できません。');
   const digest = bytes => crypto.subtle.digest('SHA-256', bytes);
@@ -89,11 +111,11 @@ async function listFolder(folder, signal, withVersion = false) {
     signal?.throwIfAborted();
     const match = entry.kind === 'file' && storedName.exec(entry.name);
     if (!match) continue;
-    const version = withVersion ? await getCurrentFile(folder, entry.name) : null;
+    const version = withVersion ? await attachmentVersion(folder, entry.name) : null;
     signal?.throwIfAborted();
     if (withVersion && !version) continue;
     files.push({key: entry.name, name: match[1], kind: fileKind(match[1]),
-      ...(version ? {size:version.size, modified:version.lastModified} : {})});
+      ...(version ?? {})});
   }
   return files.sort((a, b) => a.name.localeCompare(b.name, 'ja') || a.key.localeCompare(b.key));
 }
@@ -152,22 +174,26 @@ function attachmentKey(key) {
 }
 
 export async function removeAttachment(root, gameId, row, writeFile) {
-  const {size, modified} = row;
   const key = attachmentKey(row.key);
   const folder = await attachmentFolder(root, gameId);
+  if (!sameAttachmentVersion(await attachmentVersion(folder, key), row)) {
+    throw new Error('一覧を開いた後に添付が変わりました。開き直して確認してください。');
+  }
   const first = await getCurrentFile(folder, key);
-  if (!first || first.size !== size || first.lastModified !== modified) throw new Error('一覧を開いた後に添付が変わりました。開き直して確認してください。');
+  if (!first || first.size !== row.size) {
+    throw new Error('読み込み中に添付が変わりました。開き直して確認してください。');
+  }
   const digest = await hashFile(first);
   const trash = await (await attachmentFolder(root, gameId, true, 'attachment-trash')).getDirectoryHandle(digest, {create:true});
   const prior = await getCurrentFile(trash, key);
   if (!prior) await writeFile(trash, key, first);
   await verifyFile(trash, key, digest);
   const current = await getCurrentFile(folder, key);
-  if (!current || current.lastModified !== modified || await hashFile(current) !== digest) {
+  if (!current || await hashFile(current) !== digest || !sameAttachmentVersion(await attachmentVersion(folder, key), row)) {
     throw new Error('削除前に添付が変わりました。元ファイルには手を加えていません。');
   }
   await folder.removeEntry(key);
-  if (await getCurrentFile(folder, key)) throw new Error('削除結果を確認できません。添付画面を開き直してください。');
+  if (await attachmentVersion(folder, key)) throw new Error('削除結果を確認できません。添付画面を開き直してください。');
 }
 
 export async function listAttachmentTrash(root, gameId, signal) {
@@ -181,7 +207,7 @@ export async function listAttachmentTrash(root, gameId, signal) {
     const folder = await trash.getDirectoryHandle(dir.name);
     for (const row of await listFolder(folder, signal)) {
       // A backup left by a failed delete/restore must never duplicate a live entry.
-      const current = await getCurrentFile(active, row.key);
+      const current = await attachmentVersion(active, row.key);
       if (!current?.size) rows.push({...row,digest:dir.name});
     }
   }

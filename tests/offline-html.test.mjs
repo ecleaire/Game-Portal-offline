@@ -178,7 +178,7 @@ function memoryFolder(hooks = {}) {
     getFileHandle: async (name, options) => {
       if (!files.has(name) && !options?.create) throw new DOMException('Missing', 'NotFoundError');
       if (!files.has(name) && options?.create) files.set(name, '');
-      return { name, kind: 'file', getFile: async () => {await hooks.read?.(name,files);return new File([files.get(name)], name);}, createWritable: async options => {
+      return { name, kind: 'file', getFile: async () => {await hooks.read?.(name,files);return new File([files.get(name)], name, {lastModified:hooks.modified?.(name) ?? 0});}, createWritable: async options => {
         if (locks.has(name)) throw new DOMException('Locked','NoModificationAllowedError');
         if (options?.mode === 'exclusive') locks.add(name);
         await hooks.open?.(name, options, files);
@@ -1121,4 +1121,52 @@ test('library backup checks capacity, retains incomplete markers and copies all 
   assert(incomplete.folders.get('library').files.has('.gameportal-uploading'));
   assert(!incomplete.files.has('complete.json'));
   assert.equal(await (await library.getFile(source.root,'Game.html')).text(),'<h1>Original</h1>');
+});
+
+test('backup refuses a same-size edit made after that file has already been verified',async()=>{
+  const {backupLibrary} = await import('../offline-html/library-backup.js');
+  let modified = 1000;
+  const source = memoryFolder({modified: name => name === 'Game.html' ? modified : 0});
+  await ensureLibraryId(source.root);
+  source.files.set('Game.html','original');
+  const target = memoryFolder();
+  await assert.rejects(backupLibrary(source.root,target.root,library,{
+    onProgress({phase,completed,total}) {
+      if (phase === 'verify' && completed === total) {
+        modified++;
+        source.files.set('Game.html','modified');
+      }
+    },
+  }),/内容が変わりました/);
+  const incomplete = [...target.folders.values()][0];
+  assert(incomplete.folders.get('library').files.has('.gameportal-uploading'));
+  assert(!incomplete.files.has('complete.json'));
+});
+
+test('a backup cancelled during a stalled read does not finish writing after the read returns',{timeout:3000},async()=>{
+  const {backupLibrary} = await import('../offline-html/library-backup.js');
+  const source = memoryFolder();
+  await ensureLibraryId(source.root);
+  source.files.set('Game.html','original');
+  const target = memoryFolder();
+  const controller = new AbortController();
+  let finishRead, notifyRead;
+  const started = new Promise(resolve=>{notifyRead=resolve;});
+  const operation = backupLibrary(source.root,target.root,{
+    ...library, async getFile(folder,path) {
+      if (folder === source.root && path === 'Game.html') {
+        await new Promise(resolve=>{finishRead=resolve;notifyRead();});
+      }
+      return library.getFile(folder,path);
+    },
+  },{signal:controller.signal});
+  await started;
+  controller.abort();
+  await assert.rejects(operation,{name:'AbortError'});
+  finishRead();
+  await new Promise(resolve=>setImmediate(resolve));
+  const incomplete = [...target.folders.values()][0];
+  assert(incomplete.folders.get('library').files.has('.gameportal-uploading'));
+  assert(!incomplete.folders.get('library').files.has('Game.html'));
+  assert(!incomplete.files.has('complete.json'));
 });

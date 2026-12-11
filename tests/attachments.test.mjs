@@ -2,14 +2,19 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {validateAttachments,addAttachments,listAttachments,removeAttachment,listAttachmentTrash,restoreAttachment} from '../offline-html/attachments.js';
 
-function folder(){
+function folder(native = false){
+  let generatedTimestamp = 0;
   const subfolders=new Map(), files=new Map();
   const missing=()=>new DOMException('missing','NotFoundError');
   return {files,async getDirectoryHandle(name,{create}={}){
-    if(!subfolders.has(name)){if(!create)throw missing();subfolders.set(name,folder());}
+    if(!subfolders.has(name)){if(!create)throw missing();subfolders.set(name,folder(native));}
     return subfolders.get(name);
   },async getFileHandle(key){
     if(!files.has(key))throw missing();
+    if (native) return {
+      getFileInfo:async()=>({size:files.get(key).size, modified:String(files.get(key).lastModified)}),
+      getFile:async()=>new File([files.get(key)],key,{lastModified:++generatedTimestamp}),
+    };
     return {getFile:async()=>files.get(key)};
   },async removeEntry(key){if(!files.delete(key))throw missing();},
   async *values(){for(const name of subfolders.keys())yield {name,kind:'directory'};for(const name of files.keys())yield {name,kind:'file'};}};
@@ -82,4 +87,18 @@ test('reject mislabeled and oversized optional files before saving, and undo onl
     if(file.name.endsWith('.pdf'))throw Error('disconnected');
   }),/disconnected/);
   assert.deepEqual((await listAttachments(root,game)).map(file=>file.name),['previous.pdf']);
+});
+
+test('native listings use disk timestamps for stale checks even when each File read gets a new date',async()=>{
+  const root = folder(true);
+  await addAttachments(root,game,[pdf()],write);
+  const [listed] = await listAttachments(root,game,undefined,true);
+  const active = await (await (await root.getDirectoryHandle('.gameportal')).getDirectoryHandle('attachments')).getDirectoryHandle(game);
+  active.files.set(listed.key,new File(['%PDF-1.5'],listed.name,{lastModified:Number(listed.modified)+1}));
+  await assert.rejects(removeAttachment(root,game,listed,write),/添付が変わりました/);
+  const [updated] = await listAttachments(root,game,undefined,true);
+  await removeAttachment(root,game,updated,write);
+  const [backup] = await listAttachmentTrash(root,game);
+  await restoreAttachment(root,game,backup,write);
+  assert.equal(await active.files.get(listed.key).text(),'%PDF-1.5');
 });
