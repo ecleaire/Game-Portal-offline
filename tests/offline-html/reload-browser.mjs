@@ -23,7 +23,7 @@ try{
   await page.evaluate(()=>reportError(new Error('DO_NOT_EXPORT private-folder')));
   const download=page.waitForEvent('download');await page.locator('#exportDiagnostics').click();
   const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
-  await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#games article')).toHaveCount(1);await page.locator('#randomGame').click();
+  await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);await page.locator('#randomGame').click();
   const body=page.frameLocator('#frame').locator('body'),reload=page.locator('#reloadPlaying');await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
   await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
