@@ -47,12 +47,84 @@ try{
   await expect(dialog.getByText('PDF（1 / 10）')).toBeVisible();
   await dialog.getByRole('button',{name:'操作.pngを見る'}).click();
   await expect.poll(()=>creator.locator('#attachmentImage').evaluate(img=>img.naturalWidth)).toBe(1);
+  // A reopen in the same turn must not inherit the previous preview.
+  assert.equal(await creator.evaluate(()=>{
+    document.querySelector('#attachments').close();
+    document.querySelector('#editAttachments').click();
+    return document.querySelector('#attachmentPreview').hidden;
+  }),true);
+  await expect(dialog.getByText('画像（1 / 10）')).toBeVisible();
+  // Simulate a slow read that finishes only after deletion on shared storage.
+  await creator.evaluate(()=>{
+    const read=attachmentTools.readAttachment;
+    attachmentTools.readAttachment=async(...args)=>{
+      const blob=await read(...args);
+      await new Promise(resolve=>window.releasePreview=resolve);
+      return blob;
+    };
+  });
+  await dialog.getByRole('button',{name:'操作.pngを見る'}).click();
+  await creator.waitForFunction(()=>!!window.releasePreview);
   creator.once('dialog',event=>event.accept());
   await dialog.getByRole('button',{name:'操作.pngを削除'}).click();
   await expect(dialog.getByText('画像（0 / 10）')).toBeVisible();
+  await creator.evaluate(async()=>{releasePreview();await new Promise(resolve=>setTimeout(resolve,0));});
+  await expect(creator.locator('#attachmentPreview')).toBeHidden();
+  // Delay an old listing, then add a file. The old result must not replace the new list.
+  await dialog.locator('[data-close]').click();
+  await creator.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      attachmentTools.listAttachments=list;
+      const rows=await list(...args);
+      await new Promise(resolve=>window.releaseList=resolve);
+      return rows;
+    };
+  });
+  await creator.locator('#editAttachments').click();
+  await creator.waitForFunction(()=>!!window.releaseList);
   await creator.locator('#attachmentFiles').setInputFiles({...image,name:'追加.PNG'});
   await creator.locator('#addAttachments').click();
   await expect(dialog.getByText('追加.PNG')).toBeVisible();
+  await creator.evaluate(async()=>{releaseList();await new Promise(resolve=>setTimeout(resolve,0));});
+  await expect(dialog.getByText('追加.PNG')).toBeVisible();
+  await creator.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async()=>{
+      attachmentTools.listAttachments=list;
+      throw new DOMException('offline','NetworkError');
+    };
+  });
+  await creator.locator('#attachmentFiles').setInputFiles({...pdf,name:'別紙.pdf'});
+  await creator.locator('#addAttachments').click();
+  await expect(creator.locator('#attachmentStatus')).toContainText('追加しました');
+  await expect(creator.locator('#attachmentStatus')).toContainText('一覧');
+  await expect(creator.locator('#attachmentFiles')).toHaveValue('');
+  await dialog.locator('[data-close]').click();
+  await creator.locator('#editAttachments').click();
+  await expect(dialog.getByText('別紙.pdf')).toBeVisible();
+  // Expire only the post-delete display read. A late response cannot undo the result.
+  await creator.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async()=>{
+      attachmentTools.listAttachments=list;
+      await new Promise(resolve=>window.finishStalledList=resolve);
+      return [];
+    };
+    const deadline=readTasks.readIdleDeadline;
+    readTasks.readIdleDeadline=(ms,expire)=>{
+      if(ms===30000) window.expireList=expire;
+      return deadline(ms,expire);
+    };
+  });
+  creator.once('dialog',event=>event.accept());
+  await dialog.getByRole('button',{name:'別紙.pdfを削除'}).click();
+  await creator.waitForFunction(()=>!!window.finishStalledList);
+  await creator.evaluate(()=>expireList());
+  await creator.waitForFunction(()=>!busy);
+  await expect(creator.locator('#attachmentStatus')).toContainText('削除しました');
+  await expect(creator.locator('#attachmentStatus')).toContainText('エラー番号');
+  await creator.evaluate(()=>finishStalledList());
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await creator.locator('#cancelEdit').click();
   const player=await connect('player');
@@ -62,6 +134,7 @@ try{
   await expect(player.locator('#attachmentEditor')).toBeHidden();
   const playerFiles=player.locator('#attachments');
   await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
+  await expect(playerFiles.getByRole('button',{name:'別紙.pdfをダウンロード'})).toHaveCount(0);
   await expect(playerFiles.getByRole('button',{name:/を削除/})).toHaveCount(0);
   const [download]=await Promise.all([player.waitForEvent('download'),playerFiles.getByRole('button',{name:'説明.pdfをダウンロード'}).click()]);
   assert.equal(download.suggestedFilename(),pdf.name);

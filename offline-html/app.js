@@ -1753,6 +1753,38 @@ $('#capture').addEventListener('close',()=>{capturedImage=null;$('#capturePrevie
 
 let attachmentTarget, attachmentRead, attachmentImageUrl;
 
+// Only bound display reads. Never interrupt a write or its verification.
+function startAttachmentRead() {
+  attachmentRead?.abort();
+  const read = new AbortController();
+  attachmentRead = read;
+  const deadline = readTasks.readIdleDeadline(30000, () => read.abort(
+    uiError('添付ファイルの読み込みに時間がかかっています。接続を確認し、開き直してください。', 'TimeoutError')));
+  read.signal.addEventListener('abort', deadline.stop, {once:true});
+  return {read, stop:deadline.stop};
+}
+
+function attachmentReadFailed(target, read, error) {
+  if (read.signal.aborted && error.name !== 'TimeoutError') return;
+  if (attachmentRead === read && attachmentTarget === target && $('#attachments').open) {
+    $('#attachmentStatus').textContent = numberedMessage(error);
+  }
+}
+
+async function afterAttachmentChange(target, message) {
+  const {read, stop} = startAttachmentRead();
+  $('#attachmentList').replaceChildren();
+  $('#attachmentStatus').textContent = message + ' 一覧を更新しています…';
+  try {
+    await refreshAttachments(target, read.signal);
+    return message;
+  } catch (error) {
+    return numberedMessage(error, message + ' 一覧を更新できませんでした。再操作せず、添付画面を開き直してください。');
+  } finally {
+    stop();
+  }
+}
+
 function clearAttachmentPreview() {
   $('#attachmentPreview').hidden = true;
   $('#attachmentImage').removeAttribute('src');
@@ -1801,13 +1833,13 @@ async function refreshAttachments(target, signal) {
         remove.textContent = '削除';
         remove.setAttribute('aria-label', file.name + 'を削除');
         remove.onclick = () => {
-          if (busy || !confirm('「' + file.name + '」を削除しますか？')) return;
+          if (busy || playerRequest || !confirm('「' + file.name + '」を削除しますか？')) return;
+          attachmentRead?.abort();
           return writeAction(async () => {
             await checkAttachmentTarget(target);
             await attachmentTools.removeAttachment(target.folder, target.game.id, file.key);
             clearAttachmentPreview();
-            await refreshAttachments(target);
-            return '添付ファイルを削除しました。';
+            return afterAttachmentChange(target, '添付ファイルを削除しました。');
           });
         };
         row.append(remove);
@@ -1820,9 +1852,8 @@ async function refreshAttachments(target, signal) {
 }
 
 async function showAttachment(target, file) {
-  attachmentRead?.abort();
-  const read = new AbortController();
-  attachmentRead = read;
+  if (busy || attachmentTarget !== target) return;
+  const {read, stop} = startAttachmentRead();
   clearAttachmentPreview();
   $('#attachmentStatus').textContent = 'ファイルを読み込んでいます…';
   try {
@@ -1845,7 +1876,9 @@ async function showAttachment(target, file) {
     }
     $('#attachmentStatus').textContent = '';
   } catch (error) {
-    if (!read.signal.aborted) $('#attachmentStatus').textContent = numberedMessage(error);
+    attachmentReadFailed(target, read, error);
+  } finally {
+    stop();
   }
 }
 
@@ -1863,8 +1896,8 @@ function openAttachments(game) {
   if (!root || !game || game.identityConflict || $('#attachments').open) return;
   const target = {folder: root, game};
   attachmentTarget = target;
-  const read = new AbortController();
-  attachmentRead = read;
+  const {read, stop} = startAttachmentRead();
+  clearAttachmentPreview();
   $('#attachmentGame').textContent = game.title;
   $('#attachmentEditor').hidden = !attachmentEditingAllowed(target);
   $('#attachmentFiles').value = '';
@@ -1874,8 +1907,8 @@ function openAttachments(game) {
   refreshAttachments(target, read.signal).then(() => {
     if (!read.signal.aborted && attachmentTarget === target) $('#attachmentStatus').textContent = '';
   }).catch(error => {
-    if (!read.signal.aborted) $('#attachmentStatus').textContent = numberedMessage(error);
-  });
+    attachmentReadFailed(target, read, error);
+  }).finally(stop);
 }
 
 $('#attachments').addEventListener('close', () => {
@@ -1888,25 +1921,23 @@ $('#attachments').addEventListener('close', () => {
 $('#playAttachments').onclick = () => openAttachments(openedGame);
 $('#editAttachments').onclick = () => openAttachments(editing);
 $('#addAttachments').onclick = () => {
+  if (busy || playerRequest) return;
   const target = attachmentTarget;
   const files = [...$('#attachmentFiles').files];
   if (!target || !files.length) {
     $('#attachmentStatus').textContent = '追加する画像またはPDFを選んでください。';
     return;
   }
+  attachmentRead?.abort();
+  const input = $('#attachmentFiles');
+  input.disabled = true;
   return writeAction(async () => {
     await checkAttachmentTarget(target);
-    const input = $('#attachmentFiles');
-    input.disabled = true;
-    try {
-      await attachmentTools.addAttachments(target.folder, target.game.id, files, library.writeFile);
-      input.value = '';
-      await refreshAttachments(target);
-      return '添付ファイルを追加しました。';
-    } finally {
-      input.disabled = false;
-    }
-  });
+    await attachmentTools.addAttachments(target.folder, target.game.id, files, library.writeFile);
+    input.value = '';
+    clearAttachmentPreview();
+    return afterAttachmentChange(target, '添付ファイルを追加しました。');
+  }).finally(() => {input.disabled = false;});
 };
 
 $('#editPlaying').onclick=()=>{if(editingEnabled&&openedGame&&!openedGame.settingsError)editGame(openedGame);};

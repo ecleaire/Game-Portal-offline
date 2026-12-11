@@ -20,6 +20,15 @@ const pdf=(name='説明.pdf')=>new File(['%PDF-1.4'],name);
 const game='a'.repeat(32), other='b'.repeat(32);
 const write=async(dir,key,file)=>dir.files.set(key,file);
 
+test('attachment names with Unicode line separators remain visible and keys cannot traverse folders',async()=>{
+  const root=folder();
+  await addAttachments(root,game,[pdf('資料\u2028説明.pdf')],write);
+  assert.equal((await listAttachments(root,game)).length,1);
+  for(const path of ['../file.pdf','dir\\file.png']){
+    await assert.rejects(removeAttachment(root,game,game+'-'+path),/確認できません/);
+  }
+});
+
 test('attachments are optional, scoped by game, limited by type, and individually replaceable',async()=>{
   const root=folder();
   assert.deepEqual(await listAttachments(root,game),[]);

@@ -1,6 +1,6 @@
 const maximumPerKind = 10;
 const maximumBytes = 20 * 1024 * 1024;
-const storedName = /^[a-f0-9]{32}-(.+\.(?:png|jpe?g|pdf))$/iu;
+const storedName = /^[a-f0-9]{32}-([^/\\\u0000-\u001f]+\.(?:png|jpe?g|pdf))$/iu;
 
 function fileKind(name) {
   return /\.pdf$/i.test(name) ? 'pdf' : /\.(?:png|jpe?g)$/i.test(name) ? 'image' : null;
