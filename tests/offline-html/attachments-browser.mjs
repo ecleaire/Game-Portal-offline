@@ -66,6 +66,12 @@ try{
   const [download]=await Promise.all([player.waitForEvent('download'),playerFiles.getByRole('button',{name:'説明.pdfをダウンロード'}).click()]);
   assert.equal(download.suggestedFilename(),pdf.name);
   assert.deepEqual(await readFile(await download.path()),pdf.buffer);
+  await playerFiles.locator('[data-close]').click();
+  await expect(player.locator('#frame')).toBeFocused();
+  await player.locator('#playAttachments').click();
+  await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
+  await player.keyboard.press('Escape');
+  await expect(player.locator('#frame')).toBeFocused();
   console.log('Attachments passed: optional submission, image preview, individual deletion and addition, read-only Player and PDF download.');
 }finally{
   await browser.close();

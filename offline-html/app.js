@@ -1553,11 +1553,16 @@ function focusFullscreenGame() {
 }
 document.addEventListener('fullscreenchange', focusFullscreenGame);
 document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
-$('#help').addEventListener('close', () => {
-  if (activePlay && $('#player').open && document.activeElement === $('#playerHelpButton')) {
-    $('#frame').focus({preventScroll:true});
-  }
-});
+// The dialog close event can arrive after the next keydown. Restore input
+// when the modal disappears, only if focus returned to its player button.
+for (const [dialog, opener] of [[$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')]]) {
+  new MutationObserver(() => {
+    if (!dialog.open && activePlay && $('#player').open && !$('#frame').hidden &&
+        document.activeElement === opener) {
+      $('#frame').focus({preventScroll:true});
+    }
+  }).observe(dialog, {attributes:true, attributeFilter:['open']});
+}
 $('#fullscreen').onclick = async () => {
   const frame = $('#frame');
   frame.focus({preventScroll:true});
@@ -1874,6 +1879,7 @@ function openAttachments(game) {
 }
 
 $('#attachments').addEventListener('close', () => {
+  if ($('#attachments').open) return;
   attachmentRead?.abort();
   attachmentRead = null;
   attachmentTarget = null;

@@ -32,7 +32,18 @@ try{
   await page.evaluate(()=>document.exitFullscreen());
   await page.locator('#playerMoreTools > summary').click();
   await page.locator('#playerHelpButton').click();
+  // Check before the deferred dialog close event, without waiting for focus.
+  await page.evaluate(()=>{
+    window.helpFocus=[];
+    new MutationObserver(()=>{
+      if(!document.querySelector('#help').open) helpFocus.push(document.activeElement.id);
+    }).observe(document.querySelector('#help'),{attributes:true,attributeFilter:['open']});
+  });
   await page.keyboard.press('Escape');
+  assert.deepEqual(await page.evaluate(()=>helpFocus),['frame']);
+  await page.locator('#playerHelpButton').click();
+  await page.locator('#help [data-close]').first().click();
+  assert.deepEqual(await page.evaluate(()=>helpFocus),['frame','frame']);
   await expect(page.locator('#help')).toBeHidden();
   await expect(page.locator('#frame')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
