@@ -194,7 +194,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 #attachmentImage { display:block; max-width:100%; max-height:50vh; object-fit:contain; }
 #attachmentCaption { overflow-wrap:anywhere; }
 #player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.45</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.46</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -1592,7 +1592,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.45';
+const LAUNCHER_VERSION = '0.27.46';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -3055,9 +3055,9 @@ async function loadSaveBackups(libraryId, gameId) {
   if (!validSaveBackups(value)) throw new Error('このPCのセーブ退避履歴が壊れています。自動で上書きせず、ブラウザーの保存データを確認してください。');
   return value;
 }
-// Read the current save and history, then commit both together when restoring.
+// Read the current save and history, then commit both together when replacing a save.
 // No schema upgrade: older compatible HTML keeps these independent settings keys.
-async function changeSaveBackups(libraryId, gameId, reason, contentRevision, restoreId = null) {
+async function changeSaveBackups(libraryId, gameId, reason, contentRevision, {restoreId = null, importedSave} = {}) {
   const key = backupKey(libraryId, gameId);
   if (!backupReasons.includes(reason) || typeof contentRevision !== 'string' || contentRevision.length > 100) throw new Error('セーブ退避の種類・本体情報を確認してください。');
   const db = await openDatabase();
@@ -3075,8 +3075,9 @@ async function changeSaveBackups(libraryId, gameId, reason, contentRevision, res
         if (restoreId !== null && !selected) throw new Error('選択した退避データが見つかりません。履歴を開き直してください。');
         const backup = { schema: 1, id: crypto.randomUUID(), createdAt: new Date().toISOString(), reason, contentRevision, data: current };
         settings.put([backup, ...history].slice(0, BACKUP_LIMIT), key);
-        if (selected) saves.put(selected.data, [libraryId, gameId]);
-        result = selected ? selected.data : backup;
+        const replacement = selected ? selected.data : importedSave;
+        if (replacement !== undefined) saves.put(replacement, [libraryId, gameId]);
+        result = replacement ?? backup;
       } catch (error) { failure = error; tx.abort(); }
     };
     historyRequest.onsuccess = ready; saveRequest.onsuccess = ready;
@@ -3090,7 +3091,11 @@ async function backupLocalSave(libraryId, gameId, reason, contentRevision = 'ori
 }
 async function restoreLocalSaveBackup(libraryId, gameId, backupId, contentRevision = 'original') {
   if (typeof backupId !== 'string' || !backupId) throw new Error('復元する退避データを選んでください。');
-  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, backupId);
+  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, {restoreId: backupId});
+}
+async function importLocalSave(libraryId, gameId, data, contentRevision = 'original') {
+  if (!validSave(data)) throw new Error('セーブのサイズ・形式を確認してください。');
+  return changeSaveBackups(libraryId, gameId, 'before-save-restore', contentRevision, {importedSave: data});
 }
 async function acquirePlaySession(libraryId, gameId) {
   if(!navigator.locks?.request)throw new Error('このブラウザーではゲームの起動に必要な機能が使えません。PC版ChromeでHTMLを開いてください。');
@@ -3177,7 +3182,7 @@ async function updateGameView(libraryId,gameId,change){
  });
 }
 
-return {cacheHandle,forgetHandle,loadSettingsReceipts,trackSettingsReceipt,loadLocalSave,writeLocalSave,acquirePlaySession,validSave,validSaveBackups,loadSaveBackups,backupLocalSave,restoreLocalSaveBackup,saveDeviceId,loadSaveSync,commitSaveSync,loadGameViews,updateGameView,readBackupPreference,saveBackupPreference};})();
+return {cacheHandle,forgetHandle,loadSettingsReceipts,trackSettingsReceipt,loadLocalSave,writeLocalSave,importLocalSave,acquirePlaySession,validSave,validSaveBackups,loadSaveBackups,backupLocalSave,restoreLocalSaveBackup,saveDeviceId,loadSaveSync,commitSaveSync,loadGameViews,updateGameView,readBackupPreference,saveBackupPreference};})();
 const sharedSaves=(()=>{// Immutable, per-game snapshots: concurrent PCs publish different filenames.
 // Vector clocks detect concurrent progress without trusting wall-clock times.
 const {readWithSignal}=readTasks;
@@ -5512,7 +5517,7 @@ async function saveBeforeLeavingPlayer() {
   $('#playerStatus').textContent = '最後のセーブを確認できません。もう一度操作するか、未保存の進行を破棄して終了できます。';
   return false;
 }
-function stopPlayer(preserveLoad=false) {
+function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}updateGameLoadControls();
   playRevision++;
@@ -5521,7 +5526,7 @@ function stopPlayer(preserveLoad=false) {
     const seconds = Math.min(86400, Math.floor((performance.now() - session.startedAt) / 1000));
     if (seconds > 0) void changeGameView(session.game,{seconds},session.libraryId).catch(viewPreferenceError);
   }
-  try { if (stopGame) stopGame(); } finally { stopGame = null; if (activePlay) activePlay.release(); activePlay = null; }
+  try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; }
 }
 function updateGameLoadControls(){
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
@@ -6403,12 +6408,18 @@ $('#importSave').onchange = event => action(async () => {
     data = parsed.data;
   }
   if (!localState.validSave(data)) throw new Error('セーブの形式を確認してください。');
-  if (!confirm('このPCの現在のセーブを、選択したファイルで置き換えてゲームを再起動しますか？')) return;
+  if (!confirm('このPCの現在のセーブを退避し、選択したファイルに切り替えてゲームを再起動しますか？')) return;
   if (!await saveBeforeLeavingPlayer() || activePlay !== session || playerRequest) return;
-  stopPlayer();const restart=playRevision;
-  try{await localState.writeLocalSave(session.libraryId,session.game.id,data);}
+  let restart;
+  try{
+    stopPlayer(false, {retainPlayLock: true});
+    restart=playRevision;
+    await localState.importLocalSave(session.libraryId,session.game.id,data,session.game.contentRevision||'original');
+  }
   catch(error){const message='セーブの読み込みに失敗しました。既存のセーブは保持しています。このPCの保存領域を確認してください。';if(playRevision===restart&&$('#player').open){$('#frame').hidden=true;$('#playerStatus').textContent=message+'「起動を再試行」で元のセーブから再開できます。';$('#retryPlaying').hidden=false;}throw new Error(message,{cause:error});}
-  if(playRevision!==restart||!$('#player').open)return 'セーブを読み込みました。ゲームは一覧から開けます。';await playGame(session.game);
+  finally{session.release();}
+  if(playRevision!==restart||!$('#player').open)return 'セーブを読み込み、変更前のセーブを退避しました。ゲームは一覧から開けます。';
+  await playGame(session.game);
 });
 
 const issueLabels = {missing:'ファイル不足',config:'設定の確認',duplicate:'重複ID',upload:'投稿途中',package:'作品形式・破損',unreadable:'読み取りエラー',limit:'点検上限'};
