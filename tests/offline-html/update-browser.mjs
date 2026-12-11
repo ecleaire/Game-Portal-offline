@@ -23,6 +23,33 @@ try{
  const card=()=>page.locator('.card').filter({has:page.getByRole('heading',{name:'Keep information',exact:true})});const frame=page.frameLocator('#frame');
  const open=async()=>{await card().locator('.game-title-link').click();await page.waitForFunction(()=>!busy);};const retry=async version=>{await page.locator('#retryPlaying').click();await page.waitForFunction(()=>!busy);await expect(frame.locator('body')).toHaveAttribute('data-version',version);};
  await open();await expect(frame.locator('body')).toHaveAttribute('data-version','old');await page.locator('#updatePlaying').click();await expect(page.locator('#updateContent')).toBeVisible();await expect(page.locator('#restoreContent')).toBeDisabled();
+ // Clearing a checked replacement must never leave it eligible for installation.
+ const discarded={name:'discard.html',mimeType:'text/html',buffer:Buffer.from(body('discard'))};
+ await page.locator('#updateFiles').setInputFiles(discarded);
+ await expect(page.locator('#confirmContentUpdate')).toBeEnabled();
+ await page.locator('#updateFiles').setInputFiles([]);
+ assert.equal(await page.locator('#confirmContentUpdate').isDisabled(),true);
+ await expect(frame.locator('body')).toHaveAttribute('data-version','old');
+ await page.evaluate(async()=>{
+   const dialog=document.querySelector('#updateContent');
+   const original=requestFolderPermission;
+   requestFolderPermission=async()=> 'granted';
+   dialog.querySelector('[data-close]').click();
+   try {await document.querySelector('#updatePlaying').onclick();} finally {requestFolderPermission=original;}
+   if(!dialog.open)throw Error('Update did not reopen');
+   const input=document.querySelector('#updateFiles'),dt=new DataTransfer();
+   dt.items.add(new File(['<h1>new</h1>'],'fresh.html',{type:'text/html'}));
+   input.files=dt.files;input.dispatchEvent(new Event('change'));
+ });
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await expect(page.locator('#confirmContentUpdate')).toBeEnabled();
+ await expect(page.locator('#updateCheck')).toContainText('fresh.html');
+ // A selection lost without a change event is rejected before stopping play.
+ await page.locator('#updateFiles').evaluate(input=>input.value='');
+ await page.locator('#confirmContentUpdate').click();
+ await page.waitForFunction(()=>!busy);
+ await expect(page.locator('#confirmContentUpdate')).toBeDisabled();
+ await expect(frame.locator('body')).toHaveAttribute('data-version','old');
  // Unsupported native updates must be rejected before stopping the running game.
  const exe=Buffer.alloc(88);exe.writeUInt16LE(0x5a4d,0);exe.writeUInt32LE(64,60);exe.writeUInt32LE(0x4550,64);exe.writeUInt16LE(2,86);
  await page.locator('#updateFiles').setInputFiles({name:'game.exe',mimeType:'application/octet-stream',buffer:exe});await expect(page.locator('#updateCheck')).toContainText('EXEは');await expect(page.locator('#confirmContentUpdate')).toBeDisabled();await expect(frame.locator('body')).toHaveAttribute('data-version','old');assert.equal(await page.evaluate(()=>!!activePlay&&!!stopGame),true);

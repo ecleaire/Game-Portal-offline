@@ -12,6 +12,25 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:960}}),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>{try{localStorage.setItem('game-portal.remember-folder','false');}catch{}});await page.goto('http://127.0.0.1:'+server.address().port);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await mkdir('offline-release/ui-checks',{recursive:true});await expect(page.locator('#filters')).toBeHidden();await page.screenshot({path:'offline-release/ui-checks/simple-start.png',fullPage:true});
  await page.evaluate(async()=>{window.testRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('basic-flow',{create:true});window.showDirectoryPicker=async()=>window.testRoot;});await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();await page.locator('#settingsButton').click();await page.screenshot({path:'offline-release/ui-checks/simple-settings.png',fullPage:true});await page.locator('#enableEditing').check();await page.locator('#settings [data-close]').click();
  const game={name:'basic.html',mimeType:'text/html',buffer:Buffer.from('<h1>Basic game</h1><script>document.body.dataset.previous=localStorage.getItem("level")||"none";localStorage.setItem("level","saved");</script>')};
+ // An empty change is different from cancelling a picker that retains its FileList.
+ await page.locator('#postButton').click();
+ await expect(page.locator('#post')).toBeVisible();
+ await page.locator('#postFiles').setInputFiles(game);
+ await expect(page.locator('#confirmPost')).toBeEnabled();
+ await page.locator('#postFiles').setInputFiles([]);
+ assert.equal(await page.locator('#confirmPost').isDisabled(),true);
+ await expect(page.locator('#postSummary')).toBeHidden();
+ await page.locator('#postAttachments').setInputFiles({name:'private.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4')});
+ assert.equal(await page.evaluate(async()=>{
+   const post=document.querySelector('#post');
+   const original=requestFolderPermission;
+   requestFolderPermission=async()=> 'granted';
+   post.querySelector('[data-close]').click();
+   try {await document.querySelector('#postButton').onclick();} finally {requestFolderPermission=original;}
+   if(!post.open)throw Error('Post did not reopen');
+   return document.querySelector('#postAttachments').files.length;
+ }),0);
+ await page.locator('#post [data-close]').click();
  // Older validation must not replace the newer file selection's result.
  await page.evaluate(()=>{window.originalUnpack=preview.unpackPrivateZip;preview.unpackPrivateZip=async(...args)=>{await new Promise(r=>window.finishOldCheck=r);return window.originalUnpack(...args);};});await page.locator('#postButton').click();await expect(page.locator('#post')).toBeVisible();await page.locator('#postFiles').setInputFiles({name:'old.zip',mimeType:'application/zip',buffer:Buffer.from('broken')});await page.waitForFunction(()=>!!window.finishOldCheck);await page.locator('#postFiles').setInputFiles(game);await expect(page.locator('#confirmPost')).toBeEnabled();await page.evaluate(()=>{preview.unpackPrivateZip=window.originalUnpack;window.finishOldCheck();});await expect(page.locator('#postTechnicalCheck')).toContainText('基本チェック完了');await expect(page.locator('#postDetails')).not.toHaveAttribute('open');await page.screenshot({path:'offline-release/ui-checks/simple-post.png',fullPage:true});
  // Duplicate submit and cancel/Escape while copying produce exactly one game.

@@ -600,7 +600,7 @@ function renderCropPreview(){
 $('#enableCrop').onchange=()=>{$('#cropFields').disabled=!$('#enableCrop').checked;renderCropPreview();};
 for(const id of ['cropZoom','cropX','cropY'])$('#'+id).oninput=renderCropPreview;
 $('#resetCrop').onclick=()=>{$('#cropZoom').value='1';$('#cropX').value='50';$('#cropY').value='50';renderCropPreview();};
-$('#edit').addEventListener('close',()=>{editImageRevision++;resetCropState();});
+$('#edit').addEventListener('close',()=>{if($('#edit').open)return;editImageRevision++;resetCropState();$('#editImage').value='';});
 async function connect(handle,request=false,restoring=false,shared=false,signal=null,options={}){
   try{return await connectFolder(handle,request,restoring,shared,signal,options);}
   catch(error){
@@ -1386,31 +1386,83 @@ function renderPostCheck(result){
   $('#postWarnings').hidden=!warnings.length;$('#postWarnings summary').textContent=`確認が必要なこと（${warnings.length}件）`;$('#postWarningList').replaceChildren();
   for(const warning of warnings.slice(0,30)){const item=document.createElement('li');item.textContent=warning.slice(0,1000);$('#postWarningList').append(item);}if(warnings.length>30){const item=document.createElement('li');item.textContent='ほか'+(warnings.length-30)+'件。未確認の参照は実行して確認してください。';$('#postWarningList').append(item);}
 }
-$('#postButton').onclick = () => { if (editingEnabled && root) {postCheckRevision++;postSelection=[];postCheck=null;$('#postDetails').open=false;$('#postTechnicalCheck').textContent='';$('#postWarnings').hidden=true;$('#postWarnings').open=false;$('#postCheck').textContent='選択後に起動ファイルと不足ファイルを確認します。';$('#postFiles').value='';$('#postDirectory').value='';updatePostSelection();$('#post').showModal();status('');} };
+function matchesCheckedFiles(selection, fileInput, directoryInput) {
+  const current=[...$(fileInput).files,...$(directoryInput).files];
+  return selection.length>0 && selection.length===current.length &&
+    selection.every((file,index)=>file===current[index]);
+}
+function resetPostSelection() {
+  postCheckController?.abort();
+  postCheckRevision++;
+  postSelection=[];
+  postCheck=null;
+  $('#postFiles').value='';
+  $('#postDirectory').value='';
+  $('#postAttachments').value='';
+  $('#postAttachments').closest('details').open=false;
+  $('#postDetails').open=false;
+  $('#postTechnicalCheck').textContent='';
+  $('#postWarnings').hidden=true;
+  $('#postWarnings').open=false;
+  $('#postWarningList').replaceChildren();
+  $('#postCheck').textContent='選択後に起動ファイルと不足ファイルを確認します。';
+  updatePostSelection();
+}
+$('#postButton').onclick = () => {
+  if (!editingEnabled || !root || $('#post').open) return;
+  resetPostSelection();
+  $('#post').showModal();
+  status('');
+};
 document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
 document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information,#attachments').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose()))event.preventDefault();}));
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
-  if(busy)return;const selected=[...event.target.files];if(!selected.length)return;
+  if(busy||!$('#post').open)return;
+  const selected=[...event.target.files];
+  if(!selected.length && ($('#postFiles').files.length || $('#postDirectory').files.length))return;
   postSelection=selected;postCheck=null;$('#postTechnicalCheck').textContent='';$(id==='postFiles'?'#postDirectory':'#postFiles').value='';updatePostSelection();
   postCheckController?.abort();
-  postCheckController=new AbortController();
   const revision=++postCheckRevision;$('#postCheck').textContent='ファイルを確認しています…';
   $('#postWarnings').hidden=true;
+  $('#postWarningList').replaceChildren();
+  if(!selected.length)return;
+  postCheckController=new AbortController();
   improvements.checkUpload(selected,library,preview,maintenance.localResources,{
     signal:postCheckController.signal,
     onBytes:archiveProgress(detail=>{if(revision===postCheckRevision)$('#postCheck').textContent='ZIPを確認中：'+detail;})
   }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
 };
-$('#post').addEventListener('close',()=>{postCheckController?.abort();postCheckRevision++;postCheck=null;postSelection=[];$('#postFiles').value='';$('#postDirectory').value='';$('#postAttachments').value='';});
+// Native close events can be delivered after the next dialog has opened.
+$('#post').addEventListener('close',()=>{if(!$('#post').open)resetPostSelection();});
+function resetContentSelection() {
+  contentCheckController?.abort();
+  contentCheckRevision++;
+  contentCheck=null;
+  contentSelection=[];
+  $('#updateFiles').value='';
+  $('#updateDirectory').value='';
+  $('#updateWarnings').hidden=true;
+  $('#updateWarningList').replaceChildren();
+  contentControls();
+}
 $('#updatePlaying').onclick=()=>{
-  if(!editingEnabled||!openedGame||!updateTools.canUpdateGame(openedGame)||pendingSettings(openedGame.path))return;
+  if(!editingEnabled||!openedGame||$('#updateContent').open||!updateTools.canUpdateGame(openedGame)||pendingSettings(openedGame.path))return;
   contentTarget=games.find(g=>g.id===openedGame.id&&g.path===openedGame.path)||openedGame;
-  contentSelection=[];contentCheck=null;$('#updateTarget').textContent=contentTarget.title+'（現在の起動ファイル：'+contentTarget.entry+'）';
+  resetContentSelection();
+  $('#updateTarget').textContent=contentTarget.title+'（現在の起動ファイル：'+contentTarget.entry+'）';
   $('#updateCheck').textContent=contentTarget.contentPending?'更新結果未確認です。再更新せず「更新状態を確認」を押してください。':'新しいゲームを選んでください。選択だけでは保存しません。';
-  $('#updateFiles').value='';$('#updateDirectory').value='';$('#updateWarnings').hidden=true;contentControls();$('#updateContent').showModal();
+  $('#updateContent').showModal();
 };
 for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
-  if(busy)return;const files=[...event.target.files];if(!files.length)return;contentSelection=files;contentCheck=null;
+  if(busy||!$('#updateContent').open)return;
+  const files=[...event.target.files];
+  if(!files.length){
+    if($('#updateFiles').files.length || $('#updateDirectory').files.length)return;
+    resetContentSelection();
+    $('#updateCheck').textContent='新しいゲームを選んでください。選択だけでは保存しません。';
+    return;
+  }
+  contentSelection=files;contentCheck=null;
   $('#'+(id==='updateFiles'?'updateDirectory':'updateFiles')).value='';contentCheckController?.abort();contentCheckController=new AbortController();
   const revision=++contentCheckRevision;contentControls();$('#updateCheck').textContent='更新前チェック中…（まだ本体を変更していません）';$('#updateWarnings').hidden=true;
   contentPreflight(files,library,preview,{
@@ -1421,7 +1473,7 @@ for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
     const warnings=[...result.external,...result.unverified];$('#updateWarningList').replaceChildren(...warnings.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));$('#updateWarnings').hidden=!warnings.length;contentControls();
   }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=errorTools.describeError(error).display;contentControls();});
 };
-$('#updateContent').addEventListener('close',()=>{contentCheckController?.abort();contentCheckRevision++;contentCheck=null;contentSelection=[];});
+$('#updateContent').addEventListener('close',()=>{if(!$('#updateContent').open)resetContentSelection();});
 async function withStoppedSave(game,operation){
   const session=activePlay;
   if(session&&(session.libraryId!==localLibrary||session.game.id!==game.id))throw new Error('ゲームが切り替わっています。画面を開き直してください。');
@@ -1448,6 +1500,11 @@ const contentPreflight=async(files,tools,packageTools,options)=>{
 };
 $('#confirmContentUpdate').onclick=()=>writeAction(async()=>{
   if(!contentCheck?.valid||contentTarget?.contentPending)throw new Error('更新前チェックと前回の更新結果を確認してください。');
+  if(!matchesCheckedFiles(contentSelection,'#updateFiles','#updateDirectory')){
+    resetContentSelection();
+    $('#updateCheck').textContent='ファイルを選び直してください。';
+    throw Error('選択が変わったため、ゲームを停止せず更新を中止しました。');
+  }
   const files=[...contentSelection],game=contentTarget;await stopForContentUpdate();
   await updateTools.replaceGameContent(root,game,files,localLibrary,library,preview,contentPreflight,progress=>status(`更新ファイルを準備しています：${progress.current} / ${progress.total}`));
   $('#updateContent').close();return savedResult('ゲーム本体の更新を確認しました。情報・ID・セーブは保持し、更新前のセーブを退避しました。「起動を再試行」で新版を開けます。');
@@ -1468,6 +1525,10 @@ $('#confirmPost').onclick=()=>writeAction(async()=>{
   if(settingsReceipts.some(a=>a.libraryId===localLibrary&&a.kind==='post'))throw new Error('投稿済みの可能性がある作品があります。先に保存結果を確認してください。');
   const selected=[...postSelection];if(!selected.length)throw new Error('追加する作品を選んでください。');
   if(!postCheck?.valid)throw new Error('投稿前チェックを完了してから追加してください。');
+  if(!matchesCheckedFiles(selected,'#postFiles','#postDirectory')){
+    postCheck=null;postSelection=[];updatePostSelection();
+    throw Error('選択が変わったため、追加を中止しました。ファイルを選び直してください。');
+  }
   const attachments=[...$('#postAttachments').files];
   await attachmentTools.validateAttachments(attachments);
   const path=await library.postGame(root, selected, preview,progress=>status(progress.phase==='validate'?'作品の形式を確認しています…':progress.phase==='copy'?`ファイルをコピーしています：${progress.current} / ${progress.total}`:'作品情報を保存しています…'));
