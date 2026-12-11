@@ -17,7 +17,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   const records = [];
   for await (const item of directory.values()) {
     signal?.throwIfAborted();
-    if (item.name.startsWith('.gameportal-backup-') || item.name.endsWith('.crswap')) continue;
+    if (item.name.startsWith('GAME-PORTAL-backup-') || item.name.endsWith('.crswap')) continue;
     if (++state.seen > 10000) throw new Error('バックアップの項目数が1万件を超えています。');
     if (/^\.gameportal-(?:uploading|content-pending\.json)$/.test(item.name)) {
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
@@ -52,7 +52,7 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
-  const name = '.gameportal-backup-' + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
+  const name = 'GAME-PORTAL-backup-' + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
   const container = await destination.getDirectoryHandle(name, {create:true});
   const copy = await container.getDirectoryHandle('library', {create:true});
   await tools.writeFile(copy, '.gameportal-uploading', 'backup in progress');

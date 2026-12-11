@@ -197,7 +197,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 <header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.43</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
-<p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
+<p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
 <section id="filters" class="filters" hidden aria-label="ゲームを探す"><div class="search-row"><label class="search-field"><span class="sr">ゲームを検索</span><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" aria-describedby="searchSummary" placeholder="ゲームをさがす"></label><button id="clearFilters" class="secondary" hidden>絞り込みを解除</button></div><details id="filterDetails" class="filter-details"><summary>くわしくさがす <span id="filterCount" class="hint"></span></summary><div class="search-options"><label>検索対象<select id="searchScope"><option value="all">すべて</option><option value="title">ゲーム名</option><option value="tags">タグ</option><option value="environment">開発環境</option><option value="description">概要・操作方法</option></select></label><label>作品形式<select id="kindFilter"><option value="">すべて</option><option value="html">HTML・書き出しフォルダー</option><option value="zip">WebゲームZIP</option><option value="exe">Windows EXE</option><option value="pyxapp">Pyxel PYXAPP</option></select></label><label>作成ツール<select id="environmentFilter"><option value="">すべての開発環境</option></select></label><label>タグの条件<select id="tagMatch"><option value="all">すべてのタグ</option><option value="any">どれかのタグ</option></select></label><label>並べ替え<select id="sortGames"><option value="name-asc">名前：あいうえお順</option><option value="name-desc">名前：逆順</option><option value="updated">設定の更新が新しい順</option><option value="added">追加が新しい順</option><option value="pinned">固定した作品を先に</option><option value="played" hidden>最近遊んだ順</option></select></label></div><p id="searchSummary" class="hint" role="status">0件中 0件を表示</p><p class="hint search-help">空白で区切ったキーワードはすべて一致。形式・開発環境・タグは組み合わせて絞り込めます。</p><div id="tagFilterArea" hidden><p class="filter-label">タグで絞り込み </p><div class="tag-tools"><label><span class="sr">タグを検索</span><input id="tagSearch" type="search" placeholder="タグを検索"></label><label><span class="sr">タグの分類</span><select id="tagCategory"><option value="">すべての分類</option></select></label><span id="tagFilterSummary" class="hint" role="status"></span></div><div id="tagFilters" class="tags" aria-label="タグで絞り込み"></div><button id="tagMore" type="button" class="secondary" hidden>タグをさらに表示</button></div></details><div id="activeFilters" class="active-filters" aria-label="選択中の検索条件" hidden></div></section>
 <div id="libraryViewTools" class="library-view-tools" hidden><label>ゲームを絞り込む<select id="libraryView"><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="recent">最近遊んだゲーム</option></select></label><label>表示サイズ<select id="cardSize"><option value="normal">標準</option><option value="compact">小さく</option><option value="large">大きく</option></select></label></div><div id="viewPreferenceNotice" class="notice" role="status" hidden><span id="viewPreferenceMessage"></span> <button id="retryGameViews" class="secondary">表示設定を再読込</button></div><div class="buttons"><button id="randomGame" type="button" class="secondary" hidden>表示中の作品からランダムに遊ぶ</button></div><div id="games" class="grid"></div><div class="load-more"><button id="loadMore" class="secondary" hidden>さらに表示</button></div><div id="emptyState" class="empty-state"><div class="empty-icon" aria-hidden="true">＋</div><h2 id="emptyTitle">ゲームをはじめよう</h2><p id="folderSuggestion" class="hint" hidden></p><p id="empty" class="empty" hidden>ゲームを保存したフォルダーを選んでください。</p><div class="buttons empty-actions"><button id="setupFolder" hidden title="フォルダーをここにドラッグしても接続できます">保存先フォルダーを選ぶ</button><button id="emptyReset" class="secondary" hidden>検索条件を解除</button><button id="emptyPost" hidden>最初のゲームを追加</button></div></div></main>
 <dialog id="help" class="wide-dialog" aria-labelledby="helpTitle">
@@ -1383,7 +1383,7 @@ async function scan(root, metadata, {signal,onProgress,includeDeleted=false} = {
   async function walk(folder, prefix = '', depth = 0) {
     signal?.throwIfAborted();
     try { await read(()=>folder.getFileHandle('.gameportal-uploading')); return; } catch (error) { if (error.name !== 'NotFoundError') throw error; }
-    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') return; if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name)) entries.push(entry);progress(); }
+    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') return; if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
     const html = entries.filter(e => e.kind === 'file' && /\.html?$/i.test(e.name));
     let native=null;try{native=nativeLayout(entries.filter(e=>e.kind==='file').map(e=>e.name));}catch{}
     const entry = native ? entries.find(e=>e.name===native.entry) : html.find(e => /^index\.html?$/i.test(e.name)) || (html.length === 1 ? html[0] : null);
@@ -2844,7 +2844,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   const records = [];
   for await (const item of directory.values()) {
     signal?.throwIfAborted();
-    if (item.name.startsWith('.gameportal-backup-') || item.name.endsWith('.crswap')) continue;
+    if (item.name.startsWith('GAME-PORTAL-backup-') || item.name.endsWith('.crswap')) continue;
     if (++state.seen > 10000) throw new Error('バックアップの項目数が1万件を超えています。');
     if (/^\.gameportal-(?:uploading|content-pending\.json)$/.test(item.name)) {
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
@@ -2879,7 +2879,7 @@ async function backupLibrary(source, destination, tools, {signal, onProgress, av
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
-  const name = '.gameportal-backup-' + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
+  const name = 'GAME-PORTAL-backup-' + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
   const container = await destination.getDirectoryHandle(name, {create:true});
   const copy = await container.getDirectoryHandle('library', {create:true});
   await tools.writeFile(copy, '.gameportal-uploading', 'backup in progress');
@@ -5982,19 +5982,26 @@ function updateBackupControls() {
   $('#abortLibraryBackup').hidden = !backupOperation;
 }
 
-async function runLibraryBackup() {
+async function runLibraryBackup({automatic=false}={}) {
   if (launcherEdition === 'player' || !backupFolderSelected() || backupOperation) return;
   const {source, destination} = backupTarget;
   const controller = new AbortController();
   backupOperation = controller;
   updateBackupControls();
+  const abortAutomatic = $('#abortAutomaticBackup');
+  abortAutomatic.hidden = !automatic;
   backupProgress.textContent = 'ファイルを確認しています…';
+  if (automatic) $('#status').textContent = '自動バックアップを準備しています…';
+  let lastProgressUpdate = 0;
   try {
     await requireLibraryConnection(false, controller.signal);
     const result = await libraryBackup.backupLibrary(source, destination, library, {
       signal:controller.signal,
       onProgress({phase, completed, total}) {
+        if (completed < total && performance.now() - lastProgressUpdate < 300) return;
+        lastProgressUpdate = performance.now();
         backupProgress.textContent = (phase === 'copy' ? 'コピー中 ' : '照合中 ') + completed + ' / ' + total;
+        if (automatic) $('#status').textContent = '自動バックアップ ' + backupProgress.textContent;
       },
     });
     nextBackupTime = Date.now() + backupInterval;
@@ -6011,6 +6018,7 @@ async function runLibraryBackup() {
     throw error;
   } finally {
     backupOperation = null;
+    abortAutomatic.hidden = true;
     updateBackupControls();
   }
 }
@@ -6050,6 +6058,7 @@ $('#startLibraryBackup').onclick = async () => {
   updateBackupControls();
 };
 $('#abortLibraryBackup').onclick = () => backupOperation?.abort();
+$('#abortAutomaticBackup').onclick = () => backupOperation?.abort();
 
 if (launcherEdition !== 'player') {
   setInterval(async () => {
@@ -6064,7 +6073,7 @@ if (launcherEdition !== 'player') {
       status('自動バックアップを停止しました。設定から保存先を選び直してください。');
       return;
     }
-    await action(runLibraryBackup);
+    await action(() => runLibraryBackup({automatic:true}));
     updateBackupControls();
   }, 30000);
 }

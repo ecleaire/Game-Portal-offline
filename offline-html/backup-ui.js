@@ -52,19 +52,26 @@ function updateBackupControls() {
   $('#abortLibraryBackup').hidden = !backupOperation;
 }
 
-async function runLibraryBackup() {
+async function runLibraryBackup({automatic=false}={}) {
   if (launcherEdition === 'player' || !backupFolderSelected() || backupOperation) return;
   const {source, destination} = backupTarget;
   const controller = new AbortController();
   backupOperation = controller;
   updateBackupControls();
+  const abortAutomatic = $('#abortAutomaticBackup');
+  abortAutomatic.hidden = !automatic;
   backupProgress.textContent = 'ファイルを確認しています…';
+  if (automatic) $('#status').textContent = '自動バックアップを準備しています…';
+  let lastProgressUpdate = 0;
   try {
     await requireLibraryConnection(false, controller.signal);
     const result = await libraryBackup.backupLibrary(source, destination, library, {
       signal:controller.signal,
       onProgress({phase, completed, total}) {
+        if (completed < total && performance.now() - lastProgressUpdate < 300) return;
+        lastProgressUpdate = performance.now();
         backupProgress.textContent = (phase === 'copy' ? 'コピー中 ' : '照合中 ') + completed + ' / ' + total;
+        if (automatic) $('#status').textContent = '自動バックアップ ' + backupProgress.textContent;
       },
     });
     nextBackupTime = Date.now() + backupInterval;
@@ -81,6 +88,7 @@ async function runLibraryBackup() {
     throw error;
   } finally {
     backupOperation = null;
+    abortAutomatic.hidden = true;
     updateBackupControls();
   }
 }
@@ -120,6 +128,7 @@ $('#startLibraryBackup').onclick = async () => {
   updateBackupControls();
 };
 $('#abortLibraryBackup').onclick = () => backupOperation?.abort();
+$('#abortAutomaticBackup').onclick = () => backupOperation?.abort();
 
 if (launcherEdition !== 'player') {
   setInterval(async () => {
@@ -134,7 +143,7 @@ if (launcherEdition !== 'player') {
       status('自動バックアップを停止しました。設定から保存先を選び直してください。');
       return;
     }
-    await action(runLibraryBackup);
+    await action(() => runLibraryBackup({automatic:true}));
     updateBackupControls();
   }, 30000);
 }
