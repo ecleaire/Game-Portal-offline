@@ -205,6 +205,11 @@ test('a close error is unconfirmed whether the stream committed or retained the 
 test('an unconfirmed initial post retains copies and the uploading marker instead of deleting a possibly committed game',async()=>{
   const m=memoryFolder({close:async(name,pending,files)=>{if(name.endsWith('.gameportal.json')){files.set(name,pending);throw new DOMException('Close result lost','NetworkError');}}});let error;try{await postGame(m.root,[new File(['<h1>Game</h1>'],'game.html')],{});}catch(e){error=e;}assert.equal(error.code,'SETTINGS_SAVE_UNCONFIRMED');const folder=m.folders.get(error.attempt.uploadFolder);assert(folder.files.has('game.html'));assert(folder.files.has('.gameportal-uploading'));assert.equal((await scan(m.root,{games:{}})).length,0);assert.equal((await library.verifySettingsSave(m.root,error.attempt)).state,'confirmed');
 });
+test('a same-size post write corruption is rejected without leaving a visible game',async()=>{
+  let written=false;const m=memoryFolder({close:async(name)=>{if(name==='game.html')written=true;},read:async(name,files)=>{if(written&&name==='game.html')files.set(name,'<h1>FAIL</h1>');}});
+  await assert.rejects(postGame(m.root,[new File(['<h1>Game</h1>'],'game.html')],{}),/内容が一致/);
+  assert.equal((await scan(m.root,{games:{}})).length,0);
+});
 test('dependency checks resolve JS module and document bases and ignore comments, quoted source and regex',()=>{
   const js=`// fetch('comment.png')\nconst text="fetch('string.png')";const regex=/fetch('regex.png')/;import item from './module.js';export {item} from '../other.js';fetch('assets/data.json');new Worker(new URL('./worker.js',import.meta.url));import('./late.js');fetch(prefix+'.json');import('pkg');`;
   const r=analyzeDependencies(js,'js/main.js','js','index.html');assert.deepEqual(r.required.sort(),['js/module.js','other.js','assets/data.json','js/worker.js','js/late.js'].sort());assert(r.unverified.some(v=>v.includes('動的')));assert(r.unverified.some(v=>v.includes('import map')));

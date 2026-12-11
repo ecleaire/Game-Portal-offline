@@ -95,6 +95,7 @@ async function recoverFolderConnection(){
 }
 setInterval(()=>{void recoverFolderConnection();},5000);
 window.addEventListener('hashchange',()=>{if(nativeBridge&&(!root||root.nativeReadOnly)&&['','#main','#libraryTitle'].includes(location.hash))try{rememberNativePageConnection(location.href);}catch{}});
+let temporaryPlay = false;
 let openedGame = null, stopGame = null, pendingSave = null, saveTimer, flushing = null, activePlay = null, closingPlayer = false;
 let actionCompletion=null,playerRequest=null,playerReloadWorker=null,playerCloseOperation=null;
 let saveFileRead=null;
@@ -259,8 +260,11 @@ const status = message => {
 function numberedMessage(error, message=error.message, fallback){
  return message+'（エラー番号 '+errorTools.describeError(error,fallback).number+'）';
 }
+const recentErrorCodes=[];
 function reportError(error){
  const info=errorTools.describeError(error);status(info.display);
+ recentErrorCodes.push({time:new Date().toISOString(),number:info.number,code:info.code});
+ if(recentErrorCodes.length>30)recentErrorCodes.shift();
  $('#operationErrorDetail').hidden=false;$('#operationErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+info.details;
 }
 async function rememberedScope(scope){
@@ -842,6 +846,13 @@ async function render() {
   $('#libraryView').disabled=!viewPreferencesReady;const view=viewPreferencesReady?$('#libraryView').value:'all';$('#sortGames').disabled=view==='recent';$('#sortGames option[value=played]').hidden=view!=='recent';
   if(view==='favorites')matches=matches.filter(g=>gameViews.get(g.id)?.favorite);
   if(view==='recent')matches=matches.filter(g=>gameViews.get(g.id)?.lastPlayed>0).sort((a,b)=>gameViews.get(b.id).lastPlayed-gameViews.get(a.id).lastPlayed||a.title.localeCompare(b.title,'ja')).slice(0,30);
+  const playable=matches.filter(game=>!game.settingsError&&game.kind!=='exe');
+  const random=$('#randomGame');random.hidden=!playable.length;
+  random.onclick=()=>{
+    if(revision!==renderRevision||!playable.length)return;
+    const selected=playable[Math.floor(Math.random()*playable.length)];
+    return action(()=>playGame(selected),false,true);
+  };
   $('#count').textContent = String(matches.length); $('#emptyState').hidden = matches.length > 0;
   $('#loadMore').hidden=matches.length<=renderLimit;$('#loadMore').textContent=`さらに表示（残り${Math.max(0,matches.length-renderLimit)}件）`;
   const visibleCards=[],thumbnailJobs=[];
@@ -912,7 +923,7 @@ function updatePlayerInfo(){
   const native=openedGame.kind==='exe',mac=/Mac/i.test(navigator.platform);
   $('#nativeLaunch').hidden=!native;$('#nativeLaunch').disabled=busy||mac||!nativeBridge||!!openedGame.settingsError||syncPaused;
   $('#nativeReason').hidden=!native;$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'Windowsの別ウィンドウで起動します。信頼できるゲームだけ実行してください。セーブはゲーム自身が管理します。':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
-  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
+  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#restartWithoutSave').hidden=!activePlay?.supportsSave;$('#temporaryPlayNotice').hidden=!activePlay?.temporary||!activePlay?.supportsSave;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
   $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
   $('#playerDescription').textContent=openedGame.description||'';$('#playerInstructions').textContent=openedGame.instructions||'';
@@ -1019,7 +1030,7 @@ async function flushSave() {
   try { return await flushing; } finally { flushing = null; }
 }
 function receiveSave(session, data) {
-  if (activePlay !== session || !localState.validSave(data)) return;
+  if (activePlay !== session || session.temporary || !localState.validSave(data)) return;
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
   pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 150);
 }
@@ -1041,8 +1052,8 @@ function interruptPlayerReads(){
   if(gameLoading){gameLoading.cancelled=true;gameLoading.controller.abort();if(gameLoading.folder?.nativeReadOnly)gameLoading.folder.cancelReads?.();}
   if(root!==folder&&(root?.nativeReadOnly||root?.nativeDesktop))root.cancelReads?.();
 }
-function requestPlayerOperation(kind){
-  playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary};
+function requestPlayerOperation(kind,temporary=temporaryPlay){
+  playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'再読込を準備しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
 }
@@ -1059,7 +1070,7 @@ function runPlayerReloads(){
       await actionCompletion;
       if(playerRequest!==request)continue;
       if(!$('#player').open||root!==request.folder||localLibrary!==request.libraryId){playerRequest=null;return;}
-      await action(async()=>{if(playerRequest===request)await playGame(request.game,{refreshFirst:true});},false,true);
+      await action(async()=>{if(playerRequest===request)await playGame(request.game,{refreshFirst:true,temporary:request.temporary});},false,true);
       if(playerRequest===request)playerRequest=null;
     }
   })().finally(()=>{playerReloadWorker=null;updateGameLoadControls();if(playerRequest?.kind==='reload')return runPlayerReloads();});
@@ -1069,11 +1080,11 @@ function reloadPlayer(){
   if(!openedGame||openedGame.kind==='exe')return;
   requestPlayerOperation('reload');return runPlayerReloads();
 }
-async function playGame(game,{refreshFirst=false}={}){
+async function playGame(game,{refreshFirst=false,temporary=false}={}){
   const focusRevision=interactionRevision;
   if(!await flushSave())return;
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
-  openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
+  temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
   catch(error){
@@ -1114,7 +1125,7 @@ async function loadGame(game,task) {
     openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;$('#playerStatus').textContent='';
     if(!$('#player').open)$('#player').showModal();updatePlayerInfo();return;
   }
-  const session = { libraryId: localLibrary, game, release: await localState.acquirePlaySession(localLibrary, game.id) };
+  const session = { libraryId: localLibrary, game, temporary:temporaryPlay, release: await localState.acquirePlaySession(localLibrary, game.id) };
   if(playRevision!==launch){session.release();return;}
   activePlay = session;openedGame=game;$('#frame').hidden=false;updatePlayerInfo();
   $('#playerTitle').textContent = game.title; $('#playerStatus').textContent = '読み込んでいます…'; $('#player').showModal();
@@ -1129,7 +1140,11 @@ async function loadGame(game,task) {
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
-    $('#saveTools').hidden = game.kind === 'pyxapp' || !!embedded;
+    const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
+    $('#saveTools').hidden=!supportsSave||session.temporary;
+    $('#restartWithoutSave').hidden=!supportsSave;
+    $('#restartWithoutSave').textContent=session.temporary?'保存済みのセーブを使う':'セーブなしで試す';
+    $('#temporaryPlayNotice').hidden=!session.temporary;
     if (game.kind === 'pyxapp' || embedded) {
       if (file.size > 50 * 1024 * 1024) throw new Error('PYXAPPは50MB以内にしてください。');
       const bytes = embedded ? player.decodeBase64(embedded) : new Uint8Array(await read(()=>file.arrayBuffer())); library.validatePyxapp(bytes);
@@ -1149,6 +1164,7 @@ async function loadGame(game,task) {
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
+          if(session.temporary)return undefined;
           loadingStage(task,'セーブを確認中');
           const shared=root.nativeReadOnly?{state:'local'}:await sharedSaves.syncSave(root,session.libraryId,game.id,library,localState,{pullOnly:true,signal});
           if(shared.state==='conflict'){sharedSaveIssues.set(game.id,{game,result:shared});saveSyncRows();throw Error('セーブが別々のPCで進んでいます。ホームに戻り「設定」→「セーブの共有」で使うセーブを選んでください。');}
@@ -1181,6 +1197,10 @@ async function loadGame(game,task) {
 
 $('#retryPlaying').onclick=reloadPlayer;
 $('#reloadPlaying').onclick=reloadPlayer;
+$('#restartWithoutSave').onclick=()=>{
+  if(!activePlay||!stopGame||$('#restartWithoutSave').hidden)return;
+  requestPlayerOperation('reload',!activePlay.temporary);return runPlayerReloads();
+};
 $('#nativeLaunch').onclick=()=>action(async()=>{
   await requireLibraryConnection();if(openedGame?.kind!=='exe'||openedGame.settingsError)throw new Error('ゲームの設定を確認してください。');
   const launchedGame=openedGame,launchedLibrary=localLibrary;
@@ -1203,6 +1223,10 @@ $('#helpContent').addEventListener('scroll',()=>{
   markHelpTopic(current);
 },{passive:true});
 $('#settingsButton').onclick = () => $('#settings').showModal();
+$('#exportDiagnostics').onclick=()=>{
+  const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='game-portal-diagnostics.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
 $('#homeLink').onclick=event=>{
   event.preventDefault();if(busy||starting||closingPlayer||!confirmEditClose())return;
   return action(async()=>{
@@ -1881,15 +1905,19 @@ function attachmentEditingAllowed(target) {
 }
 
 async function refreshAttachments(target, signal) {
+  const searchingTrash = $('#attachmentTrash').getAttribute('aria-pressed') === 'true';
+  const editable = attachmentEditingAllowed(target);
   const files = await readTasks.readWithSignal(
-    () => attachmentTools.listAttachments(target.folder, target.game.id, signal), signal);
+    () => searchingTrash
+      ? attachmentTools.listAttachmentTrash(target.folder, target.game.id, signal)
+      : attachmentTools.listAttachments(target.folder, target.game.id, signal, editable), signal);
   if (attachmentTarget !== target || !$('#attachments').open) return;
   const rows = [];
   for (const [kind, title] of [['image', '画像'], ['pdf', 'PDF']]) {
     const section = document.createElement('section');
     const heading = document.createElement('h3');
     const items = files.filter(file => file.kind === kind);
-    heading.textContent = title + '（' + items.length + ' / 10）';
+    heading.textContent = title + '（' + items.length + (searchingTrash ? '件を退避）' : ' / 10）');
     section.append(heading);
     if (!items.length) {
       const empty = document.createElement('p');
@@ -1901,12 +1929,33 @@ async function refreshAttachments(target, signal) {
       const row = document.createElement('div');
       row.className = 'attachment-row';
       const label = document.createElement('span');
-      label.textContent = file.name;
+      const duplicate = items.filter(item => item.name === file.name).length > 1;
+      const labelText = duplicate ? file.name + ' · ' + file.key.slice(0, 8) : file.name;
+      label.textContent = labelText;
+      if (!searchingTrash && Number.isFinite(file.size)) label.title = file.size.toLocaleString() + ' バイト';
+      if (searchingTrash) {
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.className = 'secondary';
+        restore.textContent = '復元';
+        restore.setAttribute('aria-label', labelText + 'を復元');
+        restore.onclick = () => {
+          if (busy || playerRequest) return;
+          return writeAction(async () => {
+            await checkAttachmentTarget(target);
+            await attachmentTools.restoreAttachment(target.folder, target.game.id, file, library.writeFile);
+            return afterAttachmentChange(target, '添付ファイルを復元しました。');
+          });
+        };
+        row.append(label, restore);
+        section.append(row);
+        continue;
+      }
       const open = document.createElement('button');
       open.type = 'button';
       open.className = 'secondary';
       open.textContent = kind === 'pdf' ? 'ダウンロード' : '画像を見る';
-      open.setAttribute('aria-label', file.name + (kind === 'pdf' ? 'をダウンロード' : 'を見る'));
+      open.setAttribute('aria-label', labelText + (kind === 'pdf' ? 'をダウンロード' : 'を見る'));
       open.onclick = () => showAttachment(target, file);
       row.append(label, open);
       if (attachmentEditingAllowed(target)) {
@@ -1914,13 +1963,13 @@ async function refreshAttachments(target, signal) {
         remove.type = 'button';
         remove.className = 'secondary';
         remove.textContent = '削除';
-        remove.setAttribute('aria-label', file.name + 'を削除');
+        remove.setAttribute('aria-label', labelText + 'を削除');
         remove.onclick = () => {
-          if (busy || playerRequest || !confirm('「' + file.name + '」を削除しますか？')) return;
+          if (busy || playerRequest || !confirm('「' + labelText + '」を削除して、復元用の保管先に残しますか？')) return;
           attachmentRead?.abort();
           return writeAction(async () => {
             await checkAttachmentTarget(target);
-            await attachmentTools.removeAttachment(target.folder, target.game.id, file.key);
+            await attachmentTools.removeAttachment(target.folder, target.game.id, file, library.writeFile);
             clearAttachmentPreview();
             return afterAttachmentChange(target, '添付ファイルを削除しました。');
           });
@@ -1983,6 +2032,10 @@ function openAttachments(game) {
   clearAttachmentPreview();
   $('#attachmentGame').textContent = game.title;
   $('#attachmentEditor').hidden = !attachmentEditingAllowed(target);
+  $('#attachmentTrash').setAttribute('aria-pressed', 'false');
+  $('#attachmentTrash').textContent = '削除した添付を見る';
+  $('#attachmentFiles').parentElement.hidden = false;
+  $('#addAttachments').hidden = false;
   $('#attachmentFiles').value = '';
   $('#attachmentList').replaceChildren();
   $('#attachmentStatus').textContent = '添付ファイルを確認しています…';
@@ -2003,6 +2056,22 @@ $('#attachments').addEventListener('close', () => {
 });
 $('#playAttachments').onclick = () => openAttachments(openedGame);
 $('#editAttachments').onclick = () => openAttachments(editing);
+$('#attachmentTrash').onclick = () => {
+  const target = attachmentTarget;
+  if (busy || !target || !attachmentEditingAllowed(target)) return;
+  const button = $('#attachmentTrash'), trash = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed', String(trash));
+  button.textContent = trash ? '添付一覧に戻る' : '削除した添付を見る';
+  $('#attachmentFiles').parentElement.hidden = trash;
+  $('#addAttachments').hidden = trash;
+  clearAttachmentPreview();
+  const {read, stop} = startAttachmentRead();
+  $('#attachmentList').replaceChildren();
+  $('#attachmentStatus').textContent = '添付ファイルを確認しています…';
+  refreshAttachments(target, read.signal).then(() => {
+    if (attachmentRead === read && !read.signal.aborted) $('#attachmentStatus').textContent = '';
+  }).catch(error => attachmentReadFailed(target, read, error)).finally(stop);
+};
 $('#addAttachments').onclick = () => {
   if (busy || playerRequest) return;
   const target = attachmentTarget;

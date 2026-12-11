@@ -410,7 +410,20 @@ export async function postGame(root, files, packageTools, onProgress = () => {})
   try {
     await writeFile(dir, '.gameportal-uploading', '投稿準備中');
     onProgress({phase:'copy',current:0,total:files.length});
-    for (let i = 0; i < files.length; i++) { await writeFile(dir, paths[i], files[i]);onProgress({phase:'copy',current:i+1,total:files.length}); }
+    for (let i = 0; i < files.length; i++) {
+      const original = files[i];
+      await writeFile(dir, paths[i], original);
+      const saved = await getFile(dir, paths[i]);
+      if (saved.size !== original.size) throw new Error('追加したファイルのサイズが一致しません：' + paths[i]);
+      // Compare bounded chunks so verification doesn't allocate the whole game.
+      const block = 1024 * 1024;
+      for(let from=0; from<original.size; from+=block){
+        const [left,right]=await Promise.all([original.slice(from,from+block).arrayBuffer(),saved.slice(from,from+block).arrayBuffer()]);
+        const a=new Uint8Array(left), b=new Uint8Array(right);
+        if(a.length!==b.length || a.some((byte,index)=>byte!==b[index])) throw new Error('追加したファイルの内容が一致しません：' + paths[i]);
+      }
+      onProgress({phase:'copy',current:i+1,total:files.length});
+    }
     const layout = single ? null : native || packageTools.webArchiveLayout(paths);
     const entry = single ? paths[0] : layout.root + layout.entry;
     const relative = name + '/' + entry;

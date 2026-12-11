@@ -70,6 +70,12 @@ try{
   await expect(dialog.getByText('画像（0 / 10）')).toBeVisible();
   await creator.evaluate(async()=>{releasePreview();await new Promise(resolve=>setTimeout(resolve,0));});
   await expect(creator.locator('#attachmentPreview')).toBeHidden();
+  await creator.locator('#attachmentTrash').click();
+  await expect(dialog.getByRole('button',{name:'操作.pngを復元'})).toBeVisible();
+  await dialog.getByRole('button',{name:'操作.pngを復元'}).click();
+  await expect(creator.locator('#attachmentStatus')).toContainText('復元しました');
+  await creator.locator('#attachmentTrash').click();
+  await expect(dialog.getByText('画像（1 / 10）')).toBeVisible();
   // Delay an old listing, then add a file. The old result must not replace the new list.
   await dialog.locator('[data-close]').click();
   await creator.evaluate(()=>{
@@ -132,6 +138,7 @@ try{
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await player.locator('#playAttachments').click();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
+  await expect(player.locator('#attachmentTrash')).toBeHidden();
   const playerFiles=player.locator('#attachments');
   await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
   await expect(playerFiles.getByRole('button',{name:'別紙.pdfをダウンロード'})).toHaveCount(0);

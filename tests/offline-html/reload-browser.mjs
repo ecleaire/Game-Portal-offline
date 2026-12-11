@@ -18,7 +18,12 @@ try{
  for(const edition of ['creator','player']){
   await page.goto('http://127.0.0.1:'+server.address().port+'/'+edition);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});
   await page.evaluate(async edition=>{window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('reload',{create:true});if(edition==='creator')await library.ensureLibraryId(fixtureRoot);window.fixtureSource=title=>'<h1>'+title+'</h1><output></output><script>document.querySelector("output").textContent=localStorage.score||"none";document.body.dataset.boot=String(Math.random());</script>';const handle=await fixtureRoot.getFileHandle('Game.html',{create:true}),writer=await handle.createWritable();await writer.write(fixtureSource('Original'));await writer.close();window.showDirectoryPicker=async()=>fixtureRoot;},edition);
-  await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);await page.locator('.game-title-link').filter({hasText:'Game'}).click();
+  await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
+  await page.locator('#settingsButton').click();
+  await page.evaluate(()=>reportError(new Error('DO_NOT_EXPORT private-folder')));
+  const download=page.waitForEvent('download');await page.locator('#exportDiagnostics').click();
+  const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
+  await page.keyboard.press('Escape');await page.locator('#randomGame').click();
   const body=page.frameLocator('#frame').locator('body'),reload=page.locator('#reloadPlaying');await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
   await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
@@ -82,7 +87,12 @@ try{
   await page.evaluate(()=>{window.normalSharedSave=sharedSaves.syncSave;window.finishSharedCommit=null;let first=true;sharedSaves.syncSave=async(...args)=>{if(first){first=false;await new Promise(resolve=>window.finishSharedCommit=resolve);return {state:'local'};}return normalSharedSave(...args);};});
   await page.locator('.game-title-link').filter({hasText:'Game'}).click();await page.waitForFunction(()=>!!window.finishSharedCommit);await reload.click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,openedGame.id);release();return false;}catch{return true;}}),true);
   await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();assert.equal(await page.evaluate(()=>busy),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSharedSave;finishSharedCommit();});await page.waitForFunction(()=>!busy&&!playerReloadWorker&&!closingPlayer);await expect(page.locator('#player')).toBeHidden();
-  await page.locator('.game-title-link').filter({hasText:'Game'}).click();await expect(body.locator('output')).toHaveText('last-close');await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
+  await page.locator('.game-title-link').filter({hasText:'Game'}).click();await expect(body.locator('output')).toHaveText('last-close');
+  await page.locator('#playerMoreTools > summary').click();await page.locator('#restartWithoutSave').click();
+  await expect(body.locator('output')).toHaveText('none');await expect(page.locator('#temporaryPlayNotice')).toBeVisible();
+  await body.evaluate(()=>localStorage.score='discard');await reload.click();await expect(body.locator('output')).toHaveText('none');await page.waitForFunction(()=>!playerReloadWorker);
+  await page.locator('#playerMoreTools > summary').click();await expect(page.locator('#saveTools')).toBeHidden();await page.locator('#restartWithoutSave').click();
+  await expect(body.locator('output')).toHaveText('last-close');await expect(page.locator('#temporaryPlayNotice')).toBeHidden();await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
   // Pyxel must obtain a fresh rendered document on repeated reloads, including fallback codecs.
   await context.addInitScript(()=>{Uint8Array.fromBase64=undefined;Uint8Array.prototype.toBase64=undefined;});
   await page.evaluate(async bytes=>{const handle=await fixtureRoot.getFileHandle('Tiny.pyxapp',{create:true}),writer=await handle.createWritable();await writer.write(new Uint8Array(bytes));await writer.close();await refresh();},pyxelBytes);
