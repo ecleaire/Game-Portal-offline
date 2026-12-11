@@ -41,6 +41,7 @@ try{
  // that the transferred game hides editing tools and keeps its own saves.
  await receiver.locator('#settingsButton').click();await receiver.locator('#enableEditing').uncheck();await receiver.waitForFunction(()=>!busy);await receiver.locator('#settings [data-close]').click();
  await receiver.locator('.game-title-link').click();await receiver.waitForFunction(()=>!busy);await expect(receiver.locator('#playerDescription')).toHaveText('移行した概要');await expect(receiver.locator('#playerInstructions')).toHaveText('移行した操作方法');await expect(receiver.frameLocator('#frame').locator('body')).toHaveAttribute('data-previous','none');await expect(receiver.frameLocator('#frame').locator('body')).toHaveAttribute('data-version','updated');await expect(receiver.locator('#editPlaying')).toBeHidden();await receiver.locator('#closePlayer').click();
+ await expect(receiver.locator('#player')).toBeHidden();
  assert.deepEqual(await receiver.evaluate(()=>localState.loadLocalSave(localLibrary,games[0].id)),{level:'receiver'});assert.deepEqual(await sender.evaluate(()=>localState.loadLocalSave(localLibrary,games[0].id)),{level:'sender-only'});
  assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
  console.log('Portability passed: moved/renamed file HTML starts in a fresh profile; copied library in a different profile/folder retains IDs, per-game metadata/image/history, plays offline and keeps saves separate. Physical second PC/macOS/NAS remain untested.');

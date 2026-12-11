@@ -55,7 +55,18 @@ try{
   assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  }
  // Runtime startup (including Pyxel) can be stopped after parent-side reads finish.
- await page.evaluate(()=>{window.normalStart=player.startPlayer;player.startPlayer=()=>{window.runtimeWaiting=true;return ()=>window.runtimeStopped=true;};});await first().click();await page.waitForFunction(()=>!busy&&window.runtimeWaiting);await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>window.runtimeStopped),true);await page.evaluate(()=>player.startPlayer=normalStart);await expect(page.locator('#player')).toBeHidden();
+ await page.evaluate(()=>{
+  window.normalStart=player.startPlayer;
+  player.startPlayer=()=>{
+   window.runtimeWaiting=true;
+   const stop=()=>window.runtimeStopped=true;
+   stop.waitForSaveMessages=async()=>true;
+   return stop;
+  };
+ });
+ await first().click();await page.waitForFunction(()=>!busy&&window.runtimeWaiting);
+ await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();
+ assert.equal(await page.evaluate(()=>window.runtimeStopped),true);await page.evaluate(()=>player.startPlayer=normalStart);
  // Save synchronization may already be committing: keep the play lock until it finishes.
  await page.evaluate(()=>{window.normalSync=sharedSaves.syncSave;sharedSaves.syncSave=async()=>{await new Promise(resolve=>window.finishSaveCommit=resolve);return {state:'local'};};});await first().click();await page.waitForFunction(()=>!!window.finishSaveCommit);await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return false;}catch{return true;}}),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSync;finishSaveCommit();});await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(async()=>{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return true;}),true);
  await first().click();await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');await page.waitForFunction(()=>!busy);await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!folderWatchPromise);

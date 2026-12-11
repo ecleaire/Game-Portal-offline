@@ -15,9 +15,9 @@ async function start(initial){
  for(let n=0;n<250;n++){try{await readFile(ready);break;}catch{if(processHandle.exitCode!==null)throw Error('Desktop exited: '+processHandle.exitCode);if(n===249)throw Error('Desktop did not become ready');await delay(100);}}
  browser=await chromium.connectOverCDP('http://127.0.0.1:'+port);for(let n=0;n<150;n++){page=browser.contexts()[0]?.pages().find(p=>p.url().includes('gameportal.desktop.invalid'));if(page)break;await delay(100);}assert(page,'Desktop page');page.on('console',m=>{if(m.type()==='error')desktopLogs.push(m.text().replace(/root=[a-f0-9]+/g,'root=[redacted]'));});page.on('requestfailed',r=>desktopLogs.push(r.url().split('?')[0]+' '+r.failure()?.errorText));await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:20000});
 }
-async function close(){
- await page.waitForFunction(()=>!busy&&!syncPromise&&!pendingSave&&!flushing);
- await page.evaluate(async()=>{if(!await flushSave())throw Error('Save not complete');chrome.webview.postMessage({id:2147483646,op:'closeWindow'});});
+async function close({waitForSave=true}={}){
+ if(waitForSave)await page.waitForFunction(()=>!busy&&!syncPromise&&!pendingSave&&!flushing);
+ await page.evaluate(()=>chrome.webview.postMessage({id:2147483646,op:'closeWindow'}));
  const deadline=Date.now()+15000;while(processHandle.exitCode===null&&Date.now()<deadline)await delay(100);assert.notEqual(processHandle.exitCode,null,'Desktop closes after saves');await browser.close().catch(()=>{});browser=null;processHandle=null;
 }
 try{
@@ -50,7 +50,28 @@ try{
  await start(false);await page.locator('#settingsButton').click();page.once('dialog',dialog=>{assert.match(dialog.message(),/すべてのPC.*旧版/);return dialog.dismiss();});await page.locator('#desktopShareConnection').click();await page.waitForFunction(()=>!busy);assert((await readdir(join(temp,'standalone'))).includes('.gameportal-connection.lock'));assert.deepEqual(JSON.parse(await readFile(join(temp,'standalone','GAME-PORTAL-CONNECTION.json'),'utf8')),shared);
  let confirmations=0;const acceptRecovery=dialog=>{confirmations++;return dialog.accept();};page.on('dialog',acceptRecovery);await page.locator('#desktopShareConnection').click();await page.waitForFunction(()=>!busy);page.off('dialog',acceptRecovery);assert.equal(confirmations,2,'legacy unlock and shared destination each require confirmation');assert.equal((await readFile(legacyGate)).length,0,'recovery creates stable file lock');await page.locator('#settings [data-close]').click();await close();
  await start(false);await page.locator('#settingsButton').click();page.once('dialog',dialog=>dialog.accept());await page.locator('#desktopShareConnection').click();await page.waitForFunction(()=>!busy);await expect(page.locator('#desktopSharedConnection')).toContainText('未設定のPC');await page.locator('#settings [data-close]').click();await close();
- await start(false);assert.equal(await page.evaluate(async()=>(await localState.loadLocalSave(localLibrary,games.find(g=>g.path==='game.html').id)).propertySave),'42','property-style saves survive real WebView2 restarts');await close();
+ await start(false);assert.equal(await page.evaluate(async()=>(await localState.loadLocalSave(localLibrary,games.find(g=>g.path==='game.html').id)).propertySave),'42','property-style saves survive real WebView2 restarts');
+ await page.getByRole('link',{name:'game',exact:true}).click();
+ const gameBody=page.frameLocator('#frame').locator('body');
+ await expect(gameBody.locator('h1')).toHaveText('Desktop play');
+ await page.waitForFunction(()=>!busy&&!pendingSave&&!flushing);
+ await gameBody.evaluate(()=>{
+  const send=MessagePort.prototype.postMessage;
+  let pending;
+  MessagePort.prototype.postMessage=function(message,...args){
+   if(message?.type==='save'){pending=message;return;}
+   if(message?.type==='save-checkpoint-ack'&&pending){
+    send.call(this,pending);
+    pending=null;
+   }
+   return send.call(this,message,...args);
+  };
+  localStorage.setItem('native-close-save','queued');
+ });
+ await close({waitForSave:false});
+ await start(false);
+ assert.equal(await page.evaluate(async()=>(await localState.loadLocalSave(localLibrary,games.find(g=>g.path==='game.html').id))['native-close-save']),'queued','native window close drains the last save message');
+ await close();
  profile=join(temp,'other-pc-profile');await start(false);await expect(page.locator('.card')).toHaveCount(2);assert.equal(await page.evaluate(()=>localLibrary),id);assert.equal(await page.evaluate(()=>editingEnabled),true);assert.equal(await page.evaluate(async()=> (await localState.loadLocalSave(localLibrary,games.find(g=>g.path==='game.html').id))?.['desktop-save']),undefined,'personal save is not copied with a connection');await close();profile=join(temp,'profile');
  // Native games use the same identity/compatibility validation and their own working directory.
  const fixture=join(disk,'native-fixture');await mkdir(fixture);const source=join(temp,'fixture.cs');await writeFile(source,'using System.IO;using System.Threading;class Fixture{static void Main(){File.WriteAllText("started.txt",File.ReadAllText("support.dat"));Thread.Sleep(3000);}}');

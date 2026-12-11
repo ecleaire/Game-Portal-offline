@@ -225,7 +225,9 @@ try {
   await page.evaluate(()=>{window.originalSavePut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='saves')throw new DOMException('Test full disk','QuotaExceededError');return window.originalSavePut.apply(this,args);};});
   await frame.locator('body').evaluate(()=>localStorage.setItem('level','unsaved'));
   await expect(page.locator('#playerStatus')).toContainText('セーブできません');
-  await page.getByRole('button',{name:'← ゲーム一覧',exact:true}).click(); await expect(page.locator('#player')).toBeVisible();
+  await page.getByRole('button',{name:'← ゲーム一覧',exact:true}).click();
+  await page.waitForFunction(()=>!closingPlayer);
+  await expect(page.locator('#player')).toBeVisible();
   await page.evaluate(()=>{IDBObjectStore.prototype.put=window.originalSavePut;});
   await page.getByRole('button',{name:'← ゲーム一覧',exact:true}).click(); await expect(page.locator('#player')).not.toBeVisible();
   await openGame('My portable game');await expect(frame.locator('body')).toHaveAttribute('data-previous','unsaved');await page.getByRole('button',{name:'← ゲーム一覧',exact:true}).click();
