@@ -67,6 +67,31 @@ try{
  await first().click();await page.waitForFunction(()=>!busy&&window.runtimeWaiting);
  await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();
  assert.equal(await page.evaluate(()=>window.runtimeStopped),true);await page.evaluate(()=>player.startPlayer=normalStart);
+ // Ignore the sandbox handshake once to reproduce a stalled browser startup.
+ await page.evaluate(()=>{
+  window.handshakeBlocked=false;
+  window.blockBootstrap=event=>{
+   if(event.source!==document.querySelector('#frame').contentWindow||event.data?.type!=='offline-bootstrap-ready')return;
+   window.handshakeBlocked=true;
+   event.stopImmediatePropagation();
+  };
+  window.addEventListener('message',blockBootstrap,true);
+ });
+ await first().click();
+ await page.waitForFunction(()=>window.handshakeBlocked);
+ await page.clock.fastForward(12500);
+ await expect(page.locator('#playerStatus')).toContainText('ゲーム画面が応答しません');
+ await expect(page.locator('#retryPlaying')).toBeVisible();
+ await expect(page.locator('#closePlayer')).toBeEnabled();
+ await expect(page.locator('#frame')).toHaveAttribute('srcdoc','');
+ await page.evaluate(()=>window.removeEventListener('message',blockBootstrap,true));
+ await page.locator('#retryPlaying').click();
+ await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');
+ await page.clock.fastForward(12500);
+ await expect(page.locator('#retryPlaying')).toBeHidden();
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('#player')).toBeHidden();
+ assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  // Save synchronization may already be committing: keep the play lock until it finishes.
  await page.evaluate(()=>{window.normalSync=sharedSaves.syncSave;sharedSaves.syncSave=async()=>{await new Promise(resolve=>window.finishSaveCommit=resolve);return {state:'local'};};});await first().click();await page.waitForFunction(()=>!!window.finishSaveCommit);await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return false;}catch{return true;}}),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSync;finishSaveCommit();});await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(async()=>{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return true;}),true);
  await first().click();await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');await page.waitForFunction(()=>!busy);await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!folderWatchPromise);

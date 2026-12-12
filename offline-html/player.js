@@ -272,6 +272,8 @@ function pyxelBootstrap(nonce) {
 export function startPlayer(frame, options, preview, onMessage) {
   const channel = new MessageChannel();
   const canSave = options.kind !== 'pyxapp';
+  let stopped = false;
+  let bootstrapTimer;
   let capture = null;
   let checkpoint = null;
   function finishCheckpoint(confirmed) {
@@ -306,28 +308,38 @@ export function startPlayer(frame, options, preview, onMessage) {
   const ready = event => {
     if (!options || event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
     window.removeEventListener('message', ready);
+    clearTimeout(bootstrapTimer);
     // Transfer each buffer once, including aliased entry HTML and ZIP views.
     // Large WASM/PCK files must not be cloned into a second parent-side copy.
-    const buffers = options.files ? [...new Set([...options.files.values()].map(bytes => bytes.buffer).filter(buffer => buffer instanceof ArrayBuffer))] : [];
-    try { frame.contentWindow.postMessage({ type: 'offline-game', ...options }, '*', [channel.port2, ...buffers]); }
-    catch(error) { onMessage({type:'error',message:'ゲームのファイルを渡せませんでした。接続を確認して起動を再試行してください：'+error.message}); }
+    try {
+      const buffers = options.files ? [...new Set([...options.files.values()].map(bytes => bytes.buffer).filter(buffer => buffer instanceof ArrayBuffer))] : [];
+      frame.contentWindow.postMessage({ type: 'offline-game', ...options }, '*', [channel.port2, ...buffers]);
+    } catch {
+      failStartup('ゲームのデータを起動画面に渡せませんでした。「再試行」を押すか、ゲーム一覧に戻ってください。');
+    }
     finally { options = null; }
   };
-  window.addEventListener('message', ready);
-  frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;background:#080c0e;color:white}canvas{image-rendering:pixelated}</style><script>${(helpers + '(' + boot.toString() + ')(' + JSON.stringify(nonce) + ');').replaceAll('</script', '<\\/script')}<\/script>`;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimeout(bootstrapTimer);
     options = null;
     finishCheckpoint(false);
     if(capture){clearTimeout(capture.timer);capture.reject(new Error('ゲームを終了したため撮影を中止しました。'));capture=null;}
     window.removeEventListener('message', ready); channel.port1.close(); channel.port2.close(); frame.srcdoc = '';
   };
+  function failStartup(message) {
+    stop();
+    onMessage({type:'error',message});
+  }
   stop.setVolume = value => {
+    if (stopped) return;
     if(options) options.volume = value;
     else channel.port1.postMessage({type:'volume',value});
   };
   stop.waitForSaveMessages = () => {
     // With an untransferred port the game cannot have sent any saves yet.
-    if (!canSave || options) return Promise.resolve(true);
+    if (!canSave || stopped || options) return Promise.resolve(true);
     if (checkpoint) return checkpoint.promise;
     const id = crypto.randomUUID();
     let resolve;
@@ -341,9 +353,19 @@ export function startPlayer(frame, options, preview, onMessage) {
     return promise;
   };
   stop.capture = () => new Promise((resolve,reject)=>{
+    if(stopped){reject(new Error('ゲームが起動していません。'));return;}
     if(capture){reject(new Error('撮影中です。'));return;}
     const id=crypto.randomUUID(),timer=setTimeout(()=>{capture=null;reject(new Error('撮影できませんでした。ゲームを開始してから再試行してください。'));},8000);
     capture={id,timer,resolve,reject};channel.port1.postMessage({type:'capture',requestId:id});
   });
+  window.addEventListener('message', ready);
+  // Only watch the empty sandbox handshake. Game loading and gameplay can take longer.
+  bootstrapTimer = setTimeout(() => failStartup('ゲーム画面が応答しません。「再試行」を押すか、ゲーム一覧に戻ってください。'), 12000);
+  try {
+    frame.srcdoc = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${csp}"><style>body{margin:0;background:#080c0e;color:white}canvas{image-rendering:pixelated}</style><script>${(helpers + '(' + boot.toString() + ')(' + JSON.stringify(nonce) + ');').replaceAll('</script', '<\\/script')}<\/script>`;
+  } catch(error) {
+    stop();
+    throw error;
+  }
   return stop;
 }
