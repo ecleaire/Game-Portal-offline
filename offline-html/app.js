@@ -443,12 +443,35 @@ function writeAction(fn){
     writePermissionRestricted=false;return fn();
   });
 }
-async function refresh({signal}={}) {
+async function refresh({signal,restarting}={}) {
   if (!root) return;
   const folder=root,id=localLibrary;await checkLibraryCompatibility(folder,signal);signal?.throwIfAborted();
   const nextLibrary=await library.loadLibraryId(folder);
   signal?.throwIfAborted();if(root!==folder||localLibrary!==id)throw uiError('保存先が変わりました。','AbortError');
   if(id&&nextLibrary!==id){const error=libraryIdentityError();pauseForLibraryIdentityChange(error);throw error;}
+  // A direct entry has no nested content selector. Keep the current catalogue
+  // snapshot for this restart only, then check other games when back home.
+  if (id && restarting && games.length >= 100 && !syncPaused && !folderRecovery &&
+      restarting.folder === folder && restarting.path === restarting.entry &&
+      !restarting.settingsError && !restarting.contentPending && games.includes(restarting)) {
+    const current = await library.loadGameSettings(folder,restarting.path);
+    signal?.throwIfAborted();
+    if (current.text === restarting.settingsText && !current.data?.deletedAt) {
+      const handle = await folder.getFileHandle(restarting.entry);
+      signal?.throwIfAborted();
+      const verified = await library.loadLibraryId(folder);
+      signal?.throwIfAborted();
+      if (root !== folder || localLibrary !== id) throw uiError('保存先が変わりました。','AbortError');
+      if (verified !== id) {
+        const error = libraryIdentityError();
+        pauseForLibraryIdentityChange(error);
+        throw error;
+      }
+      restarting.handle = handle;
+      requestCatalogCheck();
+      return;
+    }
+  }
   const nextMetadata=await library.loadMetadata(folder),nextGames=await library.scan(folder,nextMetadata,{signal});
   signal?.throwIfAborted();
   const verifiedLibrary=await library.loadLibraryId(folder);
@@ -1213,7 +1236,7 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
-  try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
+  try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal,restarting:game}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
   catch(error){
     if(task.cancelled)return;
     if(gameLoading===task)$('#loadStage').hidden=true;
@@ -1247,6 +1270,7 @@ async function loadGame(game,task) {
     $('#playerStatus').textContent=game.settingsError||'フォルダーに再接続してください。';return;
   }
   const currentSettings = await read(() => library.loadGameSettings(root,game.path));
+  if (currentSettings.data?.id && currentSettings.data.id !== game.id) throw new Error('作品のIDが変更されています。一覧を更新してください。');
   if (currentSettings.data?.deletedAt) throw new Error('この作品は削除されています。一覧を更新してください。');
   if (!await flushSave()||playRevision!==requested) return; stopPlayer(true);const launch=playRevision;
   if(game.kind==='exe'){
