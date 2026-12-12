@@ -92,6 +92,46 @@ try{
  await page.locator('#closePlayer').click();
  await expect(page.locator('#player')).toBeHidden();
  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
+ // Silently lose the delivery acknowledgement after a successful postMessage.
+ for (const cancel of [true,false]) {
+  await page.evaluate(()=>{
+   window.deliveryHeld = false;
+   const start = player.startPlayer;
+   player.startPlayer = (...args)=>{
+    player.startPlayer = start;
+    const Channel = window.MessageChannel;
+    window.MessageChannel = class extends Channel {
+     constructor(){
+      super();
+      this.port1.addEventListener('message', event=>{
+       if(event.data?.type !== 'received')return;
+       window.deliveryHeld = true;
+       event.stopImmediatePropagation();
+      });
+     }
+    };
+    try { return start(...args); } finally { window.MessageChannel = Channel; }
+   };
+  });
+  await first().click();
+  await page.waitForFunction(()=>window.deliveryHeld);
+  if(cancel){
+   await page.locator('#closePlayer').click();
+   await expect(page.locator('#player')).toBeHidden();
+   await second().click();
+   await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Second');
+   await page.clock.fastForward(31000);
+   await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Second');
+  }else{
+   await page.clock.fastForward(31000);
+   await expect(page.locator('#playerStatus')).toContainText('ゲームデータの受信を確認できません');
+   await page.locator('#retryPlaying').click();
+   await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');
+  }
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
+ }
  // Save synchronization may already be committing: keep the play lock until it finishes.
  await page.evaluate(()=>{window.normalSync=sharedSaves.syncSave;sharedSaves.syncSave=async()=>{await new Promise(resolve=>window.finishSaveCommit=resolve);return {state:'local'};};});await first().click();await page.waitForFunction(()=>!!window.finishSaveCommit);await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return false;}catch{return true;}}),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSync;finishSaveCommit();});await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(async()=>{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return true;}),true);
  await first().click();await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');await page.waitForFunction(()=>!busy);await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!folderWatchPromise);

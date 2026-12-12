@@ -108,6 +108,16 @@ function createVolumeControl(initial) {
   setVolume(initial);
   return {setVolume, watchMedia};
 }
+// Do not run game code until the launcher has confirmed the transfer.
+// A delayed delivery after a cancelled launch must never start a game.
+function confirmDelivery(port) {
+  return new Promise(resolve => {
+    port.onmessage = event => {
+      if (event.data?.type === 'start') resolve(event.data.volume);
+    };
+    port.postMessage({type:'received'});
+  });
+}
 function webBootstrap(nonce) {
   // Opaque game frames cannot use service workers. Hide the unsupported
   // capability without invoking its throwing getter (Godot probes it at boot).
@@ -116,11 +126,11 @@ function webBootstrap(nonce) {
       if(Object.hasOwn(owner,'serviceWorker')){delete owner.serviceWorker;break;}
     }
   } catch { /* Some engines expose a non-configurable navigator property. */ }
-  addEventListener('message', function receiveGame(event) {
+  addEventListener('message', async function receiveGame(event) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0];
-    const volume = createVolumeControl(event.data.volume);
+    const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
     port.onmessage = async event => {
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -202,7 +212,7 @@ function pyxelBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
-    const volume = createVolumeControl(event.data.volume);
+    const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
     port.onmessage = async event => {
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -274,6 +284,8 @@ export function startPlayer(frame, options, preview, onMessage) {
   const canSave = options.kind !== 'pyxapp';
   let stopped = false;
   let bootstrapTimer;
+  let started = false;
+  let volume = options.volume;
   let capture = null;
   let checkpoint = null;
   function finishCheckpoint(confirmed) {
@@ -284,7 +296,15 @@ export function startPlayer(frame, options, preview, onMessage) {
     pending.resolve(confirmed);
   }
   channel.port1.onmessage = event => {
+    if (stopped) return;
     const message=event.data;
+    if (!started) {
+      if (message?.type !== 'received') return;
+      clearTimeout(bootstrapTimer);
+      channel.port1.postMessage({type:'start',volume});
+      started = true;
+      return;
+    }
     if (message?.type === 'save-checkpoint-ack') {
       if (checkpoint?.id === message.requestId) finishCheckpoint(true);
       return;
@@ -301,7 +321,7 @@ export function startPlayer(frame, options, preview, onMessage) {
   };
   const mimeTypes = { html:'text/html',htm:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',gif:'image/gif',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2' };
   // privatePreviewDocument is pure apart from these two browser helpers.
-  const helpers = `const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
+  const helpers = `const confirmDelivery=${confirmDelivery.toString()};const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
   const boot = options.kind === 'pyxapp' ? pyxelBootstrap : webBootstrap;
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();
@@ -309,6 +329,7 @@ export function startPlayer(frame, options, preview, onMessage) {
     if (!options || event.source !== frame.contentWindow || event.data?.type !== 'offline-bootstrap-ready' || event.data.nonce !== nonce) return;
     window.removeEventListener('message', ready);
     clearTimeout(bootstrapTimer);
+    bootstrapTimer = setTimeout(() => failStartup('ゲームデータの受信を確認できません。「再試行」を押すか、ゲーム一覧に戻ってください。'), 30000);
     // Transfer each buffer once, including aliased entry HTML and ZIP views.
     // Large WASM/PCK files must not be cloned into a second parent-side copy.
     try {
@@ -334,12 +355,12 @@ export function startPlayer(frame, options, preview, onMessage) {
   }
   stop.setVolume = value => {
     if (stopped) return;
-    if(options) options.volume = value;
+    if (!started) volume = value;
     else channel.port1.postMessage({type:'volume',value});
   };
   stop.waitForSaveMessages = () => {
-    // With an untransferred port the game cannot have sent any saves yet.
-    if (!canSave || stopped || options) return Promise.resolve(true);
+    // No game code runs before the start message.
+    if (!canSave || stopped || !started) return Promise.resolve(true);
     if (checkpoint) return checkpoint.promise;
     const id = crypto.randomUUID();
     let resolve;
@@ -353,7 +374,7 @@ export function startPlayer(frame, options, preview, onMessage) {
     return promise;
   };
   stop.capture = () => new Promise((resolve,reject)=>{
-    if(stopped){reject(new Error('ゲームが起動していません。'));return;}
+    if(stopped || !started){reject(new Error('ゲームが起動していません。'));return;}
     if(capture){reject(new Error('撮影中です。'));return;}
     const id=crypto.randomUUID(),timer=setTimeout(()=>{capture=null;reject(new Error('撮影できませんでした。ゲームを開始してから再試行してください。'));},8000);
     capture={id,timer,resolve,reject};channel.port1.postMessage({type:'capture',requestId:id});
