@@ -81,6 +81,8 @@ try{
    for(let visit=0;visit<2;visit++){
     await cards.click();
     const button=page.frameLocator('#frame').getByRole('button',{name:'Play',exact:true});
+    await expect(button).toBeVisible({timeout:15000});
+    await expect(page.locator('#loadStage')).toBeHidden({timeout:15000});
     await button.click({timeout:15000});
     await expect(page.frameLocator('#frame').getByRole('button',{name:'42'})).toBeVisible();
     await page.locator('#closePlayer').click();

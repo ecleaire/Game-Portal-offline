@@ -223,7 +223,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   max-width: 100%;
   white-space: normal;
 }#player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.55</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.56</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -1692,7 +1692,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.55';
+const LAUNCHER_VERSION = '0.27.56';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -5060,12 +5060,35 @@ function writeAction(fn){
     writePermissionRestricted=false;return fn();
   });
 }
-async function refresh({signal}={}) {
+async function refresh({signal,restarting}={}) {
   if (!root) return;
   const folder=root,id=localLibrary;await checkLibraryCompatibility(folder,signal);signal?.throwIfAborted();
   const nextLibrary=await library.loadLibraryId(folder);
   signal?.throwIfAborted();if(root!==folder||localLibrary!==id)throw uiError('保存先が変わりました。','AbortError');
   if(id&&nextLibrary!==id){const error=libraryIdentityError();pauseForLibraryIdentityChange(error);throw error;}
+  // A direct entry has no nested content selector. Keep the current catalogue
+  // snapshot for this restart only, then check other games when back home.
+  if (id && restarting && games.length >= 100 && !syncPaused && !folderRecovery &&
+      restarting.folder === folder && restarting.path === restarting.entry &&
+      !restarting.settingsError && !restarting.contentPending && games.includes(restarting)) {
+    const current = await library.loadGameSettings(folder,restarting.path);
+    signal?.throwIfAborted();
+    if (current.text === restarting.settingsText && !current.data?.deletedAt) {
+      const handle = await folder.getFileHandle(restarting.entry);
+      signal?.throwIfAborted();
+      const verified = await library.loadLibraryId(folder);
+      signal?.throwIfAborted();
+      if (root !== folder || localLibrary !== id) throw uiError('保存先が変わりました。','AbortError');
+      if (verified !== id) {
+        const error = libraryIdentityError();
+        pauseForLibraryIdentityChange(error);
+        throw error;
+      }
+      restarting.handle = handle;
+      requestCatalogCheck();
+      return;
+    }
+  }
   const nextMetadata=await library.loadMetadata(folder),nextGames=await library.scan(folder,nextMetadata,{signal});
   signal?.throwIfAborted();
   const verifiedLibrary=await library.loadLibraryId(folder);
@@ -5830,7 +5853,7 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
-  try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
+  try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal,restarting:game}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
   catch(error){
     if(task.cancelled)return;
     if(gameLoading===task)$('#loadStage').hidden=true;
@@ -5864,6 +5887,7 @@ async function loadGame(game,task) {
     $('#playerStatus').textContent=game.settingsError||'フォルダーに再接続してください。';return;
   }
   const currentSettings = await read(() => library.loadGameSettings(root,game.path));
+  if (currentSettings.data?.id && currentSettings.data.id !== game.id) throw new Error('作品のIDが変更されています。一覧を更新してください。');
   if (currentSettings.data?.deletedAt) throw new Error('この作品は削除されています。一覧を更新してください。');
   if (!await flushSave()||playRevision!==requested) return; stopPlayer(true);const launch=playRevision;
   if(game.kind==='exe'){
