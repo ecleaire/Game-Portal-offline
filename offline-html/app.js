@@ -1135,7 +1135,7 @@ function interruptPlayerReads(){
 }
 function requestPlayerOperation(kind,temporary=temporaryPlay){
   playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
-  interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'再読込を準備しています…':'一覧へ戻っています…';updateGameLoadControls();
+  interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
 }
 function runPlayerReloads(){
@@ -1146,7 +1146,7 @@ function runPlayerReloads(){
       const saved = await saveBeforeLeavingPlayer();
       if (playerRequest !== request) continue;
       if (!saved) { playerRequest = null; return; }
-      stopPlayer();$('#frame').hidden=true;$('#playerStatus').textContent='再読込を準備しています…';
+      stopPlayer();$('#frame').hidden=true;$('#playerStatus').textContent='ゲームを再起動しています…';
       // A cancelled read settles promptly. A started write must finish before
       // another action or play session can begin; the List button stays usable.
       await actionCompletion;
