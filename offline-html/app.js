@@ -261,6 +261,18 @@ function numberedMessage(error, message=error.message, fallback){
  return message+'（エラー番号 '+errorTools.describeError(error,fallback).number+'）';
 }
 const recentErrorCodes=[];
+const health = {storage:'unknown', input:'unknown', playback:'unknown'};
+async function inspectLocalStorage() {
+  try {
+    const estimate = await navigator.storage?.estimate?.();
+    if (!Number.isFinite(estimate?.quota) || !Number.isFinite(estimate?.usage)) return;
+    health.storage = estimate.quota - estimate.usage < 10*1024*1024 ? 'low' : 'ok';
+    $('#storageWarning').hidden = health.storage !== 'low';
+  } catch { health.storage='unknown'; }
+}
+health.input = typeof MessageChannel === 'function' && !!globalThis.crypto?.randomUUID ? 'ok' : 'unavailable';
+void inspectLocalStorage();
+window.addEventListener('pageshow',event=>{if(event.persisted) void inspectLocalStorage();});
 function reportError(error){
  const info=errorTools.describeError(error);status(info.display);
  recentErrorCodes.push({time:new Date().toISOString(),number:info.number,code:info.code});
@@ -576,7 +588,8 @@ async function syncCatalogAutomatically(){
   const started=performance.now();nextCatalogSync=started+catalogSyncDelay();
   try{await syncLibrary({automatic:true});}finally{nextCatalogSync=performance.now()+catalogSyncDelay(performance.now()-started);}
 }
-setInterval(()=>{void syncCatalogAutomatically();},5000);
+// Stagger background scans when a classroom launches all PCs together.
+setInterval(()=>{void syncCatalogAutomatically();},5000 + Math.floor(Math.random()*1500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestCatalogCheck();});
 async function savedResult(message){
   announceCatalogChange();
@@ -1098,7 +1111,7 @@ async function flushSave() {
       const pending = pendingSave; pendingSave = null;
       try { showLocalSave('saving','未保存：このPCに保存しています…');await localState.writeLocalSave(pending.libraryId, pending.id, pending.data);if(!pendingSave)showLocalSave('saved','このPCに保存済み'); }
       catch (error) {
-        if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
+        void inspectLocalStorage();if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
         $('#playerStatus').textContent = 'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + numberedMessage(error,error.message,'LOCAL_SAVE_FAILED');
         return false;
       }
@@ -1130,6 +1143,7 @@ let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   fullscreenGame = null;
   $('#gameResponse')?.remove();
+  if (document.pointerLockElement) document.exitPointerLock?.();
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}
   playRevision++;
@@ -1248,7 +1262,8 @@ async function loadGame(game,task) {
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
     const entryLimit=game.kind==='pyxapp'?50:200;
-    if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
+    if(entryInfo && entryInfo.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
@@ -1288,6 +1303,13 @@ async function loadGame(game,task) {
       if (game.kind === 'html') files.set('index.html', files.get(game.entry));
       options = { kind: game.kind, files, saved };
     }
+    // Validate the same entry again after sibling assets and saves have loaded.
+    const latest = entryInfo ? await read(()=>game.handle.getFileInfo()) :
+      typeof FileSystemFileHandle !== 'undefined' && game.handle instanceof FileSystemFileHandle ? await read(()=>game.handle.getFile()) : null;
+    if (latest && (latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
+        (latest.lastModified !== undefined && latest.lastModified !== file.lastModified))) {
+      throw new Error('読み込み中にゲームが変更されました。コピーの完了後に起動を再試行してください。');
+    }
     if (activePlay !== session) return;
     let loadingStatus=$('#playerStatus').textContent,playerReady=false,playerFailed=false;
     // A fresh browsing context releases the previous WASM/graphics document.
@@ -1306,6 +1328,13 @@ async function loadGame(game,task) {
     $('#loadStage').after(warning);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='return-list' && !playerRequest && !document.querySelector('dialog[open]:not(#player)')) {
+        void closePlayer();
+        return;
+      }
+      if(message?.type==='unresponsive') health.playback='unresponsive';
+      if(message?.type==='responsive'||message?.type==='ready') health.playback='ok';
+      if(message?.type==='error') health.playback='failed';
       if(message?.type==='unresponsive' && !playerFailed && !playerRequest) warning.hidden=false;
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
@@ -1476,7 +1505,7 @@ $('#deletePlaying').onclick = () => {
   });
 };
 $('#exportDiagnostics').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,health,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='game-portal-diagnostics.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
 $('#homeLink').onclick=event=>{
@@ -1949,6 +1978,12 @@ function closePlayer(discard = false) {
   return playerCloseOperation;
 }
 $('#closePlayer').onclick = () => closePlayer();
+document.addEventListener('keydown',event=>{
+  if (!$('#player').open || event.repeat || event.code !== 'KeyL' || !event.shiftKey ||
+      !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]:not(#player)')) return;
+  event.preventDefault();
+  void closePlayer();
+});
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
 let fullscreenGame = null;
 function focusFullscreenGame() {

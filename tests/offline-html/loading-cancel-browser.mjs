@@ -42,6 +42,23 @@ try{
  await page.clock.fastForward(500);
  await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
+ // Check the real game frame, including held input and the normal save barrier.
+ await first().click();
+ const body=page.frameLocator('#frame').locator('body');
+ await expect(body).toBeVisible();
+ await page.waitForFunction(()=>!gameLoading);
+ await body.evaluate(()=>{
+  window.addEventListener('keyup',event=>{if(event.key==='ArrowLeft')document.body.dataset.released='yes';});
+ });
+ await body.click();
+ await page.keyboard.down('ArrowLeft');
+ await page.locator('#reloadPlaying').focus();
+ await expect(body).toHaveAttribute('data-released','yes');
+ await page.keyboard.up('ArrowLeft');
+ await body.click();
+ await page.keyboard.press('Control+Shift+l');
+ await expect(page.locator('#player')).toBeHidden();
+ assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  // An unresponsive game must not be discarded or overwrite the saved progress.
  await page.evaluate(()=>{
   const send = MessagePort.prototype.postMessage;

@@ -118,6 +118,34 @@ function confirmDelivery(port) {
     port.postMessage({type:'received'});
   });
 }
+function installGameControls(port) {
+  const held = new Map();
+  function releaseInput() {
+    for (const {target, key, code, keyCode} of held.values()) {
+      const up = new KeyboardEvent('keyup',{key, code, bubbles:true});
+      Object.defineProperties(up,{keyCode:{value:keyCode},which:{value:keyCode}});
+      (target?.isConnected ? target : document).dispatchEvent(up);
+    }
+    held.clear();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }
+  window.addEventListener('keydown',event=>{
+    if (!event.isTrusted) return;
+    if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) {
+        releaseInput();
+        port.postMessage({type:'return-list'});
+      }
+      return;
+    }
+    if (event.code && held.size < 64) held.set(event.code,event);
+  },true);
+  window.addEventListener('keyup',event=>held.delete(event.code),true);
+  window.addEventListener('blur',releaseInput);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) releaseInput();});
+}
 function webBootstrap(nonce) {
   // Opaque game frames cannot use service workers. Hide the unsupported
   // capability without invoking its throwing getter (Godot probes it at boot).
@@ -132,6 +160,7 @@ function webBootstrap(nonce) {
     const port = event.ports[0];
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
+    window.installGameControls = () => installGameControls(port);
     port.onmessage = async event => {
       if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -198,7 +227,7 @@ function webBootstrap(nonce) {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
       const fn = window.offlinePreview;
-      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
+      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();window.installGameControls();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();
     } catch (e) { port.postMessage({ type: 'error', message: e.message }); }
   });
@@ -215,6 +244,7 @@ function pyxelBootstrap(nonce) {
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
+    installGameControls(port);
     port.onmessage = async event => {
       if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -296,6 +326,7 @@ export function startPlayer(frame, options, preview, onMessage) {
       return;
     }
     if (waiting) {
+      if (warned) return;
       if (!warned) onMessage({type:'unresponsive'});
       warned = true;
     }
@@ -345,7 +376,7 @@ export function startPlayer(frame, options, preview, onMessage) {
   };
   const mimeTypes = { html:'text/html',htm:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',gif:'image/gif',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2' };
   // privatePreviewDocument is pure apart from these two browser helpers.
-  const helpers = `const confirmDelivery=${confirmDelivery.toString()};const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
+  const helpers = `const installGameControls=${installGameControls.toString()};const confirmDelivery=${confirmDelivery.toString()};const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
   const boot = options.kind === 'pyxapp' ? pyxelBootstrap : webBootstrap;
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();

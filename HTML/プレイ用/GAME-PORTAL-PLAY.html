@@ -223,7 +223,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   max-width: 100%;
   white-space: normal;
 }</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.54</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.55</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -322,7 +322,8 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   <iframe id="attachmentPdf" title="PDFプレビュー" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
   <div class="buttons"><button type="button" class="secondary" data-close>閉じる</button></div>
 </dialog>
-<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button id="fullscreen" class="secondary">全画面</button><button id="reloadPlaying" type="button" class="secondary">ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" class="secondary">← ゲーム一覧</button></div></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品の操作</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><p id="loadStage" class="notice" role="status" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage" class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">添付ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
+<p hidden role="status" class="notice" id="storageWarning">この端末のブラウザー保存領域が残り10MB未満です。セーブを書き出し、空き容量を確認してください。</p>
+<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button id="fullscreen" class="secondary">全画面</button><button id="reloadPlaying" type="button" class="secondary">ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button></div></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品の操作</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><p id="loadStage" class="notice" role="status" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage" class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">添付ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
 
 <dialog id="saveBackups" class="wide-dialog" aria-labelledby="saveBackupsTitle"><h2 id="saveBackupsTitle">このPCのセーブ履歴</h2><p id="saveBackupTarget" class="notice"></p><p data-dialog-status class="hint" role="status"></p><p class="hint">本体の更新・旧版復元前のセーブを自動退避します。作品ごとに直近10件をこのPCのChrome内へ保持します。セーブを戻す時は、現在のセーブも退避してから置き換えます。本体の版は変更しません。</p><p class="hint">対象はランチャーが保存するlocalStorage相当のセーブです。Pyxel独自ファイルやゲーム固有のIndexedDBは対象外です。ブラウザーの保存データを削除すると履歴も失われます。必要な退避はJSONで書き出してください。</p><p id="saveBackupSummary" class="hint" role="status"></p><div id="saveBackupRows" class="maintenance-list"></div><button class="secondary" data-close>閉じる</button></dialog><dialog id="saveVerification" class="wide-dialog" aria-labelledby="saveVerificationTitle"><h2 id="saveVerificationTitle">保存結果を確認</h2><p class="hint">接続を復旧し、保存した保管フォルダーを指定してください。履歴と現在の設定を読み比べます。確認操作では再保存・自動上書きを行いません。未反映の場合だけ、履歴から明示的に再試行できます。</p><p data-dialog-status role="status" class="hint"></p><div id="saveVerificationResults" class="maintenance-list"></div><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="verifySettingsSaves">保存結果を確認</button></div></dialog><dialog id="inspection" class="wide-dialog" aria-labelledby="inspectionTitle"><h2 id="inspectionTitle">ライブラリ点検</h2><p class="hint">ファイルと設定を読み取って確認します。ゲームを起動したり、ファイルを変更・削除したりしません。</p><p data-dialog-status role="status" class="hint"></p><div class="buttons"><button id="inspectionFolder">フォルダーを選んで点検</button><button id="inspectionAgain" class="secondary" disabled>もう一度点検</button><button id="measureUsage" class="secondary" disabled>使用容量を確認</button><button id="cancelUsage" class="secondary" hidden>容量確認を中止</button></div><details id="usagePanel" class="form-section" hidden><summary>ゲームフォルダー別の使用容量</summary><p id="usageSummary" class="notice" role="status"></p><p class="hint">ファイルサイズの合計です。ディスクの空き容量・実際の占有領域とは異なります。ZIPは圧縮されたファイルのサイズで数えます。直接配置したゲームはフォルダー単位、ルート直下のファイルはまとめて集計します。本体の復元・更新確認に使う保存版も含みます。</p><div class="search-options"><label>表示するフォルダー<select id="usageFilter"><option value="all">すべて</option><option value="versions">保存版がある作品</option><option value="attention">未確認・一部確認の作品</option></select></label><label>並べ替え<select id="usageSort"><option value="size">容量が大きい順</option><option value="name">名前順</option></select></label></div><p id="usageResultsCount" class="hint"></p><div id="usageWarnings" class="notice" hidden></div><div id="usageRows" class="maintenance-list"></div><div class="buttons"><button id="usageMore" class="secondary" hidden>さらに表示</button><button id="exportUsage" class="secondary">結果をJSONに書き出す</button></div></details><p id="inspectionSummary" role="status" class="hint">保管フォルダーを選んでください。</p><label class="inspection-filter">表示する項目<select id="inspectionFilter"><option value="all">すべて</option><option value="missing">ファイル不足</option><option value="config">壊れた設定・初期設定</option><option value="duplicate">重複ID</option><option value="upload">投稿途中</option><option value="package">作品形式・破損</option><option value="unreadable">読み取りエラー</option><option value="limit">点検上限</option></select></label><div id="inspectionResults" class="maintenance-list"></div><button class="secondary close" data-close>閉じる</button></dialog>
 <dialog id="information" class="wide-dialog" aria-labelledby="informationTitle"><h2 id="informationTitle">ゲーム情報を保存</h2><p data-dialog-status class="hint" role="status"></p><p id="informationSummary" class="notice" role="status"></p><p id="informationHelp" class="hint"></p><div class="buttons"><button id="informationSelectAll" class="secondary">すべて選ぶ</button><button id="informationSelectNone" class="secondary">選択を解除</button></div><div id="informationRows" class="maintenance-list information-rows"></div><button id="informationMore" class="secondary" hidden>さらに表示</button><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="cancelInformation" class="secondary" hidden>処理を中止</button><button id="confirmInformationExport">選んだ情報を保存</button><button id="confirmInformationImport" hidden>選んだ情報を読み込む</button></div></dialog><dialog id="history" class="wide-dialog" aria-labelledby="historyTitle"><h2 id="historyTitle">設定履歴から復元</h2><p data-dialog-status role="status" class="hint"></p><p class="hint">各保存の直前にあった名前・タグ・画像・開発環境・概要・操作方法を確認して復元できます。履歴は保存試行の記録です。ゲーム本体とセーブは変更しません。</p><p id="historySummary" class="hint"></p><div class="history-layout"><div id="historyEntries" class="maintenance-list"></div><div id="historyPreview" class="history-preview"></div></div><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button id="restoreHistory" disabled>この設定に戻す</button></div></dialog>
@@ -767,7 +768,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.54';
+const LAUNCHER_VERSION = '0.27.55';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -3219,6 +3220,34 @@ function confirmDelivery(port) {
     port.postMessage({type:'received'});
   });
 }
+function installGameControls(port) {
+  const held = new Map();
+  function releaseInput() {
+    for (const {target, key, code, keyCode} of held.values()) {
+      const up = new KeyboardEvent('keyup',{key, code, bubbles:true});
+      Object.defineProperties(up,{keyCode:{value:keyCode},which:{value:keyCode}});
+      (target?.isConnected ? target : document).dispatchEvent(up);
+    }
+    held.clear();
+    if (document.pointerLockElement) document.exitPointerLock?.();
+  }
+  window.addEventListener('keydown',event=>{
+    if (!event.isTrusted) return;
+    if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) {
+        releaseInput();
+        port.postMessage({type:'return-list'});
+      }
+      return;
+    }
+    if (event.code && held.size < 64) held.set(event.code,event);
+  },true);
+  window.addEventListener('keyup',event=>held.delete(event.code),true);
+  window.addEventListener('blur',releaseInput);
+  document.addEventListener('visibilitychange',()=>{if (document.hidden) releaseInput();});
+}
 function webBootstrap(nonce) {
   // Opaque game frames cannot use service workers. Hide the unsupported
   // capability without invoking its throwing getter (Godot probes it at boot).
@@ -3233,6 +3262,7 @@ function webBootstrap(nonce) {
     const port = event.ports[0];
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
+    window.installGameControls = () => installGameControls(port);
     port.onmessage = async event => {
       if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -3299,7 +3329,7 @@ function webBootstrap(nonce) {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
       const fn = window.offlinePreview;
-      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
+      const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();window.installGameControls();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();
     } catch (e) { port.postMessage({ type: 'error', message: e.message }); }
   });
@@ -3316,6 +3346,7 @@ function pyxelBootstrap(nonce) {
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
+    installGameControls(port);
     port.onmessage = async event => {
       if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
@@ -3397,6 +3428,7 @@ function startPlayer(frame, options, preview, onMessage) {
       return;
     }
     if (waiting) {
+      if (warned) return;
       if (!warned) onMessage({type:'unresponsive'});
       warned = true;
     }
@@ -3446,7 +3478,7 @@ function startPlayer(frame, options, preview, onMessage) {
   };
   const mimeTypes = { html:'text/html',htm:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',gif:'image/gif',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2' };
   // privatePreviewDocument is pure apart from these two browser helpers.
-  const helpers = `const confirmDelivery=${confirmDelivery.toString()};const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
+  const helpers = `const installGameControls=${installGameControls.toString()};const confirmDelivery=${confirmDelivery.toString()};const decoder=new TextDecoder();const decodeBase64=${decodeBase64.toString()};const mimeTypes=${JSON.stringify(mimeTypes)};const mime=n=>mimeTypes[n.split('.').pop().toLowerCase()]||'application/octet-stream';const createVolumeControl=${createVolumeControl.toString()};window.captureGameCanvas=${captureGameCanvas.toString()};window.offlinePreview=${preview.privatePreviewDocument.toString()};`;
   const boot = options.kind === 'pyxapp' ? pyxelBootstrap : webBootstrap;
   const csp = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob:; img-src blob: data:; connect-src blob: data:; worker-src blob:; font-src blob: data:; media-src blob: data:; base-uri 'none'";
   const nonce = crypto.randomUUID();
@@ -3782,6 +3814,18 @@ function numberedMessage(error, message=error.message, fallback){
  return message+'（エラー番号 '+errorTools.describeError(error,fallback).number+'）';
 }
 const recentErrorCodes=[];
+const health = {storage:'unknown', input:'unknown', playback:'unknown'};
+async function inspectLocalStorage() {
+  try {
+    const estimate = await navigator.storage?.estimate?.();
+    if (!Number.isFinite(estimate?.quota) || !Number.isFinite(estimate?.usage)) return;
+    health.storage = estimate.quota - estimate.usage < 10*1024*1024 ? 'low' : 'ok';
+    $('#storageWarning').hidden = health.storage !== 'low';
+  } catch { health.storage='unknown'; }
+}
+health.input = typeof MessageChannel === 'function' && !!globalThis.crypto?.randomUUID ? 'ok' : 'unavailable';
+void inspectLocalStorage();
+window.addEventListener('pageshow',event=>{if(event.persisted) void inspectLocalStorage();});
 function reportError(error){
  const info=errorTools.describeError(error);status(info.display);
  recentErrorCodes.push({time:new Date().toISOString(),number:info.number,code:info.code});
@@ -4097,7 +4141,8 @@ async function syncCatalogAutomatically(){
   const started=performance.now();nextCatalogSync=started+catalogSyncDelay();
   try{await syncLibrary({automatic:true});}finally{nextCatalogSync=performance.now()+catalogSyncDelay(performance.now()-started);}
 }
-setInterval(()=>{void syncCatalogAutomatically();},5000);
+// Stagger background scans when a classroom launches all PCs together.
+setInterval(()=>{void syncCatalogAutomatically();},5000 + Math.floor(Math.random()*1500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestCatalogCheck();});
 async function savedResult(message){
   announceCatalogChange();
@@ -4619,7 +4664,7 @@ async function flushSave() {
       const pending = pendingSave; pendingSave = null;
       try { showLocalSave('saving','未保存：このPCに保存しています…');await localState.writeLocalSave(pending.libraryId, pending.id, pending.data);if(!pendingSave)showLocalSave('saved','このPCに保存済み'); }
       catch (error) {
-        if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
+        void inspectLocalStorage();if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
         $('#playerStatus').textContent = 'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + numberedMessage(error,error.message,'LOCAL_SAVE_FAILED');
         return false;
       }
@@ -4651,6 +4696,7 @@ let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   fullscreenGame = null;
   $('#gameResponse')?.remove();
+  if (document.pointerLockElement) document.exitPointerLock?.();
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}
   playRevision++;
@@ -4769,7 +4815,8 @@ async function loadGame(game,task) {
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
     const entryLimit=game.kind==='pyxapp'?50:200;
-    if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
+    if(entryInfo && entryInfo.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
@@ -4809,6 +4856,13 @@ async function loadGame(game,task) {
       if (game.kind === 'html') files.set('index.html', files.get(game.entry));
       options = { kind: game.kind, files, saved };
     }
+    // Validate the same entry again after sibling assets and saves have loaded.
+    const latest = entryInfo ? await read(()=>game.handle.getFileInfo()) :
+      typeof FileSystemFileHandle !== 'undefined' && game.handle instanceof FileSystemFileHandle ? await read(()=>game.handle.getFile()) : null;
+    if (latest && (latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
+        (latest.lastModified !== undefined && latest.lastModified !== file.lastModified))) {
+      throw new Error('読み込み中にゲームが変更されました。コピーの完了後に起動を再試行してください。');
+    }
     if (activePlay !== session) return;
     let loadingStatus=$('#playerStatus').textContent,playerReady=false,playerFailed=false;
     // A fresh browsing context releases the previous WASM/graphics document.
@@ -4827,6 +4881,13 @@ async function loadGame(game,task) {
     $('#loadStage').after(warning);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='return-list' && !playerRequest && !document.querySelector('dialog[open]:not(#player)')) {
+        void closePlayer();
+        return;
+      }
+      if(message?.type==='unresponsive') health.playback='unresponsive';
+      if(message?.type==='responsive'||message?.type==='ready') health.playback='ok';
+      if(message?.type==='error') health.playback='failed';
       if(message?.type==='unresponsive' && !playerFailed && !playerRequest) warning.hidden=false;
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
@@ -4997,7 +5058,7 @@ $('#deletePlaying').onclick = () => {
   });
 };
 $('#exportDiagnostics').onclick=()=>{
-  const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,health,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='game-portal-diagnostics.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
 $('#homeLink').onclick=event=>{
@@ -5470,6 +5531,12 @@ function closePlayer(discard = false) {
   return playerCloseOperation;
 }
 $('#closePlayer').onclick = () => closePlayer();
+document.addEventListener('keydown',event=>{
+  if (!$('#player').open || event.repeat || event.code !== 'KeyL' || !event.shiftKey ||
+      !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]:not(#player)')) return;
+  event.preventDefault();
+  void closePlayer();
+});
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
 let fullscreenGame = null;
 function focusFullscreenGame() {
