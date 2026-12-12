@@ -391,7 +391,7 @@ export async function setGameDeleted(root, game, deleted) {
   };
   await saveGameSettings(root, game, {...values, deletedAt: deleted ? new Date().toISOString() : null});
 }
-export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4} = {}) {
+export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4,otherGames} = {}) {
   signal?.throwIfAborted();
   const read=operation=>readWithSignal(operation,signal);
   const entries = []; let bytes = 0, visited = 0;
@@ -401,7 +401,9 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
       signal?.throwIfAborted();
       if(++visited>10000)throw new Error('フォルダー内の項目が多すぎます。書き出したゲームだけを選んでください。');
       if (entry.name.startsWith('.') || entry.name === '__MACOSX') continue;
-      const path = prefix + entry.name; safePath(path);
+      const path = prefix + entry.name;
+      if (otherGames?.has(path) && !preloaded.has(path)) continue;
+      safePath(path);
       if (entry.kind === 'directory') await walk(entry, path + '/', depth + 1);
       else {
         if (/\.(zip|pyxapp|exe)$/i.test(path) || isGamePortalSidecar(entry.name) || /^GAME-PORTAL\.html$/i.test(entry.name)) continue;

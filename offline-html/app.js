@@ -1284,7 +1284,13 @@ async function loadGame(game,task) {
         async signal=>{
           if(game.kind!=='zip'){
             loadingStage(task,'作品フォルダーの素材を確認中');
-            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,concurrency:lowResourceMode||limitedHardware?2:4}),signal);}
+            // Keep registered sibling HTML games out of the current asset set.
+            const otherGames = new Set();
+            for (const sibling of games) {
+              if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
+                  sibling.entry !== game.entry) otherGames.add(sibling.entry);
+            }
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,otherGames,concurrency:lowResourceMode||limitedHardware?2:4}),signal);}
             finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
           }
           loadingStage(task,'ZIPを展開中');
