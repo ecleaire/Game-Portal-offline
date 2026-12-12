@@ -223,7 +223,7 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
   max-width: 100%;
   white-space: normal;
 }#player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.53</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong>GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.54</span></a><nav aria-label="メインメニュー"><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -1408,7 +1408,8 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   const desired=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
   // Avoid simultaneous large inflation streams on memory-constrained PCs.
   const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
-  const workers = heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
+  const memoryBound = fileBacked && desired <= 2 && entries.some(entry => entry.method === 8 && entry.size >= 32 * 1024 * 1024);
+  const workers = memoryBound ? 1 : heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
   const expansion = new AbortController();
   const abortExpansion = () => expansion.abort(signal.reason);
   if (signal?.aborted) abortExpansion();
@@ -1625,7 +1626,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.53';
+const LAUNCHER_VERSION = '0.27.54';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -4092,6 +4093,7 @@ function webBootstrap(nonce) {
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
     port.onmessage = async event => {
+      if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type === 'save-checkpoint') {
         port.postMessage({type:'save-checkpoint-ack',requestId:event.data.requestId});
@@ -4174,6 +4176,7 @@ function pyxelBootstrap(nonce) {
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
     port.onmessage = async event => {
+      if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type !== 'capture') return;
       try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
@@ -4244,6 +4247,21 @@ function startPlayer(frame, options, preview, onMessage) {
   let stopped = false;
   let bootstrapTimer;
   let started = false;
+  let heartbeat;
+  let waiting = false;
+  let warned = false;
+  function checkResponse() {
+    if (document.hidden || !frame.isConnected) {
+      waiting = false;
+      return;
+    }
+    if (waiting) {
+      if (!warned) onMessage({type:'unresponsive'});
+      warned = true;
+    }
+    waiting = true;
+    channel.port1.postMessage({type:'ping'});
+  }
   let volume = options.volume;
   let capture = null;
   let checkpoint = null;
@@ -4262,6 +4280,13 @@ function startPlayer(frame, options, preview, onMessage) {
       clearTimeout(bootstrapTimer);
       channel.port1.postMessage({type:'start',volume});
       started = true;
+      return;
+    }
+    if (message?.type === 'ready' && !heartbeat) heartbeat = setInterval(checkResponse, 10000);
+    if (message?.type === 'pong') {
+      waiting = false;
+      if (warned) onMessage({type:'responsive'});
+      warned = false;
       return;
     }
     if (message?.type === 'save-checkpoint-ack') {
@@ -4302,6 +4327,8 @@ function startPlayer(frame, options, preview, onMessage) {
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    clearInterval(heartbeat);
+    channel.port1.onmessage = null;
     clearTimeout(bootstrapTimer);
     options = null;
     finishCheckpoint(false);
@@ -5345,7 +5372,26 @@ function showCardImage(cover,src){
   const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=src;cover.replaceChildren(img);
 }
 async function loadCardThumbnails(jobs,folder,controller){
-  for(const {game,cover} of jobs){
+  if (!jobs.length) return;
+  // Read visible covers before the rest of a long, scrolled catalogue.
+  const visible = [], deferred = [];
+  for (const job of jobs) {
+    const bounds = job.cover.getBoundingClientRect();
+    (bounds.bottom > 0 && bounds.top < innerHeight ? visible : deferred).push(job);
+  }
+  for(const {game,cover} of [...visible,...deferred]){
+    if (controller.signal.aborted) return;
+    if ($('#player').open) {
+      await new Promise(resolve=>{
+        const resume=()=>{
+          controller.signal.removeEventListener('abort',resume);
+          $('#player').removeEventListener('close',resume);
+          resolve();
+        };
+        controller.signal.addEventListener('abort',resume,{once:true});
+        $('#player').addEventListener('close',resume,{once:true});
+      });
+    }
     if(controller.signal.aborted||root!==folder)return;
     // Legacy image files can live on an unavailable NAS. Keep the cards
     // usable during the wait, and stop the queue if the storage stalls.
@@ -5582,7 +5628,9 @@ async function flushSave() {
 function receiveSave(session, data) {
   if (activePlay !== session || session.temporary || !localState.validSave(data)) return;
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
-  pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 150);
+  pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer);
+  if (document.hidden) void flushSave();
+  else saveTimer = setTimeout(flushSave, 150);
 }
 async function saveBeforeLeavingPlayer() {
   const player = stopGame;
@@ -5596,7 +5644,10 @@ async function saveBeforeLeavingPlayer() {
   $('#playerStatus').textContent = '最後のセーブを確認できません。もう一度操作するか、未保存の進行を破棄して終了できます。';
   return false;
 }
+let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
+  fullscreenGame = null;
+  $('#gameResponse')?.remove();
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}
   playRevision++;
@@ -5630,6 +5681,7 @@ function interruptPlayerReads(){
   if(root!==folder&&(root?.nativeReadOnly||root?.nativeDesktop))root.cancelReads?.();
 }
 function requestPlayerOperation(kind,temporary=temporaryPlay){
+  if (!gameLoading && playerRequest?.kind === kind && playerRequest.temporary === temporary) return playerRequest;
   playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
@@ -5660,6 +5712,7 @@ function reloadPlayer(){
 }
 async function playGame(game,{refreshFirst=false,temporary=false}={}){
   const focusRevision=interactionRevision;
+  if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
@@ -5716,9 +5769,11 @@ async function loadGame(game,task) {
     if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
-    loadingStage(task,'起動ファイルを取得中',false);
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
+    loadingStage(task,'起動ファイルを取得中',false);
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
+    if(htmlBytes && !htmlBytes.some(byte=>byte>32)) throw new Error('ゲームのHTMLが空です。ファイルを確認してください。');
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
     const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
     $('#saveTools').hidden=!supportsSave||session.temporary;
@@ -5759,8 +5814,18 @@ async function loadGame(game,task) {
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     loadingStage(task,'ゲームを準備中',false);
     loadingStage(task,'ゲーム画面を起動中');
+    if (file.size) $('#loadStage').append('（'+usageSize(file.size)+'）');
+    const warning = document.createElement('p');
+    warning.id = 'gameResponse';
+    warning.className = 'notice';
+    warning.setAttribute('role','status');
+    warning.hidden = true;
+    warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
+    $('#loadStage').after(warning);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='unresponsive' && !playerFailed && !playerRequest) warning.hidden=false;
+      if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
         $('#loadStage').hidden=true;if(firstReady){session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
@@ -6392,6 +6457,7 @@ function closePlayer(discard = false) {
     emptyFrame.hidden=true;
     oldFrame.replaceWith(emptyFrame);
     $('#player').close();openedGame=null;playerRequest=null;
+    window.scrollTo({top:catalogueScroll,behavior:'instant'});
     if(game){
       const card=cardCache.get(game.path);
       const link=card?.game.id===game.id && card.node.isConnected ? card.node.querySelector('.game-title-link') : null;
@@ -6402,9 +6468,14 @@ function closePlayer(discard = false) {
 }
 $('#closePlayer').onclick = () => closePlayer();
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
+let fullscreenGame = null;
 function focusFullscreenGame() {
   const frame = $('#frame');
-  if ((document.fullscreenElement || document.webkitFullscreenElement) === frame && activePlay) frame.focus({preventScroll:true});
+  const current = document.fullscreenElement || document.webkitFullscreenElement;
+  const returning = !current && fullscreenGame === frame;
+  fullscreenGame = current === frame ? frame : null;
+  if ((returning || fullscreenGame) && activePlay && !playerRequest && $('#player').open &&
+      !document.querySelector('dialog[open]:not(#player)')) frame.focus({preventScroll:true});
 }
 document.addEventListener('fullscreenchange', focusFullscreenGame);
 document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
@@ -6495,6 +6566,7 @@ $('#enableEditing').onchange = () => {
 };
 window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+window.addEventListener('pagehide', () => { if (pendingSave) void flushSave(); });
 writeControls();
 
 $('#exportSave').onclick = () => action(async () => {
