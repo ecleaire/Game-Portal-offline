@@ -219,8 +219,12 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   // Avoid simultaneous large inflation streams on memory-constrained PCs.
   const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
   const workers = heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
-  await Promise.all(Array.from({ length: Math.min(workers, entries.length) }, async () => {
-    while (!failure&&!signal?.aborted&&cursor < entries.length) {
+  const expansion = new AbortController();
+  const abortExpansion = () => expansion.abort(signal.reason);
+  if (signal?.aborted) abortExpansion();
+  else signal?.addEventListener('abort', abortExpansion, {once:true});
+  try { await Promise.all(Array.from({ length: Math.min(workers, entries.length) }, async () => {
+    while (!expansion.signal.aborted && cursor < entries.length) {
       const index = cursor++, entry = entries[index];
       const backed = fileBacked && archive;
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
@@ -228,13 +232,13 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
-        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), signal, onBytes && advance);
-        else contents[index] = await inflate(raw, entry.size,signal);
-        signal?.throwIfAborted();onProgress(++completed,entries.length);
+        else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), expansion.signal, onBytes && advance);
+        else contents[index] = await inflate(raw, entry.size, expansion.signal);
+        expansion.signal.throwIfAborted();onProgress(++completed,entries.length);
         if (onBytes) advance(asset && entry.method===8 && entry.size>=1024*1024 ? 0 : entry.size);
-      } catch(error){failure??=error;}
+      } catch(error){failure??=error;expansion.abort(error);}
     }
-  }));
+  })); } finally { signal?.removeEventListener('abort',abortExpansion); }
   signal?.throwIfAborted();if(failure)throw failure;
   const normalized = new Map(entries.flatMap((entry, index) => archiveMetadata(entry.name) ? [] : [[entry.name.slice(layout.root.length), contents[index]]]));
   normalized.set('index.html', normalized.get(layout.entry));

@@ -200,6 +200,8 @@ export async function saveGameSettings(root, game, values, options={}) {
   const attempt={schema:1,id:game.id,gamePath:game.path,libraryId:options.libraryId||null,historyName:crypto.randomUUID()+'.json',expectedHash:await settingsDigest(text),beforeHash:current.text===null?null:await settingsDigest(current.text),kind:options.kind||'edit',uploadFolder:options.uploadFolder||null};
   const parts = safePath(game.path + '.gameportal.json'); let folder = root;
   for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+  const filename = parts.at(-1);
+  const readLive = async()=> (await folder.getFileHandle(filename)).getFile();
   let tracked=false;
   const track=async()=>{
     const history = { schema: 1, gamePath: game.path, before: current.text, after: text, savedAt: new Date().toISOString() };
@@ -211,9 +213,9 @@ export async function saveGameSettings(root, game, values, options={}) {
   // every ambiguous placeholder has the existing explicit recovery path.
   const initial=current.text===null;
   if(initial)await track();
-  let handle,writer;
+  let writer;
   try {
-    handle=await folder.getFileHandle(parts.at(-1), { create: true });
+    const handle=await folder.getFileHandle(filename, { create: true });
     writer=await handle.createWritable({ mode: 'exclusive' });
   } catch (error) {
     if(initial)throw unconfirmedSettingsSave(attempt,error);
@@ -223,7 +225,7 @@ export async function saveGameSettings(root, game, values, options={}) {
   let closing=false;
   try {
     const checkBaseline=async()=>{
-      const live=await handle.getFile();
+      const live=await readLive();
       if(live.size>2*1024*1024||await live.text()!==(current.text??''))throw new Error('このゲームの設定が更新されています。「再読み込み」してから編集してください。');
     };
     await checkBaseline();
@@ -232,8 +234,14 @@ export async function saveGameSettings(root, game, values, options={}) {
     // A client using a different locking mechanism may save during staging.
     await checkBaseline();
     closing=true;await writer.close();
-  } catch (error) { await writer.abort().catch(() => {});if(closing||initial)throw unconfirmedSettingsSave(attempt,error);if(tracked)await settingsSaveObserver('cancelled',attempt).catch(()=>{});throw error; }
-  try{if(await(await handle.getFile()).text()!==text)throw new Error('保存後の設定が一致しません。');}
+  } catch (error) {
+    let aborted;
+    try { await writer.abort(); aborted = true; } catch { aborted = false; }
+    if (closing || initial || (tracked && !aborted)) throw unconfirmedSettingsSave(attempt,error);
+    if (tracked) await settingsSaveObserver('cancelled',attempt).catch(()=>{});
+    throw error;
+  }
+  try{if(await(await readLive()).text()!==text)throw new Error('保存後の設定が一致しません。');}
   catch(error){throw unconfirmedSettingsSave(attempt,error);}
   await settingsSaveObserver('confirmed',attempt).catch(()=>{});
 }

@@ -1450,7 +1450,14 @@ $('#homeLink').onclick=event=>{
     resetSearch();await render();window.scrollTo({top:0});$('#homeLink').focus();
   },false,true);
 };
-$('#setupFolder').onclick = () => (remembered||nativeRetry)&&!$('#reconnect').hidden?$('#reconnect').onclick():$('#chooseFolder').onclick();
+async function chooseFromHome(button, choose) {
+  const previousFolder = root;
+  await choose();
+  if (!root || root === previousFolder || (document.activeElement !== document.body && document.activeElement !== button)) return;
+  const next = [$('#emptyPost'), $('#emptyEdit'), $('#emptyOtherFolder')].find(candidate=>!candidate.hidden&&!candidate.disabled);
+  ($('.game-title-link') || next || $('#libraryTitle')).focus({preventScroll:true});
+}
+$('#setupFolder').onclick = () => chooseFromHome($('#setupFolder'), ()=>(remembered||nativeRetry)&&!$('#reconnect').hidden?$('#reconnect').onclick():$('#chooseFolder').onclick());
 function updateEmptyState() {
   const emptyFolder = !!root && games.length === 0;
   const canAdd = emptyFolder && launcherEdition === 'creator' && !root.nativeReadOnly;
@@ -1474,7 +1481,7 @@ function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBa
 $('#clearFilters').onclick = () => { resetSearch();render().catch(e => reportError(e));$('#search').focus(); };
 $('#emptyReset').onclick=()=>$('#clearFilters').click();
 $('#emptyPost').onclick=()=>$('#postButton').click();
-$('#emptyOtherFolder').onclick=()=>$('#chooseFolder').onclick();
+$('#emptyOtherFolder').onclick=()=>chooseFromHome($('#emptyOtherFolder'),()=>$('#chooseFolder').onclick());
 $('#emptyHelp').onclick=()=>$('#helpButton').click();
 $('#emptyEdit').onclick=()=>{
   $('#settingsButton').click();

@@ -49,6 +49,39 @@ try{
  // Unknown close replaces the old receipt atomically and stays recoverable after verification.
  await inject('before-close');await page.getByRole('button',{name:'履歴の保存内容を再試行',exact:true}).click();await page.waitForFunction(()=>!busy);const retryUnknown=await page.evaluate(()=>localState.loadSettingsReceipts());assert.equal(retryUnknown.length,1);assert.notEqual(retryUnknown[0].historyName,retryReceipt.historyName);await restore();await page.locator('#verifySettingsSaves').click();await expect(page.locator('#saveVerificationResults')).toContainText('反映されていません');
  await page.getByRole('button',{name:'履歴の保存内容を再試行',exact:true}).click();await expect(page.locator('#edit')).toBeHidden();await expect(page.locator('#saveVerificationResults')).toContainText('履歴の保存内容を保存しました');assert.equal(await page.evaluate(async()=>(await localState.loadSettingsReceipts()).length),0);await page.waitForFunction(()=>!busy);await page.locator('#saveVerification [data-close]').click();await expect(page.locator('#saveVerification')).toBeHidden();await page.locator('#closePlayer').click();
+ // A disconnect during staging can make even the abort result unknown.
+ await edit('Explicit retry');
+ await page.locator('#editTitle').fill('Disconnected draft');
+ await page.evaluate(()=>{
+  window.originalWritable=FileSystemFileHandle.prototype.createWritable;
+  FileSystemFileHandle.prototype.createWritable=async function(...args){
+   const writer=await originalWritable.apply(this,args);
+   if(!this.name.endsWith('.gameportal.json'))return writer;
+   return {
+    async write(value){await writer.write(value);throw new DOMException('Share disconnected','NetworkError');},
+    async abort(){await writer.abort();throw new DOMException('Abort result lost','NetworkError');}
+   };
+  };
+ });
+ await save();
+ await expect(page.locator('#saveVerification')).toBeVisible();
+ assert.equal(await page.evaluate(async()=>(await localState.loadSettingsReceipts()).length),1);
+ await page.evaluate(async()=>{
+  FileSystemFileHandle.prototype.createWritable=originalWritable;
+  const file=await testRoot.getFileHandle('game.html.gameportal.json');
+  const current=JSON.parse(await(await file.getFile()).text());
+  current.title='Connected peer';
+  await testWrite(file.name,JSON.stringify(current));
+ });
+ await page.locator('#verifySettingsSaves').click();
+ await expect(page.locator('#saveVerificationResults')).toContainText('とも異なります');
+ await expect(page.getByRole('button',{name:'履歴の保存内容を再試行',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'結果を確認しました',exact:true}).click();
+ await page.waitForFunction(()=>!busy);
+ await page.locator('#saveVerification [data-close]').click();
+ await cancelEdit();
+ await page.locator('#refresh').click();
+ await expect(page.locator('.game-title-link').filter({hasText:'Connected peer'})).toBeVisible();
  // Initial post is not deleted on an uncertain readback and is published only after verification.
  await inject('readback');await page.locator('#postButton').click();await expect(page.locator('#post')).toBeVisible();await page.locator('#postFiles').setInputFiles({name:'recovered-post.html',mimeType:'text/html',buffer:Buffer.from('<h1>Posted</h1>')});await page.locator('#confirmPost').click();await expect(page.locator('#saveVerification')).toBeVisible();await page.waitForFunction(()=>!busy);
  const receipt=await page.evaluate(async()=>(await localState.loadSettingsReceipts())[0]);assert.equal(receipt.kind,'post');assert(await page.evaluate(async folder=>{const dir=await window.testRoot.getDirectoryHandle(folder);await dir.getFileHandle('.gameportal-uploading');return true;},receipt.uploadFolder));await restore();await page.locator('#verifySettingsSaves').click();await expect(page.locator('#saveVerificationResults')).toContainText('保存済みを確認');await expect(page.locator('#post')).toBeHidden();await page.waitForFunction(()=>!busy);await page.locator('#saveVerification [data-close]').click();await expect(page.locator('#saveVerification')).toBeHidden();await expect(page.getByRole('heading',{name:'recovered-post',exact:true})).toBeVisible();assert.equal(await page.evaluate(async folder=>{try{await(await window.testRoot.getDirectoryHandle(folder)).getFileHandle('.gameportal-uploading');return true;}catch(e){if(e.name==='NotFoundError')return false;throw e;}},receipt.uploadFolder),false);

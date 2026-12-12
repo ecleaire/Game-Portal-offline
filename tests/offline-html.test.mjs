@@ -929,13 +929,29 @@ test('plain HTML avoids full decoding; Pyxel detection still uses the complete d
 test('ZIP cancellation interrupts stalled inflaters and prevents queued entries',async()=>{
  const zip=await packageWebFiles([new File(['<h1>Game</h1>'],'index.html'),...Array.from({length:10},(_,i)=>new File(['asset'],i+'.js'))]);const bytes=Buffer.from(await zip.arrayBuffer()),end=bytes.length-22;let at=bytes.readUInt32LE(end+16);
  for(let i=0;i<11;i++){const local=bytes.readUInt32LE(at+42);bytes.writeUInt16LE(8,at+10);bytes.writeUInt16LE(8,local+8);at+=46+bytes.readUInt16LE(at+28)+bytes.readUInt16LE(at+30)+bytes.readUInt16LE(at+32);}
- const original=globalThis.DecompressionStream;let started=0,canceled=0;globalThis.DecompressionStream=class{constructor(){started++;this.readable=new ReadableStream({pull(){return new Promise(()=>{});},cancel(){canceled++;}});this.writable=new WritableStream();}};
+ const original=globalThis.DecompressionStream;
+ let started=0,canceled=0,failFirst=false;
+ globalThis.DecompressionStream=class{
+  constructor(){
+   const fail=++started===1&&failFirst;
+   this.readable=new ReadableStream({
+    start(controller){if(fail)controller.error(new Error('broken stream'));},
+    pull(){return new Promise(()=>{});},
+    cancel(){canceled++;}
+   });
+   this.writable=new WritableStream();
+  }
+ };
  try{for(const [concurrency,expected] of [[undefined,4],[2,2]]){
   started=0;canceled=0;
   const controller=new AbortController(),work=unpackPrivateZip(bytes,()=>{},{signal:controller.signal,concurrency});
   await new Promise(resolve=>setImmediate(resolve));controller.abort();
   await assert.rejects(work,{name:'AbortError'});assert.equal(started,expected);assert.equal(canceled,expected);
- }}
+ }
+  failFirst=true;started=0;canceled=0;
+  await assert.rejects(unpackPrivateZip(bytes,()=>{},{signal:AbortSignal.timeout(1000),concurrency:2}),/broken stream/);
+  assert.equal(started,2);assert.equal(canceled,1);
+ }
  finally{globalThis.DecompressionStream=original;}
 });
 

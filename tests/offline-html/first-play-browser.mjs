@@ -69,6 +69,7 @@ try{
   await page.getByRole('button',{name:'ゲームのフォルダーを選ぶ',exact:true}).click();
   await expect(page.locator('#emptyTitle')).toHaveText('このフォルダーにゲームがありません');
   await expect(page.locator('#empty')).toBeVisible();
+  await expect(page.locator(path==='/'?'#emptyEdit':'#emptyOtherFolder')).toBeFocused();
   if(path==='/'){
    await page.locator('#emptyEdit').click();
    await expect(page.locator('#enableEditing')).toBeFocused();
@@ -84,7 +85,8 @@ try{
   });
   await page.getByRole('button',{name:'別のフォルダーを選ぶ',exact:true}).click();
   await expect(page.locator('#emptyState')).toBeHidden();
-  await page.locator('.game-title-link').click();
+  await expect(page.locator('.game-title-link')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.frameLocator('#frame').locator('body')).toHaveAttribute('data-first','played');
   await page.locator('#closePlayer').click();
   await page.waitForFunction(()=>!closingPlayer);

@@ -41,9 +41,19 @@ try{for(const role of ['creator','player']){
  }
  page.on('request',r=>{if(/^https?:/.test(r.url()))external.push(r.url());});
  await page.evaluate(()=>{const start=player.startPlayer;player.startPlayer=(frame,options,...rest)=>{const wasm=[...options.files].find(([name])=>name.endsWith('.wasm'))?.[1];if(!(wasm instanceof Blob)||wasm.type!=='application/wasm'||!(options.files.get('index.html') instanceof Uint8Array))throw Error('ZIP must hand off large WASM as a typed Blob and HTML as bytes');return start(frame,options,...rest);};});
- for(let cycle=0;cycle<(large?3:2);cycle++){
-  logs.length=0;if(cycle===2){await page.evaluate(()=>window.oldFixtureFrame=document.querySelector('#frame'));await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();await page.waitForFunction(()=>!busy&&!closingPlayer&&!activePlay);assert(await page.evaluate(()=>!oldFixtureFrame.isConnected&&oldFixtureFrame.contentWindow===null));await page.evaluate(()=>delete window.oldFixtureFrame);await page.locator('.game-title-link').first().click();}else if(cycle)await page.locator('#reloadPlaying').click();else await page.locator('.game-title-link').click();
+ for(let cycle=0;cycle<(large?5:2);cycle++){
+  logs.length=0;
+  if(cycle)await page.evaluate(()=>{window.oldFixtureFrame=document.querySelector('#frame');});
+  if(cycle>0 && cycle%2===0){
+   await page.locator('#closePlayer').click();
+   await expect(page.locator('#player')).toBeHidden();
+   await page.waitForFunction(()=>!busy&&!closingPlayer&&!activePlay);
+   await page.locator('.game-title-link').first().click();
+  }else if(cycle)await page.locator('#reloadPlaying').click();
+  else await page.locator('.game-title-link').click();
   await expect.poll(()=>logs.some(line=>line.includes(large?'GODOT_3D_FIXTURE_READY':'GODOT_FIXTURE_READY')),{timeout:60000}).toBe(true);
+  if(cycle)assert(await page.evaluate(()=>!oldFixtureFrame.isConnected&&oldFixtureFrame.contentWindow===null));
+  await page.evaluate(()=>delete window.oldFixtureFrame);
   const frame=page.frameLocator('#frame');await expect(frame.locator('canvas')).toBeVisible();assert.equal(await frame.locator('body').evaluate(()=> 'serviceWorker' in navigator),false);
   assert.equal(await frame.locator('body').evaluate(()=>{try{void parent.document;return false;}catch{return true;}}),true);
   if(large){
