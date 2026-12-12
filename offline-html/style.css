@@ -191,3 +191,23 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 #gameVolume, #attachmentZoom { width:min(150px, 48vw); }
 #attachmentImage { display:block; max-width:100%; max-height:50vh; object-fit:contain; }
 #attachmentCaption { overflow-wrap:anywhere; }
+
+.restart-options:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  padding: .5rem .75rem;
+  margin: 0 0 .75rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+}
+.restart-options p {
+  flex: 1 1 15rem;
+  margin: 0;
+  font-size: .9rem;
+  color: var(--muted);
+}
+.restart-options button { min-height: 44px; }
+#temporaryPlayNotice { color: var(--text); }

@@ -88,10 +88,14 @@ try{
   await page.locator('.game-title-link').filter({hasText:'Game'}).click();await page.waitForFunction(()=>!!window.finishSharedCommit);await reload.click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,openedGame.id);release();return false;}catch{return true;}}),true);
   await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();assert.equal(await page.evaluate(()=>busy),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSharedSave;finishSharedCommit();});await page.waitForFunction(()=>!busy&&!playerReloadWorker&&!closingPlayer);await expect(page.locator('#player')).toBeHidden();
   await page.locator('.game-title-link').filter({hasText:'Game'}).click();await expect(body.locator('output')).toHaveText('last-close');
-  await page.locator('#playerMoreTools > summary').click();await page.locator('#restartWithoutSave').click();
+  await expect(page.locator('#playerMoreTools')).not.toHaveAttribute('open','');
+  await expect(page.locator('#restartSaveHint')).toBeVisible();
+  await page.getByRole('button',{name:'セーブなしで最初から',exact:true}).click();
   await expect(body.locator('output')).toHaveText('none');await expect(page.locator('#temporaryPlayNotice')).toBeVisible();
   await body.evaluate(()=>localStorage.score='discard');await reload.click();await expect(body.locator('output')).toHaveText('none');await page.waitForFunction(()=>!playerReloadWorker);
-  await page.locator('#playerMoreTools > summary').click();await expect(page.locator('#saveTools')).toBeHidden();await page.locator('#restartWithoutSave').click();
+  await page.locator('#playerMoreTools > summary').click();await expect(page.locator('#saveTools')).toBeHidden();
+  await expect(page.locator('#restartSaveHint')).toBeHidden();
+  await page.getByRole('button',{name:'保存済みの進行に戻る',exact:true}).click();
   await expect(body.locator('output')).toHaveText('last-close');await expect(page.locator('#temporaryPlayNotice')).toBeHidden();await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
   // Hold a save in the frame until its checkpoint response. Teardown without
   // confirmation would discard a save while the parent has nothing queued.
@@ -140,6 +144,7 @@ try{
   for(let cycle=0;cycle<3;cycle++){
    const game=page.frameLocator('#frame');
    await expect(game.locator('#pyxel-prompt')).toBeVisible({timeout:90000});
+   await expect(page.locator('#restartOptions')).toBeHidden();
    if(cycle===0)await game.locator('#canvas').click();
    else{
     const start=game.getByRole('button',{name:'ゲームを開始',exact:true});

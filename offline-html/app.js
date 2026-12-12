@@ -979,7 +979,7 @@ function updatePlayerInfo(){
   const native=openedGame.kind==='exe',mac=/Mac/i.test(navigator.platform);
   $('#nativeLaunch').hidden=!native;$('#nativeLaunch').disabled=busy||mac||!nativeBridge||!!openedGame.settingsError||syncPaused;
   $('#nativeReason').hidden=!native;$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'Windowsの別ウィンドウで起動します。信頼できるゲームだけ実行してください。セーブはゲーム自身が管理します。':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
-  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#restartWithoutSave').hidden=!activePlay?.supportsSave;$('#temporaryPlayNotice').hidden=!activePlay?.temporary||!activePlay?.supportsSave;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
+  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
   $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
   const credits = [openedGame.author, openedGame.group].filter(Boolean);
@@ -1112,17 +1112,27 @@ async function saveBeforeLeavingPlayer() {
 }
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
-  if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}updateGameLoadControls();
+  if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}
   playRevision++;
   if (activePlay?.startedAt !== undefined) {
     const session = activePlay;
     const seconds = Math.min(86400, Math.floor((performance.now() - session.startedAt) / 1000));
     if (seconds > 0) void changeGameView(session.game,{seconds},session.libraryId).catch(viewPreferenceError);
   }
-  try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; }
+  try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; updateGameLoadControls(); }
 }
 function updateGameLoadControls(){
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
+  const runningWithSaves = !!activePlay?.supportsSave && !!stopGame;
+  const temporary = runningWithSaves && activePlay.temporary;
+  const noSaveButton = $('#restartWithoutSave');
+  $('#restartOptions').hidden = !runningWithSaves;
+  $('#restartSaveHint').hidden = temporary;
+  $('#temporaryPlayNotice').hidden = !temporary;
+  if (runningWithSaves) $('#reloadPlaying').setAttribute('aria-describedby', temporary ? 'temporaryPlayNotice' : 'restartSaveHint');
+  else $('#reloadPlaying').removeAttribute('aria-describedby');
+  noSaveButton.textContent = temporary ? '保存済みの進行に戻る' : 'セーブなしで最初から';
+  noSaveButton.disabled = busy || !!gameLoading || !!playerRequest;
   if($('#player').open)$('#closePlayer').disabled=false;
   $('#player').setAttribute('aria-busy',String(!!gameLoading||!!playerRequest));
 }
@@ -1226,9 +1236,6 @@ async function loadGame(game,task) {
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
     const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
     $('#saveTools').hidden=!supportsSave||session.temporary;
-    $('#restartWithoutSave').hidden=!supportsSave;
-    $('#restartWithoutSave').textContent=session.temporary?'保存済みのセーブを使う':'セーブなしで試す';
-    $('#temporaryPlayNotice').hidden=!session.temporary;
     if (game.kind === 'pyxapp' || embedded) {
       if (file.size > 50 * 1024 * 1024) throw new Error('PYXAPPは50MB以内にしてください。');
       const bytes = embedded ? player.decodeBase64(embedded) : new Uint8Array(await read(()=>file.arrayBuffer())); library.validatePyxapp(bytes);
@@ -1311,7 +1318,7 @@ $('#forceClosePlayer').onclick = () => {
   return closePlayer(true);
 };
 $('#restartWithoutSave').onclick=()=>{
-  if(!activePlay||!stopGame||$('#restartWithoutSave').hidden)return;
+  if(!activePlay?.supportsSave||!stopGame||$('#restartWithoutSave').disabled)return;
   requestPlayerOperation('reload',!activePlay.temporary);return runPlayerReloads();
 };
 $('#nativeLaunch').onclick=()=>action(async()=>{
