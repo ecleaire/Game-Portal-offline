@@ -4749,7 +4749,7 @@ function interruptPlayerReads(){
   if(root!==folder&&(root?.nativeReadOnly||root?.nativeDesktop))root.cancelReads?.();
 }
 function requestPlayerOperation(kind,temporary=temporaryPlay){
-  if (playerRequest?.kind === kind && playerRequest.temporary === temporary) return playerRequest;
+  if (!gameLoading && playerRequest?.kind === kind && playerRequest.temporary === temporary) return playerRequest;
   playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
