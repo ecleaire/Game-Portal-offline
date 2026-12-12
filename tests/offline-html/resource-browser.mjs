@@ -61,14 +61,15 @@ try{
    const failure=await page.evaluate(()=>{
      const random=crypto.randomUUID,post=window.postMessage,nonce='resource-transfer-failure';let result;
      let stop;
+     const frame={contentWindow:window,srcdoc:''};
      try{
        crypto.randomUUID=()=>nonce;
-       stop=player.startPlayer({contentWindow:window,srcdoc:''},{kind:'html',files:new Map([['index.html',new Uint8Array([1])]])},preview,message=>result=message);
+       stop=player.startPlayer(frame,{kind:'html',files:new Map([['index.html',new Uint8Array([1])]])},preview,message=>result=message);
        window.postMessage=()=>{throw new DOMException('Simulated unreadable file','DataCloneError');};
        window.dispatchEvent(new MessageEvent('message',{source:window,data:{type:'offline-bootstrap-ready',nonce}}));
-       return result;
+       return {message:result,cleared:frame.srcdoc===''};
      }finally{crypto.randomUUID=random;window.postMessage=post;stop?.();}
-   });assert.equal(failure.type,'error');assert.match(failure.message,/起動を再試行/);await page.close();
+   });assert.equal(failure.message.type,'error');assert.match(failure.message.message,/「再試行」/);assert.equal(failure.cleared,true);await page.close();
    console.log('Resource paths passed: byte transfers and file-backed resources, ASCII/Unicode paths, scripts, WASM, XMLHttpRequest, AudioWorklet, external-network rejection and transfer failure guidance.');
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}
