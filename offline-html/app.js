@@ -854,7 +854,26 @@ function showCardImage(cover,src){
   const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=src;cover.replaceChildren(img);
 }
 async function loadCardThumbnails(jobs,folder,controller){
-  for(const {game,cover} of jobs){
+  if (!jobs.length) return;
+  // Read visible covers before the rest of a long, scrolled catalogue.
+  const visible = [], deferred = [];
+  for (const job of jobs) {
+    const bounds = job.cover.getBoundingClientRect();
+    (bounds.bottom > 0 && bounds.top < innerHeight ? visible : deferred).push(job);
+  }
+  for(const {game,cover} of [...visible,...deferred]){
+    if (controller.signal.aborted) return;
+    if ($('#player').open) {
+      await new Promise(resolve=>{
+        const resume=()=>{
+          controller.signal.removeEventListener('abort',resume);
+          $('#player').removeEventListener('close',resume);
+          resolve();
+        };
+        controller.signal.addEventListener('abort',resume,{once:true});
+        $('#player').addEventListener('close',resume,{once:true});
+      });
+    }
     if(controller.signal.aborted||root!==folder)return;
     // Legacy image files can live on an unavailable NAS. Keep the cards
     // usable during the wait, and stop the queue if the storage stalls.
@@ -1091,7 +1110,9 @@ async function flushSave() {
 function receiveSave(session, data) {
   if (activePlay !== session || session.temporary || !localState.validSave(data)) return;
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
-  pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 150);
+  pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer);
+  if (document.hidden) void flushSave();
+  else saveTimer = setTimeout(flushSave, 150);
 }
 async function saveBeforeLeavingPlayer() {
   const player = stopGame;
@@ -1105,7 +1126,10 @@ async function saveBeforeLeavingPlayer() {
   $('#playerStatus').textContent = '最後のセーブを確認できません。もう一度操作するか、未保存の進行を破棄して終了できます。';
   return false;
 }
+let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
+  fullscreenGame = null;
+  $('#gameResponse')?.remove();
   if(!preserveLoad)$('#loadStage').hidden=true;$('#playSaveStatus').hidden=true;
   if(gameLoading&&!preserveLoad){gameLoading.controller.abort();gameLoading=null;}
   playRevision++;
@@ -1139,6 +1163,7 @@ function interruptPlayerReads(){
   if(root!==folder&&(root?.nativeReadOnly||root?.nativeDesktop))root.cancelReads?.();
 }
 function requestPlayerOperation(kind,temporary=temporaryPlay){
+  if (playerRequest?.kind === kind && playerRequest.temporary === temporary) return playerRequest;
   playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
@@ -1169,6 +1194,7 @@ function reloadPlayer(){
 }
 async function playGame(game,{refreshFirst=false,temporary=false}={}){
   const focusRevision=interactionRevision;
+  if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
@@ -1225,9 +1251,11 @@ async function loadGame(game,task) {
     if(typeof game.handle.getFileInfo==='function'&&(await read(()=>game.handle.getFileInfo())).size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
-    loadingStage(task,'起動ファイルを取得中',false);
     if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
+    loadingStage(task,'起動ファイルを取得中',false);
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
+    if(htmlBytes && !htmlBytes.some(byte=>byte>32)) throw new Error('ゲームのHTMLが空です。ファイルを確認してください。');
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
     const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
     $('#saveTools').hidden=!supportsSave||session.temporary;
@@ -1268,8 +1296,18 @@ async function loadGame(game,task) {
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     loadingStage(task,'ゲームを準備中',false);
     loadingStage(task,'ゲーム画面を起動中');
+    if (file.size) $('#loadStage').append('（'+usageSize(file.size)+'）');
+    const warning = document.createElement('p');
+    warning.id = 'gameResponse';
+    warning.className = 'notice';
+    warning.setAttribute('role','status');
+    warning.hidden = true;
+    warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
+    $('#loadStage').after(warning);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='unresponsive' && !playerFailed && !playerRequest) warning.hidden=false;
+      if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
         $('#loadStage').hidden=true;if(firstReady){session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
@@ -1901,6 +1939,7 @@ function closePlayer(discard = false) {
     emptyFrame.hidden=true;
     oldFrame.replaceWith(emptyFrame);
     $('#player').close();openedGame=null;playerRequest=null;
+    window.scrollTo({top:catalogueScroll,behavior:'instant'});
     if(game){
       const card=cardCache.get(game.path);
       const link=card?.game.id===game.id && card.node.isConnected ? card.node.querySelector('.game-title-link') : null;
@@ -1911,9 +1950,14 @@ function closePlayer(discard = false) {
 }
 $('#closePlayer').onclick = () => closePlayer();
 $('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
+let fullscreenGame = null;
 function focusFullscreenGame() {
   const frame = $('#frame');
-  if ((document.fullscreenElement || document.webkitFullscreenElement) === frame && activePlay) frame.focus({preventScroll:true});
+  const current = document.fullscreenElement || document.webkitFullscreenElement;
+  const returning = !current && fullscreenGame === frame;
+  fullscreenGame = current === frame ? frame : null;
+  if ((returning || fullscreenGame) && activePlay && !playerRequest && $('#player').open &&
+      !document.querySelector('dialog[open]:not(#player)')) frame.focus({preventScroll:true});
 }
 document.addEventListener('fullscreenchange', focusFullscreenGame);
 document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
@@ -2004,6 +2048,7 @@ $('#enableEditing').onchange = () => {
 };
 window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+window.addEventListener('pagehide', () => { if (pendingSave) void flushSave(); });
 writeControls();
 
 $('#exportSave').onclick = () => action(async () => {

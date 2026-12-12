@@ -133,6 +133,7 @@ function webBootstrap(nonce) {
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
     port.onmessage = async event => {
+      if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type === 'save-checkpoint') {
         port.postMessage({type:'save-checkpoint-ack',requestId:event.data.requestId});
@@ -215,6 +216,7 @@ function pyxelBootstrap(nonce) {
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
     port.onmessage = async event => {
+      if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type !== 'capture') return;
       try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
@@ -285,6 +287,21 @@ export function startPlayer(frame, options, preview, onMessage) {
   let stopped = false;
   let bootstrapTimer;
   let started = false;
+  let heartbeat;
+  let waiting = false;
+  let warned = false;
+  function checkResponse() {
+    if (document.hidden || !frame.isConnected) {
+      waiting = false;
+      return;
+    }
+    if (waiting) {
+      if (!warned) onMessage({type:'unresponsive'});
+      warned = true;
+    }
+    waiting = true;
+    channel.port1.postMessage({type:'ping'});
+  }
   let volume = options.volume;
   let capture = null;
   let checkpoint = null;
@@ -303,6 +320,13 @@ export function startPlayer(frame, options, preview, onMessage) {
       clearTimeout(bootstrapTimer);
       channel.port1.postMessage({type:'start',volume});
       started = true;
+      return;
+    }
+    if (message?.type === 'ready' && !heartbeat) heartbeat = setInterval(checkResponse, 10000);
+    if (message?.type === 'pong') {
+      waiting = false;
+      if (warned) onMessage({type:'responsive'});
+      warned = false;
       return;
     }
     if (message?.type === 'save-checkpoint-ack') {
@@ -343,6 +367,8 @@ export function startPlayer(frame, options, preview, onMessage) {
   const stop = () => {
     if (stopped) return;
     stopped = true;
+    clearInterval(heartbeat);
+    channel.port1.onmessage = null;
     clearTimeout(bootstrapTimer);
     options = null;
     finishCheckpoint(false);

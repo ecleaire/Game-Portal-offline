@@ -42,6 +42,24 @@ try{
  await page.clock.fastForward(500);
  await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
+ // An unresponsive game must not be discarded or overwrite the saved progress.
+ await page.evaluate(()=>{
+  const send = MessagePort.prototype.postMessage;
+  window.restorePings = ()=>MessagePort.prototype.postMessage = send;
+  MessagePort.prototype.postMessage = function(data,...rest){
+   if(data?.type!=='ping')return send.call(this,data,...rest);
+  };
+ });
+ await first().click();
+ await page.waitForFunction(()=>!gameLoading && !!activePlay);
+ await page.clock.fastForward(11000);
+ await page.clock.fastForward(11000);
+ await expect(page.locator('#gameResponse')).toBeVisible();
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('#player')).toBeHidden();
+ await page.evaluate(()=>restorePings());
+ await expect(page.locator('#gameResponse')).toHaveCount(0);
+ assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  // Stop unresolved filesystem reads, archive expansion and compatibility checks, then play another game.
  for(const stage of ['entry','bytes','archive','compatibility'])for(const fail of [false,true]){
   await page.evaluate(({stage,fail})=>{

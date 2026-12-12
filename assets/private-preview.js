@@ -218,7 +218,8 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   const desired=Number.isInteger(concurrency)?Math.max(1,Math.min(4,concurrency)):4;
   // Avoid simultaneous large inflation streams on memory-constrained PCs.
   const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
-  const workers = heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
+  const memoryBound = fileBacked && desired <= 2 && entries.some(entry => entry.method === 8 && entry.size >= 32 * 1024 * 1024);
+  const workers = memoryBound ? 1 : heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
   const expansion = new AbortController();
   const abortExpansion = () => expansion.abort(signal.reason);
   if (signal?.aborted) abortExpansion();
