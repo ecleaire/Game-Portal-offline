@@ -339,8 +339,7 @@ function writeControls() {
   $('#reconnect').textContent=nativeRetryNeeded?'自動接続を再試行':'再接続する';
   $('#homeReconnect').textContent=root?.nativeReadOnly?'自動接続を再試行':'アクセスを許可して開く';
   $('#reconnectNotice').hidden=starting||!root||!reconnectNeeded||!!compatibilityProblem;
-  $('#setupFolder').hidden=starting||!!root;
-  $('#setupFolder').textContent=nativeRetryNeeded?'自動接続を再試行':!root&&reconnectNeeded?'前回の保存先を開く':'保存先フォルダーを選ぶ';
+  $('#setupFolder').textContent=nativeRetryNeeded?'自動接続を再試行':!root&&reconnectNeeded?'前回の保存先を開く':'ゲームのフォルダーを選ぶ';
   folderSharingControls();
   contentControls();
   renderSaveVerification();
@@ -383,11 +382,11 @@ function writeControls() {
   $('#libraryInfo').hidden=true;$('#filters').hidden=!root||!games.length;
   $('#modeLabel').classList.toggle('editing', editingEnabled);
   $('#refresh').disabled = !root;
+  $('#refresh').hidden = !root;
   document.querySelectorAll('[data-play]').forEach(button => { button.disabled = !localLibrary || button.dataset.unavailable === 'true'; });
   $('#storageNotice').hidden = true;
   document.querySelectorAll('[data-edit]').forEach(button => { button.disabled = !editingEnabled || button.dataset.invalid === 'true'; });
-  if (starting) {if(remembered)$('#emptyTitle').textContent='保存先に接続しています…';}
-  else if(!root)$('#emptyTitle').textContent='ゲームをはじめよう';
+  updateEmptyState();
   $('#forgetFolder').disabled=!remembered;
   $('#saveBackupsButton').disabled=!openedGame||!localLibrary;
   if(syncPaused){for(const id of ['restoreContent','confirmContentUpdate','verifyContentUpdate','verifySettingsSaves','postButton','confirmPost','saveGameSettings','restoreHistory','captureButton','editPlaying'])$('#'+id).disabled=true;document.querySelectorAll('[data-play]').forEach(b=>b.disabled=true);$('#postReason').textContent=compatibilityProblem||'共有フォルダーへの接続を確認し、再読み込みまたは再接続してください。';}
@@ -915,12 +914,8 @@ async function render() {
   $('#searchSummary').textContent=`${games.length}件中 ${matches.length}件を表示`+(matches.length>renderLimit?`・先頭${renderLimit}件（続きは「さらに表示」）`:'')+(selectedTags.size?`・選択タグ ${selectedTags.size}件（${$('#tagMatch').value==='any'?'いずれか一致':'すべて一致'}）`:'');
   $('#count').setAttribute('aria-label',matches.length+'件');
   renderActiveFilters();
-  $('#emptyTitle').textContent = !root ? 'ゲームをはじめよう' : games.length ? 'ゲームが見つかりません' : 'ゲームを追加しよう';
-  $('#empty').hidden=!games.length;
-  $('#empty').textContent = !root ? 'ゲームを保存したフォルダーを選んでください。' : games.length ? '検索する言葉や選択したタグを変えてみてください。' : launcherEdition==='player' ? 'ゲームを準備した人に保存先を確認してください。' : editingEnabled ? '「ゲームを追加」を押してください。' : '追加するには「設定」で編集を有効にしてください。';
-  $('#setupFolder').hidden = starting||!!root;
+  updateEmptyState();
   $('#emptyReset').hidden=!root||!games.length||matches.length>0;
-  $('#emptyPost').hidden=!root||games.length>0||!editingEnabled;
   for (const game of matches.slice(0,renderLimit)) {
     const cached=cardCache.get(game.path);
     if(cached&&syncTools.sameCardView(cached.viewKey,game)){cached.game=game;cardCache.delete(game.path);cardCache.set(game.path,cached);const favorite=cached.node.querySelector('.favorite-button');if(favorite)updateFavoriteButton(favorite,game);if(game.thumbnail===true&&!cached.cover.firstElementChild)thumbnailJobs.push({game,cover:cached.cover});visibleCards.push(cached.node);continue;}
@@ -1456,10 +1451,35 @@ $('#homeLink').onclick=event=>{
   },false,true);
 };
 $('#setupFolder').onclick = () => (remembered||nativeRetry)&&!$('#reconnect').hidden?$('#reconnect').onclick():$('#chooseFolder').onclick();
+function updateEmptyState() {
+  const emptyFolder = !!root && games.length === 0;
+  const canAdd = emptyFolder && launcherEdition === 'creator' && !root.nativeReadOnly;
+  const canEdit = canAdd && !syncPaused && !compatibilityProblem;
+  $('#emptyTitle').textContent = !root
+    ? starting && remembered ? '保存先に接続しています…' : 'フォルダーを選んで遊ぶ'
+    : emptyFolder ? 'このフォルダーにゲームがありません' : 'ゲームが見つかりません';
+  $('#empty').hidden = starting;
+  $('#setupFolder').hidden = starting || !!root;
+  $('#empty').textContent = !root
+    ? 'ゲームが入ったフォルダーを選び、表示されたゲームのカードを押すと遊べます。フォルダーはここにドラッグしても開けます。'
+    : !emptyFolder ? '検索する言葉や選択したタグを変えてみてください。'
+    : canEdit ? 'このフォルダーにゲームを追加するか、別のフォルダーを選べます。'
+    : 'ゲームが入った別のフォルダーを選んでください。';
+  $('#emptyHelp').hidden = starting || !!root;
+  $('#emptyOtherFolder').hidden = starting || !emptyFolder;
+  $('#emptyEdit').hidden = starting || !canEdit || editingEnabled;
+  $('#emptyPost').hidden = starting || !canEdit || !editingEnabled;
+}
 function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBatch;$('#search').value='';$('#tagSearch').value='';$('#tagCategory').value='';selectedTags.clear();$('#searchScope').value='all';$('#kindFilter').value='';$('#environmentFilter').value='';$('#tagMatch').value='all';$('#sortGames').value='name-asc';$('#libraryView').value='all'; }
 $('#clearFilters').onclick = () => { resetSearch();render().catch(e => reportError(e));$('#search').focus(); };
 $('#emptyReset').onclick=()=>$('#clearFilters').click();
 $('#emptyPost').onclick=()=>$('#postButton').click();
+$('#emptyOtherFolder').onclick=()=>$('#chooseFolder').onclick();
+$('#emptyHelp').onclick=()=>$('#helpButton').click();
+$('#emptyEdit').onclick=()=>{
+  $('#settingsButton').click();
+  $('#enableEditing').focus();
+};
 let activeFilterSignature=null;
 function renderActiveFilters(){
   const filters=[];
