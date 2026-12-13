@@ -1642,7 +1642,8 @@ function updateEmptyState() {
   $('#emptyOtherFolder').hidden = starting || (!emptyFolder&&!resume);
   if(!nativeBridge&&!root&&!starting){
     const shortcut=/Mac/.test(navigator.platform)?'⌘D':'Ctrl+D';
-    $('#empty').textContent=(resume
+    const pausedHint=remembered?'「前回の保存先を開く」で再接続できます。':'「ゲームのフォルダーを選ぶ」で接続できます。';
+    $('#empty').textContent=(automaticConnectionPaused?'自動接続を停止中です。'+pausedHint:resume
       ? 'Enter または「前回の保存先を開く」で再接続します。共有先が変わった場合は別のフォルダーを選べます。'
       : 'Enterでゲームのフォルダーを選ぶか、ここへドラッグしてください。ゲームのカードを押すと遊べます。')
       +' '+shortcut+' でこのページをブックマークできます。';
@@ -1708,12 +1709,18 @@ function requestFolderPermission(handle,mode){
 function prepareFolderSelection(){
   if(busy)return false;
   if(starting)cancelFolderConnection();
-  folderRecoveryAbort?.abort();folderWatchAbort?.abort();automaticConnectionPaused=false;automaticConnectionFailures=0;
+  // Only a successful connection should resume paused background work.
+  folderRecoveryAbort?.abort();folderWatchAbort?.abort();
   return true;
 }
-function openFolderSelection(selection) {
+function openFolderSelection(selection,homePicker=false) {
   return action(async()=>{
     const {handle,error}=await selection;
+    // Chrome can also abort a protected directory. Offer another route without
+    // swallowing permission errors or aborts during the subsequent library read.
+    if(homePicker&&error?.name==='AbortError'){
+      return 'フォルダーは変更していません。もう一度選ぶか、ゲームのフォルダーをここへドラッグしてください。';
+    }
     if(error){
       $('#folderSelectionHelp').open=true;
       if(!$('#settings').open)$('#settings').showModal();
@@ -1747,7 +1754,7 @@ $('#chooseFolder').onclick = () => {
     // Avoid restoring a picker-ID location or passing a stale directory handle.
     selection=Promise.resolve(window.showDirectoryPicker({mode:launcherEdition!=='player'&&editingPreference?'readwrite':'read'})).then(handle=>({handle}),error=>({error}));
   }catch(error){selection=Promise.resolve({error});}
-  return openFolderSelection(selection);
+  return openFolderSelection(selection,!nativeBridge&&!$('#settings').open);
 };
 const folderDrop=$('#folderDrop');
 folderDrop.ondragover=event=>{event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect=busy?'none':'link';};

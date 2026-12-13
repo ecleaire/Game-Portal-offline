@@ -29,8 +29,14 @@ try{
     if(!Number.isFinite(folderRecovery.next)||folderRecoveryPromise)throw Error('visibility retry');
     folderRecovery=null;busy=oldBusy;
   });
-  await expect(page.locator('#settings')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings')).toBeHidden();
+  await expect(page.locator('#status')).toContainText('フォルダーは変更していません');
+  await page.evaluate(()=>pauseAutomaticConnection());
+  await page.locator('#setupFolder').click();
+  await page.waitForFunction(()=>window.picks===2&&!busy,null,{timeout:5000});
+  assert.equal(await page.evaluate(()=>automaticConnectionPaused),true);
+  await expect(page.locator('#empty')).toContainText('自動接続を停止中');
+  await expect(page.locator('#settings')).toBeHidden();
   const local=page.waitForEvent('popup',{timeout:10000});
   await page.locator('#appWindow').click();
   const fileWindow=await local;
