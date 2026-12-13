@@ -93,3 +93,25 @@ HTMLビルドは `GAME-PORTAL.html`（クリエイター版）と `GAME-PORTAL-P
 7. 共有設定の保存中に別PCから変更を拒否し、強制終了後に再保存できること。旧版ロックは全旧版終了の確認後だけ解除し、未知の内容は残すこと。
 
 OS・アプリ版・NAS／SMB設定・期待結果・実結果を記録します。CIの模擬障害・別プロセス検証は、実NAS・別PCの権限や排他動作を保証するものではありません。私的な接続情報・作品・セーブをGitや配布物へ含めません。
+
+## Windows の配布署名
+
+Smart App Control を有効にした PC 向けには、[Microsoft の署名要件](https://learn.microsoft.com/windows/apps/develop/smart-app-control/code-signing-for-smart-app-control)を満たす公開信頼のコード署名証明書を用意します。自己署名や社内だけで信頼した証明書は使いません。Windows SDK の Signing Tools と PowerShell 7 を使用します。秘密鍵は認証局指定のトークン等で管理し、Git やチャットには入れません。
+
+1. 配布用のコミットとそのビルド元をレビューします。Windows と HTML の変更は先にコミットします。
+2. 署名用 PC の個人ストアで対象の発行者と拇印を確認します。端末ストアなら Sign にも Verify にも -Store LocalMachine を指定できます。
+3. 以下の Sign で、HEAD の Windows と HTML を offline-release 内の別フォルダーに展開します。プレイ用、クリエイター用、起動補助の3種類に SHA-256 とタイムスタンプを付け、補助 EXE を両版に反映します。認証局が求める本人操作は発行者が行います。
+
+~~~powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject,Thumbprint,NotAfter
+$publisher = Read-Host '発行者の拇印'
+pwsh -File scripts/windows-sign.ps1 -Mode Sign -Thumbprint $publisher
+~~~
+
+4. 成功時にできる ZIP は Windows アプリ用です。全版配布には表示された work 内の EXE 4か所を同じ相対パスにコピーし、以下を実行します。署名後にビルドをやり直す場合は再署名します。ZIP 化後にも展開し、署名検査と Smart App Control が有効な別の Windows 11 PC で起動・保存・再起動を確認します。
+
+~~~powershell
+pwsh -File scripts/windows-sign.ps1 -Mode Verify -Thumbprint $publisher
+~~~
+
+引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.57 の既存配布物は未署名です。
