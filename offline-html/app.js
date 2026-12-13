@@ -1205,13 +1205,15 @@ $('#appWindow').onclick=()=>{
 };
 // A network event only advances an existing read retry, never a write or a permission prompt.
 let lastNetworkRetry=-Infinity;
-window.addEventListener('online',()=>{
+function resumePendingFolderRead(){
   const now=performance.now();
-  if(!htmlLauncher||nativeBridge||!folderRecovery||automaticConnectionPaused||folderRecoveryPromise||now-lastNetworkRetry<15000)return;
+  if(document.hidden||!htmlLauncher||nativeBridge||!folderRecovery||automaticConnectionPaused||folderRecoveryPromise||now-lastNetworkRetry<15000)return;
   lastNetworkRetry=now;
   folderRecovery.next=now;
   void recoverFolderConnection();
-});
+}
+window.addEventListener('online',resumePendingFolderRead);
+document.addEventListener('visibilitychange',resumePendingFolderRead);
 function setPlayLayout(){
   const available=htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
   const wide=available&&widePlay;
@@ -1770,7 +1772,7 @@ $('#emptyState').ondrop=event=>{
   if(!root)return folderDrop.ondrop(event);
   event.preventDefault();
 };
-const reconnectHint='ホーム画面をクリックして、Chromeのアクセス確認を許可してください。';
+const reconnectHint='ホームの再接続ボタンを押し、Chromeでアクセスを許可してください。';
 async function retryNativeConnection(){
   const controller=new AbortController();nativeReadAbort=controller;nativeRetry=true;
   const timer=setTimeout(()=>controller.abort(new Error('自動接続を待ち続けています。NASや起動補助を確認して、もう一度試してください。')),12000);
@@ -1795,7 +1797,12 @@ $('#reconnect').onclick = () => {
   const handle=remembered,expectedLibrary=handle===root?localLibrary:null,preserveSearch=handle===root;
   // Ask in the trusted gesture, before any await; browsing only needs read access.
   let permission;try{permission=Promise.resolve(requestFolderPermission(handle,'read')).then(value=>({value}),error=>({error}));}catch(error){permission=Promise.resolve({error});}
-  return action(async()=>{const result=await permission;if(result.error)throw result.error;if(result.value!=='granted')throw new Error('保存先へのアクセスを許可してください。');await connectRememberedRead(handle,false,{expectedLibrary,preserveSearch});},true);
+  return action(async()=>{const result=await permission;if(result.error)throw result.error;if(result.value!=='granted'){
+    automaticPermissionAttempted=true;
+    if(!nativeBridge&&!root)syncStatus('もう一度試すには「前回の保存先を開く」を押してください。許可画面が出ない場合は「別のフォルダーを選ぶ」で同じ保存先を選び直せます。');
+    throw new Error('保存先へのアクセスを許可してください。');
+  }
+  await connectRememberedRead(handle,false,{expectedLibrary,preserveSearch});},true);
 };
 let automaticPermissionAttempted=false;
 function requestRememberedFromHome(event){
@@ -1805,11 +1812,14 @@ function requestRememberedFromHome(event){
     $('#setupFolder').click();
     return;
   }
-  if(!event.isTrusted||automaticConnectionPaused||automaticPermissionAttempted||starting||busy||!remembered||remembered.nativeReadOnly||activePlay||pendingSave||flushing||settingsReceipts.length||contentTarget?.contentPending||games.some(game=>game.contentPending)||compatibilityProblem||$('#reconnect').hidden||document.querySelector('dialog[open]')||event.target.closest('button,a,input,select,textarea,summary'))return;
+  const explicitRetry=htmlLauncher&&!nativeBridge&&!root&&event.target===document.body&&event.key==='Enter'&&!$('#setupFolder').hidden;
+  if(!event.isTrusted||automaticConnectionPaused||(automaticPermissionAttempted&&!explicitRetry)||starting||busy||!remembered||remembered.nativeReadOnly||activePlay||pendingSave||flushing||settingsReceipts.length||contentTarget?.contentPending||games.some(game=>game.contentPending)||compatibilityProblem||$('#reconnect').hidden||document.querySelector('dialog[open]')||event.target.closest('button,a,input,select,textarea,summary'))return;
   if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
   if(event.type==='pointerdown'&&event.button!==0)return;
   if(!document.querySelector('main').contains(event.target)&&event.target!==document.body)return;
-  automaticPermissionAttempted=true;void $('#reconnect').onclick();
+  automaticPermissionAttempted=true;
+  if(explicitRetry){event.preventDefault();$('#setupFolder').click();return;}
+  void $('#reconnect').onclick();
 }
 document.addEventListener('pointerdown',requestRememberedFromHome,{capture:true});
 document.addEventListener('keydown',requestRememberedFromHome,{capture:true});

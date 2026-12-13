@@ -34,7 +34,13 @@ try{
    await page.locator('#emptyTitle').click();
    if(scenario==='denied'){
     await expect(page.locator('#status')).toContainText('アクセスを許可');await page.locator('#emptyTitle').click();assert.equal(await page.evaluate(()=>permissionCalls.length),1);
-    await page.evaluate(()=>window.denyPermission=false);await page.locator('#setupFolder').click();
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.press('Space');
+    assert.equal(await page.evaluate(()=>permissionCalls.length),1);
+    await page.evaluate(()=>window.denyPermission=false);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>!busy);
+    assert.equal(await page.evaluate(()=>permissionCalls.length),2);
    }
    await expect(page.locator('#folderName')).toHaveText('Remembered');await expect(page.locator('#setupFolder')).toBeHidden();
    assert((await page.evaluate(()=>permissionCalls)).every(call=>call.mode==='read'&&call.active));await page.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Playable');

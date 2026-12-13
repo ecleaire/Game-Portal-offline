@@ -21,6 +21,12 @@ try{
     const oldBusy=busy;busy=true;
     dispatchEvent(new Event('online'));
     if(!Number.isFinite(folderRecovery.next)||folderRecoveryPromise)throw Error('busy retry');
+    folderRecovery.next=Infinity;
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(folderRecovery.next!==Infinity)throw Error('retry throttle');
+    lastNetworkRetry=-Infinity;
+    document.dispatchEvent(new Event('visibilitychange'));
+    if(!Number.isFinite(folderRecovery.next)||folderRecoveryPromise)throw Error('visibility retry');
     folderRecovery=null;busy=oldBusy;
   });
   await expect(page.locator('#settings')).toBeVisible();
