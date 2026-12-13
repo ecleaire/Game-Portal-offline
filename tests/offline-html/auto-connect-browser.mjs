@@ -27,7 +27,7 @@ try{
    await page.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);if(scenario==='write-denied'){await page.evaluate(()=>window.denyPermission=true);await page.locator('#editPlaying').click();await expect(page.locator('#playerStatus')).toContainText('保存の許可');await expect(page.locator('#edit')).toBeHidden();await page.evaluate(()=>{window.denyPermission=false;window.permissionCalls=[];});}await page.locator('#editPlaying').click();await expect(page.locator('#edit')).toBeVisible();
    assert.deepEqual(await page.evaluate(()=>permissionCalls),[{mode:'readwrite',active:true}]);await page.locator('#editTitle').fill('Updated');await page.locator('#editEnvironment').fill('HTML / JavaScript');await page.locator('#saveGameSettings').click();await expect(page.locator('#edit')).toBeHidden();
   }else{
-   await expect(page.locator('#setupFolder')).toHaveText('前回の保存先を開く');assert.equal(await page.evaluate(()=>window.permissionCalls?.length||0),0);
+   await expect(page.locator('#setupFolder')).toHaveText('前回の保存先を開く');await expect(page.locator('#emptyOtherFolder')).toBeVisible();assert.equal(await page.evaluate(()=>window.permissionCalls?.length||0),0);
    await page.locator('#helpButton').click();await expect(page.locator('#help')).toBeVisible();await page.locator('#help [data-close]').first().click();
    await page.locator('#settingsButton').click();await page.locator('#settings [data-close]').click();assert.equal(await page.evaluate(()=>window.permissionCalls?.length||0),0);
    if(scenario==='denied')await page.evaluate(()=>window.denyPermission=true);

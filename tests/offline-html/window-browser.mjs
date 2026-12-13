@@ -10,6 +10,21 @@ try{
   await context.setOffline(true);
   await page.goto(pathToFileURL(file).href);
   await page.waitForSelector('html[data-ready=true]');
+  await page.evaluate(()=>{window.picks=0;window.showDirectoryPicker=async()=>{window.picks++;throw new DOMException('cancel','AbortError');};});
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>window.picks===1&&!busy,null,{timeout:5000});
+  await page.evaluate(()=>{
+    folderRecovery={next:Infinity};automaticConnectionPaused=true;
+    dispatchEvent(new Event('online'));
+    if(folderRecovery.next!==Infinity)throw Error('cancelled retry');
+    automaticConnectionPaused=false;
+    const oldBusy=busy;busy=true;
+    dispatchEvent(new Event('online'));
+    if(!Number.isFinite(folderRecovery.next)||folderRecoveryPromise)throw Error('busy retry');
+    folderRecovery=null;busy=oldBusy;
+  });
+  await expect(page.locator('#settings')).toBeVisible();
+  await page.keyboard.press('Escape');
   const local=page.waitForEvent('popup',{timeout:10000});
   await page.locator('#appWindow').click();
   const fileWindow=await local;

@@ -1203,6 +1203,15 @@ $('#appWindow').onclick=()=>{
     status('専用ウィンドウを開きました。元の一覧もそのまま使えます。');
   }catch{status('別のウィンドウを開けませんでした。この画面でも遊べます。Chrome のポップアップ設定を確認してください。');}
 };
+// A network event only advances an existing read retry, never a write or a permission prompt.
+let lastNetworkRetry=-Infinity;
+window.addEventListener('online',()=>{
+  const now=performance.now();
+  if(!htmlLauncher||nativeBridge||!folderRecovery||automaticConnectionPaused||folderRecoveryPromise||now-lastNetworkRetry<15000)return;
+  lastNetworkRetry=now;
+  folderRecovery.next=now;
+  void recoverFolderConnection();
+});
 function setPlayLayout(){
   const available=htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
   const wide=available&&widePlay;
@@ -1627,7 +1636,15 @@ function updateEmptyState() {
     : canEdit ? 'このフォルダーにゲームを追加するか、別のフォルダーを選べます。'
     : 'ゲームが入った別のフォルダーを選んでください。';
   $('#emptyHelp').hidden = starting || !!root;
-  $('#emptyOtherFolder').hidden = starting || !emptyFolder;
+  const resume=!nativeBridge&&!root&&!starting&&remembered&&!$('#reconnect').hidden;
+  $('#emptyOtherFolder').hidden = starting || (!emptyFolder&&!resume);
+  if(!nativeBridge&&!root&&!starting){
+    const shortcut=/Mac/.test(navigator.platform)?'⌘D':'Ctrl+D';
+    $('#empty').textContent=(resume
+      ? 'Enter または「前回の保存先を開く」で再接続します。共有先が変わった場合は別のフォルダーを選べます。'
+      : 'Enterでゲームのフォルダーを選ぶか、ここへドラッグしてください。ゲームのカードを押すと遊べます。')
+      +' '+shortcut+' でこのページをブックマークできます。';
+  }
   $('#emptyEdit').hidden = starting || !canEdit || editingEnabled;
   $('#emptyPost').hidden = starting || !canEdit || !editingEnabled;
 }
@@ -1782,6 +1799,12 @@ $('#reconnect').onclick = () => {
 };
 let automaticPermissionAttempted=false;
 function requestRememberedFromHome(event){
+  if(event.type==='keydown'&&(event.isComposing||event.repeat||event.ctrlKey||event.altKey||event.metaKey||event.shiftKey))return;
+  if(event.isTrusted&&event.key==='Enter'&&event.target===document.body&&htmlLauncher&&!nativeBridge&&!root&&!remembered&&!busy&&!starting&&!automaticConnectionPaused&&!compatibilityProblem&&!$('#setupFolder').hidden&&!document.querySelector('dialog[open]')){
+    event.preventDefault();
+    $('#setupFolder').click();
+    return;
+  }
   if(!event.isTrusted||automaticConnectionPaused||automaticPermissionAttempted||starting||busy||!remembered||remembered.nativeReadOnly||activePlay||pendingSave||flushing||settingsReceipts.length||contentTarget?.contentPending||games.some(game=>game.contentPending)||compatibilityProblem||$('#reconnect').hidden||document.querySelector('dialog[open]')||event.target.closest('button,a,input,select,textarea,summary'))return;
   if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
   if(event.type==='pointerdown'&&event.button!==0)return;
