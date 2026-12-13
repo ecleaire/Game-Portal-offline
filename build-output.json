@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "source_commit": "f1eb1a741a81f3742f7daedcfc46c579244328be",
+  "version": "0.27.58",
+  "kind": "windows",
+  "files": [
+    {
+      "path": "Windows/クリエイター用/GAME-PORTAL.exe",
+      "mode": "100644",
+      "blob": "d1bb1a135fcb73b86c1a82807a5547a99c479f8e"
+    },
+    {
+      "path": "Windows/クリエイター用/_内部ファイル/DESKTOP-LICENSES.txt",
+      "mode": "100644",
+      "blob": "6d418adb0528a91776ed7b4e8bcc269b89570bb0"
+    },
+    {
+      "path": "Windows/クリエイター用/_内部ファイル/THIRD-PARTY-LICENSES.txt",
+      "mode": "100644",
+      "blob": "79daf024494f9b36fdf4978cdf09cfde1040b792"
+    },
+    {
+      "path": "Windows/プレイ用/GAME-PORTAL-PLAY.exe",
+      "mode": "100644",
+      "blob": "68f095db8c4f18b17a919017734aed052bcf81b6"
+    },
+    {
+      "path": "Windows/プレイ用/_内部ファイル/DESKTOP-LICENSES.txt",
+      "mode": "100644",
+      "blob": "6d418adb0528a91776ed7b4e8bcc269b89570bb0"
+    },
+    {
+      "path": "Windows/プレイ用/_内部ファイル/THIRD-PARTY-LICENSES.txt",
+      "mode": "100644",
+      "blob": "79daf024494f9b36fdf4978cdf09cfde1040b792"
+    },
+    {
+      "path": "HTML/プレイ用/起動補助/_runtime/GAME-PORTAL-WINDOWS.exe",
+      "mode": "100644",
+      "blob": "50618269be997dac1d962ca0624fa5a2c3a088ad"
+    },
+    {
+      "path": "HTML/プレイ用/起動補助/_runtime/README-WINDOWS.txt",
+      "mode": "100644",
+      "blob": "e91b26f98379b986727f891378feb76a97e22886"
+    },
+    {
+      "path": "HTML/クリエイター用/起動補助/_runtime/GAME-PORTAL-WINDOWS.exe",
+      "mode": "100644",
+      "blob": "50618269be997dac1d962ca0624fa5a2c3a088ad"
+    },
+    {
+      "path": "HTML/クリエイター用/起動補助/_runtime/README-WINDOWS.txt",
+      "mode": "100644",
+      "blob": "e91b26f98379b986727f891378feb76a97e22886"
+    }
+  ]
+}
