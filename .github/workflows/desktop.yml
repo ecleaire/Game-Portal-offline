@@ -4,6 +4,10 @@ on:
     paths: ['HTML/**', 'scripts/distribution.mjs', 'tests/native-distribution.mjs', 'desktop/**', 'scripts/build-desktop.mjs', 'scripts/verify-desktop.mjs', 'scripts/windows/native-launcher.cs', 'tests/desktop*', 'GAME-PORTAL.html', '.github/workflows/desktop.yml']
   workflow_dispatch:
     inputs:
+      request_signing:
+        description: Request manual SignPath approval (main only, fresh build)
+        type: boolean
+        default: false
       use_prebuilt:
         description: Test committed EXE and APP files without rebuilding them
         type: boolean
@@ -12,6 +16,8 @@ permissions:
   contents: write
 jobs:
   desktop:
+    outputs:
+      signing_id: ${{ steps.signing_input.outputs.artifact-id }}
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -60,4 +66,63 @@ jobs:
             GAME-PORTAL.exe
             GAME-PORTAL-PLAY.exe
             DESKTOP-LICENSES.txt
+          if-no-files-found: error
+      - name: Stage only the tested desktop executables
+        if: ${{ !inputs.use_prebuilt }}
+        shell: pwsh
+        run: |
+          if (('${{ inputs.request_signing }}' -eq 'true') -and !(Test-Path LICENSE)) { throw 'Confirm the OSS license before requesting signing.' }
+          New-Item -ItemType Directory -Path unsigned
+          Copy-Item -LiteralPath GAME-PORTAL.exe,GAME-PORTAL-PLAY.exe -Destination unsigned
+          ./scripts/check-signpath.ps1 -Folder unsigned -State Unsigned
+      - uses: actions/upload-artifact@v4
+        id: signing_input
+        if: inputs.request_signing && !inputs.use_prebuilt && github.ref == 'refs/heads/main'
+        with:
+          name: desktop-signing-input
+          path: unsigned/*.exe
+          if-no-files-found: error
+  sign:
+    if: github.event_name == 'workflow_dispatch' && inputs.request_signing && !inputs.use_prebuilt && github.ref == 'refs/heads/main' && github.repository == 'ecleaire/Game-Portal-offline'
+    needs: desktop
+    environment: signpath
+    permissions:
+      contents: read
+      actions: read
+    runs-on: windows-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check signing configuration
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT }}
+          POLICY: ${{ vars.SIGNPATH_POLICY }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          CONFIG: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION }}
+        run: |
+          if (!$env:PUBLISHER -or !$env:PROJECT -or !$env:POLICY -or !$env:ORGANIZATION -or !$env:CONFIG) { throw 'Missing SignPath configuration' }
+      - uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION }}
+          github-artifact-id: ${{ needs.desktop.outputs.signing_id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+      - name: Verify both signed editions
+        shell: pwsh
+        env:
+          PUBLISHER: ${{ vars.SIGNPATH_PUBLISHER }}
+        run: ./scripts/check-signpath.ps1 -Folder signed -State Signed -Publisher $env:PUBLISHER
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-signed
+          path: signed/*.exe
           if-no-files-found: error

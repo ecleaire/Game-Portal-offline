@@ -127,3 +127,23 @@ pwsh -NoProfile -File scripts/windows-diagnose.ps1 -Exe 'Windows/プレイ用/GA
 ~~~
 
 Sign は作成した Windows ZIP を再展開し、検証済みの署名後 EXE との SHA-256 一致と署名を再度検査します。検証が終わるまで candidate.zip は配布しません。
+
+## SignPath Foundation 無料枠の申請準備
+
+現在は申請前です。公開信頼証明書を自分で用意する手順とは別に、[無料枠の条件](https://signpath.org/terms)と[申請フォーム](https://signpath.org/apply)を確認してください。申請にはプロジェクト所有者の判断と審査が必要です。
+
+- 対象は GAME-PORTAL.exe、GAME-PORTAL-PLAY.exe の2本。HTML用の起動補助、ゲーム本体、第三者のDLL単体は申請しません。
+- 全権利者の同意を確認して自作部分のOSI承認ライセンスを決め、ルートの LICENSE と配布物のライセンス表示を整えます。WebView2 SDK、Pyodide、Pyxel、Mac同梱部品の各条件と由来も確認し、適格性に疑問があれば財団に照会します。
+- GitHubとSignPathで全員の多要素認証を有効にし、開発者、レビュー担当、署名承認者を決めます。READMEとリリースページの Code signing policy に各担当者、プライバシー方針、財団指定のクレジットを記載します。未承認の段階で署名提供済みと表記しません。
+- 保存先は利用者指定のローカルまたは共有フォルダーです。端末内の設定やセーブ、利用者が指定した共有先への同期、WebView2等の第三者コンポーネントの通信とプライバシーについても方針に含めてください。
+
+申請用の英語説明案
+
+> GAME PORTAL Offline is a desktop launcher for locally stored games. The creator edition manages the game collection and the player edition runs games. Both Windows executables are built from the same repository on GitHub-hosted Windows runners. We request signing for these two project executables only. They embed the Microsoft WebView2 SDK components and the offline HTML runtime. Please confirm eligibility of our bundled dependencies before onboarding.
+
+### 採択後
+
+1. [公式GitHub連携](https://docs.signpath.io/trusted-build-systems/github)のアプリをこのリポジトリだけに許可します。SignPath側の成果物設定で上記2ファイルのみを指定し、製品名 GAME PORTAL と desktop/desktop.json の version に一致する製品バージョンを強制します。手動承認を必須にします。
+2. GitHub環境 signpath は main のみに制限し、提出専用の SIGNPATH_API_TOKEN を環境シークレットに登録します。環境変数に SIGNPATH_ORGANIZATION_ID、SIGNPATH_PROJECT、SIGNPATH_POLICY、SIGNPATH_ARTIFACT_CONFIGURATION、SIGNPATH_PUBLISHER（証明書のSubject全文）を登録します。コードやチャットに秘密情報を残しません。
+3. レビュー済みの main から desktop.yml を手動実行します。request_signing をオン、use_prebuilt をオフにします。通常のpushは署名を依頼しません。SignPathでコミットと対象を確認し、承認します。
+4. desktop-signed には検証済みの2本だけが入ります。正式配布時は該当するWindows版の各フォルダーにライセンス類と共に配置し、展開後の署名・動作を確認します。従来の未署名成果物との取り違えに注意してください。自動公開はありません。
