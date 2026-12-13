@@ -54,6 +54,8 @@ internal sealed class DesktopForm : Form {
         this.profile=profile;this.initialLibrary=library;this.port=port;this.ready=ready;this.testing=testing;files=new DesktopFiles(profile,AppDomain.CurrentDomain.BaseDirectory);
         Text="GAME PORTAL "+(DesktopProgram.PlayerOnly?"プレイ専用":"クリエイター")+" __DESKTOP_VERSION__";Width=1280;Height=900;MinimumSize=new System.Drawing.Size(640,480);StartPosition=FormStartPosition.CenterScreen;
         if(testing){Opacity=0;ShowInTaskbar=false;}view.Dock=DockStyle.Fill;Controls.Add(view);Shown+=async(sender,eventArgs)=>await Initialize();
+        try { Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+        catch (Exception) { /* Shell icon lookup may be unavailable on network shares. */ }
         closeTimer.Tick+=CloseTimeout;FormClosing+=OnClosing;FormClosed+=(sender,e)=>{closeTimer.Dispose();if(playerCloseTimer!=null)playerCloseTimer.Dispose();if(playerHost!=null){closing=true;playerHost.Close();playerHost.Dispose();playerHost=null;}};
     }
     async Task Initialize(){
@@ -180,7 +182,7 @@ internal sealed class DesktopForm : Form {
     void SetPlayerWindow(bool open,string title){
         if(open){
             if(playerHost==null){
-                var game=new Form {Width=Width,Height=Height,MinimumSize=new System.Drawing.Size(640,480),StartPosition=FormStartPosition.CenterScreen};playerHost=game;playerWindowGeneration++;
+                var game=new Form {Icon=this.Icon,Width=Width,Height=Height,MinimumSize=new System.Drawing.Size(640,480),StartPosition=FormStartPosition.CenterScreen};playerHost=game;playerWindowGeneration++;
                 if(testing){game.Opacity=0;game.ShowInTaskbar=false;}
                 game.FormClosing+=async(sender,e)=>{if(closing||returningPlayer)return;e.Cancel=true;await RequestPlayerReturn();};
                 playerNotice=new Panel {Dock=DockStyle.Fill,Padding=new Padding(32)};

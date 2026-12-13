@@ -75,13 +75,14 @@ export async function buildMacApps(suffix){
   await copyFile(family==='MOJAVE'?outputs[0]:binary,join(contents,'MacOS/GAME-PORTAL-'+family));
   const html=await readFile(join(root,edition==='player'?'GAME-PORTAL-PLAY.html':'GAME-PORTAL.html'),'utf8');
   await writeFile(join(resources,'GAME-PORTAL.html'),html);
+  await copyFile(join(root,'assets/app-icons',edition+'.icns'),join(resources,'Portal.icns'));
   await writeFile(join(resources,'GAME-PORTAL-DESKTOP.html'),await macDesktopPage(html,bootstrap,licenses));
   await writeFile(join(resources,'engine.json'),JSON.stringify({schema:1,kind:'cef-offline-v1',targets:family==='MOJAVE'?{x86_64:targets.x86_64}:targets})+'\n');
   for(const arch of family==='MOJAVE'?['x86_64']:Object.keys(targets))await cp(join(build,'engine-packs',arch),join(resources,'engine',arch),{recursive:true});
   await writeFile(join(resources,'MAC-DESKTOP-LICENSES.txt'),'Chromium Embedded Framework 116.0.27 / Chromium 116.0.5845.190\n\n'+cefLicense+'\n\n'+licenses+'\n\n'+await readFile(join(root,'scripts/macos/SWIFT-RUNTIME-LICENSE.txt'),'utf8'));
   await copyFile(join(root,'THIRD-PARTY-LICENSES.txt'),join(resources,'THIRD-PARTY-LICENSES.txt'));
   await writeFile(join(resources,'build.json'),JSON.stringify(await macDesktopManifest(root,version,edition))+'\n');
-  await writeFile(join(contents,'Info.plist'),'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>GAME-PORTAL-'+family+'</string><key>CFBundleIdentifier</key><string>jp.ecleaire.gameportal.mac.'+edition+'</string><key>GamePortalEdition</key><string>'+edition+'</string><key>GamePortalStandalone</key><true/><key>CFBundleName</key><string>GAME PORTAL '+edition+'</string><key>LSUIElement</key><false/><key>NSHighResolutionCapable</key><true/><key>CFBundlePackageType</key><string>APPL</string><key>LSMinimumSystemVersion</key><string>'+MAC_MINIMUM+'</string><key>CFBundleShortVersionString</key><string>'+version+'</string><key>CFBundleVersion</key><string>'+version+'.2</string></dict></plist>\n');
+  await writeFile(join(contents,'Info.plist'),'<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleExecutable</key><string>GAME-PORTAL-'+family+'</string><key>CFBundleIdentifier</key><string>jp.ecleaire.gameportal.mac.'+edition+'</string><key>CFBundleIconFile</key><string>Portal.icns</string><key>GamePortalEdition</key><string>'+edition+'</string><key>GamePortalStandalone</key><true/><key>CFBundleName</key><string>GAME PORTAL '+edition+'</string><key>LSUIElement</key><false/><key>NSHighResolutionCapable</key><true/><key>CFBundlePackageType</key><string>APPL</string><key>LSMinimumSystemVersion</key><string>'+MAC_MINIMUM+'</string><key>CFBundleShortVersionString</key><string>'+version+'</string><key>CFBundleVersion</key><string>'+version+'.2</string></dict></plist>\n');
   execFileSync('codesign',['--force','--deep','--sign','-','--timestamp=none',app],{stdio:'inherit'});
   execFileSync('codesign',['--verify','--deep','--strict',app],{stdio:'inherit'});
  }

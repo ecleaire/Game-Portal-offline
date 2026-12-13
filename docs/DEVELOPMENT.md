@@ -1,6 +1,6 @@
 # 開発・配布の手順
 
-使うだけの場合は、[Code → Download ZIP](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.57.zip)を展開し、`HTML/プレイ用/GAME-PORTAL-PLAY.html` を開きます。配布ZIPから開発コード・テスト・Git用設定を除外しています。開発するときは `git clone https://github.com/ecleaire/Game-Portal-offline.git` で取得してください。以下はソースを変更する人向けの手順です。
+使うだけの場合は、[Code → Download ZIP](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.58.zip)を展開し、`HTML/プレイ用/GAME-PORTAL-PLAY.html` を開きます。配布ZIPから開発コード・テスト・Git用設定を除外しています。開発するときは `git clone https://github.com/ecleaire/Game-Portal-offline.git` で取得してください。以下はソースを変更する人向けの手順です。
 
 ## 準備・検証
 
@@ -114,7 +114,7 @@ pwsh -File scripts/windows-sign.ps1 -Mode Sign -Thumbprint $publisher
 pwsh -File scripts/windows-sign.ps1 -Mode Verify -Thumbprint $publisher
 ~~~
 
-引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.57 の既存配布物は未署名です。
+引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.58 の既存配布物は未署名です。
 
 ### Windows の起動失敗を調べる
 
@@ -130,7 +130,7 @@ Sign は作成した Windows ZIP を再展開し、検証済みの署名後 EXE 
 
 ## SignPath Foundation 無料枠の申請準備
 
-現在は申請前です。公開信頼証明書を自分で用意する手順とは別に、[無料枠の条件](https://signpath.org/terms)と[申請フォーム](https://signpath.org/apply)を確認してください。申請にはプロジェクト所有者の判断と審査が必要です。
+現在は申請済みで審査待ちです。公開信頼証明書を自分で用意する手順とは別に、[無料枠の条件](https://signpath.org/terms)と[申請フォーム](https://signpath.org/apply)を確認してください。申請にはプロジェクト所有者の判断と審査が必要です。
 
 - 対象は GAME-PORTAL.exe、GAME-PORTAL-PLAY.exe の2本。HTML用の起動補助、ゲーム本体、第三者のDLL単体は申請しません。
 - 全権利者の同意を確認して自作部分のOSI承認ライセンスを決め、ルートの LICENSE と配布物のライセンス表示を整えます。WebView2 SDK、Pyodide、Pyxel、Mac同梱部品の各条件と由来も確認し、適格性に疑問があれば財団に照会します。
