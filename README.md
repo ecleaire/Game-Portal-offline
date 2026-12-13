@@ -1,6 +1,6 @@
 # GAME PORTAL
 
-バージョン：**0.27.58**
+バージョン：**0.27.59**
 
 フォルダーに保存したゲームを、オフラインで探して遊ぶランチャーです。ゲームの追加、名前・サムネイル・タグなどの編集にも対応しています。アカウント登録は不要で、保存先にはPC内のフォルダーやNASを指定できます。
 
@@ -14,11 +14,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.58のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.58.zip)**
+**[v0.27.59のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.59.zip)**
 
-展開すると **`Game-Portal-offline-0.27.58`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.59`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.58`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.59`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -146,13 +146,17 @@ v0.27.2以降では、履歴や復旧記録を準備できない段階では設�
 
 利用するファイルは `Windows/`・`Mac/`・`HTML/`、案内は `docs/` にあります。開発ソース・テスト・ビルド設定はGitHubに残していますが、Download ZIPには含めません。開発する場合はGitで取得し、[開発手順](https://github.com/ecleaire/Game-Portal-offline/blob/main/docs/DEVELOPMENT.md)を参照してください。
 
+**HTML版をすぐ開くには**　ZIPを展開し、プレイ用の GAME-PORTAL-PLAY.html またはクリエイター用の GAME-PORTAL.html をChromeで開きます。元のファイルは移動せず、デスクトップにショートカット（Macはエイリアス）を作ると便利です。
+
+一覧の「専用ウィンドウ」で別画面を開けます。ポップアップが制限されていても元のタブで遊べます。ゲーム中は「画面を広げる」で表示を切り替えられます。前回の保存先が表示されたら、フォルダー名を確認してアクセスを許可してください。
+
 ## ライセンス
 
 GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LICENSE) で公開しています。再配布時には著作権表示と許諾文を含めてください。第三者のライブラリ、SDK、ランタイムにはそれぞれのライセンスが適用されます。各版に同梱のライセンス文書を参照してください。利用者が追加したゲーム・画像・資料・セーブデータは本ライセンスの対象外です。
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.58 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.59 の EXE は未署名です。
 
 ## Privacy policy
 

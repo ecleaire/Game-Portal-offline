@@ -1181,7 +1181,45 @@ function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   }
   try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; updateGameLoadControls(); }
 }
+// HTML-only preferences never change folder identity or game save keys.
+const htmlLauncher=!nativeBridge && ['file:','http:','https:'].includes(location.protocol);
+const separateWindow=location.hash==='#portal-window';
+const focusKey='game-portal.focus.'+launcherEdition;
+let widePlay=separateWindow, launcherWindow=null;
+try{const value=localStorage.getItem(focusKey);if(value!==null)widePlay=value==='1';}catch{}
+$('#appWindow').hidden=!htmlLauncher||separateWindow;
+$('#appWindow').onclick=()=>{
+  if(!htmlLauncher||busy||starting||pendingSave||flushing||document.querySelector('dialog[open]'))return;
+  try{
+    if(launcherWindow&&!launcherWindow.closed){launcherWindow.focus();return;}
+    const target=new URL(location.href);
+    target.hash='portal-window';
+    const width=Math.max(360,Math.min(1440,screen.availWidth-48));
+    const height=Math.max(400,Math.min(960,screen.availHeight-64));
+    const child=window.open('about:blank','_blank','popup=yes,resizable=yes,scrollbars=yes,width='+width+',height='+height);
+    if(!child)throw Error('popup');
+    try{child.opener=null;child.location.replace(target.href);launcherWindow=child;}
+    catch(error){child.close();throw error;}
+    status('専用ウィンドウを開きました。元の一覧もそのまま使えます。');
+  }catch{status('別のウィンドウを開けませんでした。この画面でも遊べます。Chrome のポップアップ設定を確認してください。');}
+};
+function setPlayLayout(){
+  const available=htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
+  const wide=available&&widePlay;
+  $('#focusPlay').hidden=!available;
+  $('#focusPlay').textContent=wide?'詳細に戻す':'画面を広げる';
+  $('#focusPlay').setAttribute('aria-pressed',String(wide));
+  $('#player').classList.toggle('wide-play',wide);
+}
+$('#focusPlay').onclick=()=>{
+  widePlay=!widePlay;
+  try{localStorage.setItem(focusKey,widePlay?'1':'0');}catch{}
+  setPlayLayout();
+  $('#player').scrollTop=0;
+  if(!$('#frame').hidden)$('#frame').focus({preventScroll:true});
+};
 function updateGameLoadControls(){
+  setPlayLayout();
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
   const runningWithSaves = !!activePlay?.supportsSave && !!stopGame;
   const temporary = runningWithSaves && activePlay.temporary;
@@ -1579,6 +1617,8 @@ function updateEmptyState() {
   $('#emptyTitle').textContent = !root
     ? starting && remembered ? '保存先に接続しています…' : 'フォルダーを選んで遊ぶ'
     : emptyFolder ? 'このフォルダーにゲームがありません' : 'ゲームが見つかりません';
+  if(!nativeBridge&&!root&&remembered?.name&&!$('#reconnect').hidden&&!starting)
+    $('#emptyTitle').textContent='前回の保存先：'+remembered.name;
   $('#empty').hidden = starting;
   $('#setupFolder').hidden = starting || !!root;
   $('#empty').textContent = !root
