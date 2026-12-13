@@ -77,7 +77,21 @@ foreach($path in $paths[0..2]){
 }
 Copy-Item -LiteralPath (Join-Path $work $paths[2]) -Destination (Join-Path $work $paths[3]) -Force
 Test-PortalSignatures $work
-$zip=Join-Path $stage "GAME-PORTAL-Windows-$($revision.Substring(0,8)).zip"
+$zip=Join-Path $stage "candidate.zip"
 Compress-Archive -LiteralPath (Join-Path $work Windows) -DestinationPath $zip
+# Validate the exact archive that will be distributed, including both roles.
+$extracted=Join-Path $stage 'extracted'
+Expand-Archive -LiteralPath $zip -DestinationPath $extracted
+$archived=@(Get-ChildItem -LiteralPath $extracted -Recurse -File -Filter '*.exe')
+if($archived.Count -ne 2){throw 'Unexpected Windows ZIP contents'}
+foreach($path in $paths[0..1]){
+    $copy=Join-Path $extracted $path
+    if((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath (Join-Path $work $path)).Hash){
+        throw "Signed ZIP mismatch: $path"
+    }
+    & $SignTool verify /pa /all /tw $copy
+    if($LASTEXITCODE){throw "ZIP signature verification failed: $path"}
+}
+$zip=(Rename-Item -LiteralPath $zip -NewName "GAME-PORTAL-Windows-$($revision.Substring(0,8)).zip" -PassThru).FullName
 Get-FileHash -LiteralPath $zip
 Write-Host "Verified files: $work"

@@ -115,3 +115,15 @@ pwsh -File scripts/windows-sign.ps1 -Mode Verify -Thumbprint $publisher
 ~~~
 
 引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.57 の既存配布物は未署名です。
+
+### Windows の起動失敗を調べる
+
+ブロックされた PC で、警告の時刻と対象ファイルを確認します。まず EXE のプロパティで「デジタル署名」を確認し、イベント ビューアー → アプリケーションとサービス ログ → Microsoft → Windows → CodeIntegrity → Operational の同時刻の記録を確認します。監査記録だけではブロックを断定できません。保護設定は変更しません。
+
+PowerShell 7 でスクリプト実行が許可されている場合、リポジトリのルートから次の読み取り専用診断も使えます。指定した EXE は実行しません。スクリプトが拒否された場合は上記の画面で確認してください。
+
+~~~powershell
+pwsh -NoProfile -File scripts/windows-diagnose.ps1 -Exe 'Windows/プレイ用/GAME-PORTAL-PLAY.exe'
+~~~
+
+Sign は作成した Windows ZIP を再展開し、検証済みの署名後 EXE との SHA-256 一致と署名を再度検査します。検証が終わるまで candidate.zip は配布しません。
