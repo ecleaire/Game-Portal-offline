@@ -12,7 +12,7 @@ import {chromium,expect} from '@playwright/test';
 import {verifyCodeZip} from '../scripts/verify-code-zip.mjs';
 
 const bytes=await readFile(process.argv[2]),files=verifyCodeZip(bytes);
-const tracked=execFileSync('git',['ls-files','-z','README.md','Windows','Mac','HTML','docs','_内部ファイル'],{encoding:'utf8'}).split('\0').filter(name=>name&&name!=='docs/DEVELOPMENT.md');
+const tracked=execFileSync('git',['ls-files','-z','README.md','LICENSE','Windows','Mac','HTML','docs','_内部ファイル'],{encoding:'utf8'}).split('\0').filter(name=>name&&name!=='docs/DEVELOPMENT.md');
 assert.deepEqual([...files.keys()].sort(),tracked.sort(),'Public ZIP must contain every distribution file');
 // GitHub archives use committed bytes. A Windows checkout can legitimately
 // have CRLF guide/marker files, so compare Git blobs rather than EOL conversion.

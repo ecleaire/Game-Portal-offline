@@ -56,7 +56,7 @@ if($toolSignature.Status -ne 'Valid' -or $toolSignature.SignerCertificate.Subjec
 if($Mode -eq 'Verify'){Test-PortalSignatures $root;return}
 $cert=Get-ChildItem "Cert:\$Store\My" -CodeSigningCert | Where-Object Thumbprint -eq $Thumbprint
 if(!$cert -or !$cert.HasPrivateKey -or !$cert.Verify()){throw 'Valid code signing certificate with private key required'}
-if((git status --porcelain -- Windows HTML) -or $LASTEXITCODE){throw 'Commit and review all distribution changes first'}
+if((git status --porcelain -- Windows HTML LICENSE) -or $LASTEXITCODE){throw 'Commit and review all distribution changes first'}
 $revision=git rev-parse --verify HEAD
 if($LASTEXITCODE){throw 'Missing source revision'}
 $stage=Join-Path $root ('offline-release/signing-'+[guid]::NewGuid())
@@ -78,7 +78,7 @@ foreach($path in $paths[0..2]){
 Copy-Item -LiteralPath (Join-Path $work $paths[2]) -Destination (Join-Path $work $paths[3]) -Force
 Test-PortalSignatures $work
 $zip=Join-Path $stage "candidate.zip"
-Compress-Archive -LiteralPath (Join-Path $work Windows) -DestinationPath $zip
+Compress-Archive -LiteralPath (Join-Path $work Windows),(Join-Path $work LICENSE) -DestinationPath $zip
 # Validate the exact archive that will be distributed, including both roles.
 $extracted=Join-Path $stage 'extracted'
 Expand-Archive -LiteralPath $zip -DestinationPath $extracted

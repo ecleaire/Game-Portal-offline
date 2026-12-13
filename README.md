@@ -145,3 +145,17 @@ v0.27.2以降では、履歴や復旧記録を準備できない段階では設�
 ## GitHub上のファイル
 
 利用するファイルは `Windows/`・`Mac/`・`HTML/`、案内は `docs/` にあります。開発ソース・テスト・ビルド設定はGitHubに残していますが、Download ZIPには含めません。開発する場合はGitで取得し、[開発手順](https://github.com/ecleaire/Game-Portal-offline/blob/main/docs/DEVELOPMENT.md)を参照してください。
+
+## ライセンス
+
+GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LICENSE) で公開しています。再配布時には著作権表示と許諾文を含めてください。第三者のライブラリ、SDK、ランタイムにはそれぞれのライセンスが適用されます。各版に同梱のライセンス文書を参照してください。利用者が追加したゲーム・画像・資料・セーブデータは本ライセンスの対象外です。
+
+## Code signing policy
+
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠を申請するための準備中です。v0.27.57 の EXE は未署名です。
+
+## Privacy policy
+
+ゲームの管理情報は利用者が選択した保存先に保存します。セーブ、設定、プレイ履歴などは端末にも保存されます。共有フォルダーを選んだ場合、対応するセーブや作品情報がそのフォルダーに同期され、アクセス権を持つ人が読み取れる場合があります。ゲームの配布元とフォルダーの共有設定をご確認ください。
+
+ランチャーの利用にアカウントは不要です。ゲームやセーブを開発者のサーバーに送信する機能はありません。外部のゲーム、ブラウザー、OS、WebView2 などの通信や診断データには各提供元の方針が適用されます。[Microsoft のプライバシー声明](https://privacy.microsoft.com/ja-jp/privacystatement)と [Chrome のプライバシーに関する説明](https://www.google.com/chrome/privacy/)もご参照ください。
