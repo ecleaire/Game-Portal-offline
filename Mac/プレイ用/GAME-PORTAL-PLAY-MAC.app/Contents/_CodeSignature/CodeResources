@@ -6,15 +6,19 @@
 	<dict>
 		<key>Resources/GAME-PORTAL-DESKTOP.html</key>
 		<data>
-		5olFxLz1MisosJClpWQXGVDO6gM=
+		tw+PhH44wf225YUWJfVRLNUgIho=
 		</data>
 		<key>Resources/GAME-PORTAL.html</key>
 		<data>
-		ziDXBvQOhNqSbFzpkVczhVQusEI=
+		A7YGlU7zcEFzFlX4m2XYf6VmQUw=
 		</data>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
 		<data>
 		DI6EdSqeiT+DkN4aHTnCX3JU5Uo=
+		</data>
+		<key>Resources/Portal.icns</key>
+		<data>
+		wxw4J4oRxNx4dheX/fREX0yEbBw=
 		</data>
 		<key>Resources/SwiftRuntime/SWIFT-RUNTIME-LICENSE.txt</key>
 		<data>
@@ -30,15 +34,15 @@
 		</data>
 		<key>Resources/build.json</key>
 		<data>
-		+DylG2jn4QroHOviYBeJbQCIeqk=
+		Gfg1qzKsP9YVOKPhEanVLAoq15Q=
 		</data>
 		<key>Resources/engine.json</key>
 		<data>
-		6AtVJ1HVztaqoC6Jn07mS/rEyC0=
+		CK3j4pXUhH6XJ4sb/svsgBgDp14=
 		</data>
 		<key>Resources/engine/arm64/engine.part00</key>
 		<data>
-		VVkq4fCTVQ0PW6nT3SHBJDWZacI=
+		QKkJP3AatjKxZ45NpFcqzIC7ljI=
 		</data>
 		<key>Resources/engine/arm64/engine.part01</key>
 		<data>
@@ -46,11 +50,11 @@
 		</data>
 		<key>Resources/engine/arm64/engine.part02</key>
 		<data>
-		PIA10lx0V2SMoFtp0i72UKmS0CU=
+		bFwO9BtagWYEhRHl4mmytMNhpUE=
 		</data>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<data>
-		eFAmRy19T4FTmE9Z/zttOe1qtic=
+		0bFg4zBvkwIZmzIX4UuF/FbYbtY=
 		</data>
 		<key>Resources/engine/x86_64/engine.part01</key>
 		<data>
@@ -58,7 +62,7 @@
 		</data>
 		<key>Resources/engine/x86_64/engine.part02</key>
 		<data>
-		F89jsYl3tsoH5qf21bUx+mpET8U=
+		oZo8/hJ7QT+588PVsmrVMg3DPN0=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -184,14 +188,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			1KJXgEoFTA/mFVYCiUTEp2bmDdPolS0XxlDiEvpuKTs=
+			Q4wg8ECLHbJMmXi6Q6qqu/YUbYA9LR2tcJ057OjN48k=
 			</data>
 		</dict>
 		<key>Resources/GAME-PORTAL.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			o0V6MOQsuFXWz1P5hE88Gtw+Uxcrp2O5OhE47WKgVYQ=
+			i/bjN6ArHfelvZPi4nZTDz6LXfWyNrUvbZGPCyLPkPQ=
 			</data>
 		</dict>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
@@ -199,6 +203,13 @@
 			<key>hash2</key>
 			<data>
 			GqgHjsgSdpCrXf6Kkp1MjVHd2ooPycae+PDkn21vuYQ=
+			</data>
+		</dict>
+		<key>Resources/Portal.icns</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			ID3134rsqq+zHjF/fFT5SvPsth83uAvMITertLg4HKI=
 			</data>
 		</dict>
 		<key>Resources/SwiftRuntime/SWIFT-RUNTIME-LICENSE.txt</key>
@@ -226,21 +237,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			dy8p7BXhe/RLKVIveQSoKFW0lOUdMWmeEG8vVhOLqsM=
+			V7rwo+t5WczVVnXSQZdO+PhVQhNS39rmLnyGmTpDVDc=
 			</data>
 		</dict>
 		<key>Resources/engine.json</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			nGDZNIZt6zbZIE1kR8xwupUkYQm8IbnrwcBmoWq2eGc=
+			7Raer1SKFgX3AmjWaZMR/8iWM/4zASbY79xAs47udtc=
 			</data>
 		</dict>
 		<key>Resources/engine/arm64/engine.part00</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			gynY1TqpWtHm8L4pfvn0PPybCCHEPCndk9C/qxVOqY0=
+			M+n74sDN+iuIR3SXeeIq88u4hdKIGN5P08bI3h3FfQw=
 			</data>
 		</dict>
 		<key>Resources/engine/arm64/engine.part01</key>
@@ -254,14 +265,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			jAbyDZfIv6Jd2oyE6xLETpB7W/ZXU71SlpiM1TpsrTg=
+			xoUaviElvn2CjGqkESSOJ312yNvYncIWH1SS1B8KyGo=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			G+wkjIqFoiFP7F4jTQoijt5axXzzNx69ktHkyjvC62U=
+			owJaTPdgBUIpnami4NRFqX+yPXBA5H+PSfLpUZYySBw=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part01</key>
@@ -275,7 +286,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			H+GBEeN9FxfjG38ELvzCzOUvfOGtV1sx5anXAw0A7DM=
+			YAFsnBpmIPzRrhLPYcPmvTsEd4YLSWRUP35RJFE3pjU=
 			</data>
 		</dict>
 	</dict>
