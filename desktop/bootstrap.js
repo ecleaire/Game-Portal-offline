@@ -125,3 +125,15 @@ document.getElementById('desktopShareConnection')?.addEventListener('click',()=>
     const result=await desktopHost.share(folder,info.revision);return result.connectionHint;
   });
 });
+
+// The host may discard a delayed reply. Never tear down the active game here.
+window.desktopCanClose = async () => {
+  if (typeof busy === 'undefined') return document.documentElement.dataset.ready !== 'true';
+  const blocked = () => busy || syncPromise || playerRequest || closingPlayer || gameLoading || hasEditChanges();
+  if (blocked()) return false;
+  const session = activePlay, folder = root, revision = interactionRevision;
+  try {
+    return await saveBeforeLeavingPlayer() && !blocked() && !pendingSave && !flushing &&
+      activePlay === session && root === folder && interactionRevision === revision;
+  } catch { return false; }
+};

@@ -54,7 +54,7 @@ internal sealed class DesktopForm : Form {
         this.profile=profile;this.initialLibrary=library;this.port=port;this.ready=ready;this.testing=testing;files=new DesktopFiles(profile,AppDomain.CurrentDomain.BaseDirectory);
         Text="GAME PORTAL "+(DesktopProgram.PlayerOnly?"プレイ専用":"クリエイター")+" __DESKTOP_VERSION__";Width=1280;Height=900;MinimumSize=new System.Drawing.Size(640,480);StartPosition=FormStartPosition.CenterScreen;
         if(testing){Opacity=0;ShowInTaskbar=false;}view.Dock=DockStyle.Fill;Controls.Add(view);Shown+=async(sender,eventArgs)=>await Initialize();
-        FormClosing+=OnClosing;FormClosed+=(sender,e)=>{if(playerCloseTimer!=null)playerCloseTimer.Dispose();if(playerHost!=null){closing=true;playerHost.Close();playerHost.Dispose();playerHost=null;}};
+        closeTimer.Tick+=CloseTimeout;FormClosing+=OnClosing;FormClosed+=(sender,e)=>{closeTimer.Dispose();if(playerCloseTimer!=null)playerCloseTimer.Dispose();if(playerHost!=null){closing=true;playerHost.Close();playerHost.Dispose();playerHost=null;}};
     }
     async Task Initialize(){
         try{
@@ -110,7 +110,11 @@ internal sealed class DesktopForm : Form {
             if(e.WebMessageAsJson.Length>16384)throw new IOException("操作の内容が大きすぎます。");var data=files.Parse(e.WebMessageAsJson);object number;if(!data.TryGetValue("id",out number)||!(number is int)||(int)number<=0)throw new IOException("操作の番号を確認してください。");id=(int)number;
             string op=DesktopFiles.Text(data,"op");object value=null;
             if(op=="playerCloseSettled"){object generation;if(data.TryGetValue("generation",out generation)&&generation is int&&(int)generation==playerCloseGeneration){playerClosePending=false;if(playerCloseTimer!=null)playerCloseTimer.Stop();}return;}
-            if(op=="closeReady"&&closePending){closePending=false;if(DesktopFiles.Flag(data,"allowed")){closing=true;Close();}else MessageBox.Show(ActiveHost,"処理中または未保存の内容があります。保存を完了してから閉じてください。","GAME PORTAL");return;}
+            if(op=="closeReady"){
+                object ticket;
+                if(!closePending||!data.TryGetValue("generation",out ticket)||!(ticket is int)||(int)ticket!=closeGeneration)return;
+                closeTimer.Stop();closePending=false;
+                if(!files.HasWriters&&nativeGames==0&&DesktopFiles.Flag(data,"allowed")){closing=true;Close();}else MessageBox.Show(ActiveHost,"処理中または未保存の内容があります。保存を完了してから閉じてください。","GAME PORTAL");return;}
             if(op=="closeWindow"){BeginInvoke(new Action(()=>Close()));return;}
             if(op=="playerWindow"){SetPlayerWindow(DesktopFiles.Flag(data,"open"),DesktopFiles.Text(data,"title"));value=PlayerWindowState();}
             else if(op=="playerWindowState")value=PlayerWindowState();
@@ -204,10 +208,23 @@ internal sealed class DesktopForm : Form {
         catch(Exception error){playerClosePending=false;if(playerCloseTimer!=null)playerCloseTimer.Stop();MessageBox.Show(ActiveHost,"ゲーム一覧へ戻れませんでした。プレイ画面の保存状態を確認してください。\n"+error.Message,"GAME PORTAL");}
     }
     bool closing,closePending;
+    int closeGeneration;
+    readonly System.Windows.Forms.Timer closeTimer=new System.Windows.Forms.Timer {Interval=15000};
+    void CloseTimeout(object sender,EventArgs e){
+        closeTimer.Stop();
+        if(!closePending)return;
+        closePending=false;
+        MessageBox.Show(ActiveHost,"終了確認に時間がかかっています。保存状態を確認してからもう一度閉じてください。","GAME PORTAL");
+    }
     async void OnClosing(object sender,FormClosingEventArgs e){
         if(closing||view.CoreWebView2==null)return;e.Cancel=true;if(files.HasWriters){MessageBox.Show(ActiveHost,"保存処理中です。完了してから閉じてください。","GAME PORTAL");return;}if(nativeGames>0){MessageBox.Show(ActiveHost,"起動中のEXEゲームを終了してから閉じてください。","GAME PORTAL");return;}if(closePending)return;closePending=true;
+        int ticket=++closeGeneration;
+        closeTimer.Start();
         try{
-            await view.CoreWebView2.ExecuteScriptAsync("(async()=>{let allowed=false;try{if(typeof busy==='undefined')allowed=true;else if(!busy&&!syncPromise&&!hasEditChanges()&&await saveBeforeLeavingPlayer()){stopPlayer();allowed=true;}}finally{chrome.webview.postMessage({id:2147483647,op:'closeReady',allowed});}})()");
-        }catch{closePending=false;if(!files.HasWriters&&MessageBox.Show(ActiveHost,"画面の保存状態を確認できません。未保存の入力は失われます。終了しますか？","GAME PORTAL",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes){closing=true;Close();}}
+            await view.CoreWebView2.ExecuteScriptAsync("(async()=>{let allowed=false;try{allowed=await window.desktopCanClose();}finally{chrome.webview.postMessage({id:2147483647,op:'closeReady',generation:"+ticket+",allowed});}})()");
+        }catch{
+            if(!closePending||ticket!=closeGeneration)return;
+            closeTimer.Stop();closePending=false;
+            if(!files.HasWriters&&nativeGames==0&&MessageBox.Show(ActiveHost,"画面の保存状態を確認できません。未保存の入力は失われます。終了しますか？","GAME PORTAL",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes){closing=true;Close();}}
     }
 }

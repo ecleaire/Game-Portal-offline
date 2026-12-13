@@ -25,7 +25,9 @@ try{
   const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
   await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);await page.locator('#randomGame').click();
   const body=page.frameLocator('#frame').locator('body'),reload=page.getByRole('button',{name:'ゲームを再起動',exact:true});await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
-  assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');const firstBoot=await body.getAttribute('data-boot');
+  assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');await expect(page.locator('#frame')).toHaveCSS('opacity','1');
+  await expect(page.locator('#frame')).toHaveCSS('pointer-events','auto');
+  const firstBoot=await body.getAttribute('data-boot');
   await body.evaluate(body=>document.addEventListener('keydown',event=>body.dataset.lastKey=event.key));
   await page.waitForFunction(()=>gameLoading===null);
   await page.keyboard.press('ArrowDown');
@@ -133,6 +135,23 @@ try{
   await expect(page.locator('#forceClosePlayer')).toBeVisible();
   await expect(body.locator('output')).toHaveText(expectedSave);
   await body.evaluate(()=>restoreSavePort());
+  await page.evaluate(()=>{
+    const original=stopGame.waitForSaveMessages;
+    window.checkpointAttempts=0;
+    stopGame.waitForSaveMessages=()=>{
+      if(++window.checkpointAttempts===1)return Promise.reject(new Error('checkpoint unavailable'));
+      return original();
+    };
+  });
+  const bootBeforeFailure=await body.getAttribute('data-boot');
+  await reload.click();
+  await page.waitForFunction(()=>window.checkpointAttempts && !playerReloadWorker && !playerRequest);
+  assert.equal(await page.evaluate(()=>window.checkpointAttempts),1);
+  await expect(body).toHaveAttribute('data-boot',bootBeforeFailure);
+  await expect(page.locator('#playerStatus')).toContainText('最後のセーブを確認できません');
+  await page.locator('#retryLocalSave').click();
+  await expect(page.locator('#playSaveText')).toHaveText('このPCに保存済み');
+  assert.equal(await page.evaluate(()=>window.checkpointAttempts),2);
   await page.locator('#closePlayer').click();
   await expect(page.locator('#player')).toBeHidden();
   await page.waitForFunction(()=>!closingPlayer);

@@ -1153,8 +1153,12 @@ function receiveSave(session, data) {
 async function saveBeforeLeavingPlayer() {
   const player = stopGame;
   const session = activePlay;
-  const confirmed = session?.supportsSave && !session.temporary && player
-    ? await player.waitForSaveMessages() : true;
+  let confirmed = true;
+  if (session?.supportsSave && !session.temporary && player) {
+    // A failed checkpoint must stop the reload loop, just like a timeout.
+    try { confirmed = await player.waitForSaveMessages(); }
+    catch { confirmed = false; }
+  }
   const saved = await flushSave();
   if (!saved) return false;
   if (confirmed || stopGame !== player || activePlay !== session) return true;
@@ -1345,6 +1349,17 @@ async function loadGame(game,task) {
     // A fresh browsing context releases the previous WASM/graphics document.
     // Reusing a hidden Pyxel frame can leave its new document without a layout.
     const previousFrame=$('#frame'),frame=previousFrame.cloneNode(false);
+    // The loading rows collapse on ready. Keep the layout available to WebGL
+    // but avoid exposing a moving click target during a fast HTML launch.
+    frame.style.opacity='0';
+    frame.style.pointerEvents='none';
+    const revealFrame=()=>{
+      clearTimeout(revealTimer);
+      frame.style.removeProperty('opacity');
+      frame.style.removeProperty('pointer-events');
+    };
+    // Slow games may need input before load, or never signal ready.
+    const revealTimer=setTimeout(revealFrame,500);
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     loadingStage(task,'ゲームを準備中',false);
     loadingStage(task,'ゲーム画面を起動中');
@@ -1362,6 +1377,8 @@ async function loadGame(game,task) {
         void closePlayer();
         return;
       }
+      if(playerFailed && ['ready','responsive','unresponsive'].includes(message?.type))return;
+      if(message?.type==='ready'||message?.type==='error')revealFrame();
       if(message?.type==='unresponsive') health.playback='unresponsive';
       if(message?.type==='responsive'||message?.type==='ready') health.playback='ok';
       if(message?.type==='error') health.playback='failed';
