@@ -59,6 +59,12 @@ try{
    });
    await page.goto(origin+'/'+role);
    await expect(page.locator('html')).toHaveAttribute('data-ready','true');
+   const icon=page.locator('#homeLink .portal-icon');
+   await expect(icon).toHaveJSProperty('naturalWidth',64);
+   const src=await icon.getAttribute('src');
+   assert(src.startsWith('data:image/png;base64,'));
+   assert.equal(await page.locator('link[rel=icon]').getAttribute('href'),src);
+   assert((await readFile('assets/app-icons/'+role+'.ico')).includes(Buffer.from(src.split(',')[1],'base64')));
    await context.setOffline(true);
    assert.equal(await page.evaluate(()=>navigator.onLine),false);
    await expect(page.locator('#appVersion')).toHaveText(version);

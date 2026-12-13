@@ -65,12 +65,24 @@ const pdfPackage = 'node_modules/pdfjs-dist/';
 const pdfRuntime = Object.fromEntries(await Promise.all([
   ['main','legacy/build/pdf.min.mjs'], ['worker','build/pdf.worker.min.mjs'],
 ].map(async ([key,path]) => [key,(await readFile(join(root,pdfPackage,path))).toString('base64')])));
-const html = (await source('offline-html/index.html')).replace('/*__HELP__*/',await source('offline-html/help.html')).replace('__VERSION__', version).replace('/*__STYLE__*/', await source('offline-html/style.css')).replace('__RUNTIME__', JSON.stringify(runtime)).replace('__PDF_RUNTIME__', JSON.stringify(pdfRuntime)).replace('/*__SCRIPT__*/', script);
+async function withIcon(template,edition){
+ const ico=await readFile(join(root,'assets/app-icons',edition+'.ico'));
+ for(let i=0;i<ico.readUInt16LE(4);i++){
+  const off=6+i*16;
+  if(ico[off]!==64||ico[off+1]!==64)continue;
+  const start=ico.readUInt32LE(off+12),size=ico.readUInt32LE(off+8);
+  const png=ico.subarray(start,start+size);
+  if(png.length===size&&png.readUInt32BE(0)===0x89504e47)return template.replaceAll('__PORTAL_ICON__','data:image/png;base64,'+png.toString('base64'));
+ }
+ throw Error('Missing 64px app icon: '+edition);
+}
+const template = (await source('offline-html/index.html')).replace('/*__HELP__*/',await source('offline-html/help.html')).replace('__VERSION__', version).replace('/*__STYLE__*/', await source('offline-html/style.css')).replace('__RUNTIME__', JSON.stringify(runtime)).replace('__PDF_RUNTIME__', JSON.stringify(pdfRuntime)).replace('/*__SCRIPT__*/', script);
 await mkdir(output, { recursive: true });
+const html=await withIcon(template,'creator');
 await writeFile(join(output, 'GAME-PORTAL.html'), html);
 // Code > Download ZIP must work without a build or an Actions artifact.
 await writeFile(join(root, 'GAME-PORTAL.html'), html);
-const playerHTML=html.replace('<html lang="ja">','<html lang="ja" data-edition="player">').replace('<title>GAME PORTAL</title>','<title>GAME PORTAL プレイ専用</title>').replace(await source('offline-html/help.html'),await source('offline-html/help-player.html'));
+const playerHTML=(await withIcon(template,'player')).replace('<html lang="ja">','<html lang="ja" data-edition="player">').replace('<title>GAME PORTAL</title>','<title>GAME PORTAL プレイ専用</title>').replace(await source('offline-html/help.html'),await source('offline-html/help-player.html'));
 await writeFile(join(root,'GAME-PORTAL-PLAY.html'),playerHTML);
 await writeFile(join(output,'GAME-PORTAL-PLAY.html'),playerHTML);
 const readme = await source('docs/OFFLINE_HTML.md');

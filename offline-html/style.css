@@ -101,7 +101,7 @@ body.working::before{content:'';position:fixed;top:0;left:0;right:0;height:3px;b
 
 #player .playerbar>strong{white-space:normal;overflow:visible;text-overflow:clip}#frame{background:#fff;color-scheme:normal}
 
-.brand{color:inherit;text-decoration:none;min-width:0;border-radius:6px}.brand strong{font-size:clamp(22px,2.2vw,28px);line-height:1.25}.brand:hover strong{color:var(--accent)}
+.brand{color:inherit;text-decoration:none;min-width:0;border-radius:6px}.brand strong{font-size:clamp(22px,2.2vw,28px);line-height:1.25}.brand .portal-icon{width:1.25em;height:1.25em;margin-right:.32em;vertical-align:middle;pointer-events:none}.brand:hover strong{color:var(--accent)}
 
 .card h2{display:block;overflow:visible}.game-title-link{display:block}.game-title-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 
