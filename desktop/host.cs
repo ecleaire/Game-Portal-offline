@@ -18,7 +18,7 @@ internal static class DesktopProgram {
     internal static readonly bool PlayerOnly="__EDITION__"=="player";
     internal static void CheckPlayerWrite(string path,bool directory=false){
         if(!PlayerOnly)return;
-        bool allowed=directory&&(path==".gameportal"||path==".gameportal/shared-saves"||System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/shared-saves/[a-f0-9]{32}\z"))||!directory&&System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/shared-saves/[a-f0-9]{32}/[a-f0-9]{32}\.json\z");
+        bool allowed=directory&&(path==".gameportal"||path==".gameportal/shared-saves"||path==".gameportal/reactions"||System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}\z"))||!directory&&System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}/[a-f0-9]{32}\.json\z");
         if(!allowed)throw new UnauthorizedAccessException("ゲームの追加・変更はクリエイター版で行ってください。");
     }
     internal const string AppUrl="https://gameportal.desktop.invalid/index.html";
