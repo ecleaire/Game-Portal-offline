@@ -672,6 +672,7 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   await read(()=>compatibilityTools.checkCompatibility(handle));
   const scannedLibrary=await read(()=>library.loadLibraryId(handle));
   signal?.throwIfAborted();
+  if(launcherEdition==='player'&&!scannedLibrary)await read(()=>library.checkLibraryRoot(handle));
   if(launcherEdition==='player'&&!scannedLibrary)throw new Error('この保存先は準備が必要です。クリエイター版で一度開いて初回設定を済ませてください。');
   if(expectedLibrary&&scannedLibrary!==expectedLibrary){const error=new Error('保存先のIDが変わりました。設定からフォルダーを確認してください。');error.code='LIBRARY_ID_CHANGED';throw error;}
   if(portableConnection&&scannedLibrary!==portableConnection.libraryId)throw new Error('このHTMLの保存先と違います。「'+portableConnection.name+'」のフォルダーを選んでください。');

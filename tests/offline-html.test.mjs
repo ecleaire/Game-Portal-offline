@@ -1198,7 +1198,7 @@ test('distribution keeps materials and identity but omits shared saves, history 
   assert.equal(await library.loadLibraryId(copy.root),id);
   assert.deepEqual([...copy.folders.get('.gameportal').folders.keys()],['attachments']);
   assert.equal(await (await library.getFile(copy.root,'.gameportal/attachments/file.pdf')).text(),'test');
-  await library.writeFile(source.root,'Game.html.gameportal.json',JSON.stringify({deletedAt:'2026-12-16'}));
+  await library.writeFile(source.root,'Game.html.gameportal.json',JSON.stringify({schema:1,id:'a'.repeat(32),title:'Game',tags:[],thumbnail:null,developmentEnvironment:'',deletedAt:'2026-12-16'}));
   await assert.rejects(backupLibrary(source.root,target.root,library,{distribution:true}),/削除済み/);
 });
 test('class copy excludes attached projects only, still backs them up and honours late cancellation',async()=>{
@@ -1225,4 +1225,28 @@ test('class copy excludes attached projects only, still backs them up and honour
     },
   },{distribution:true,signal:controller.signal}),{name:'AbortError'});
   assert([...interrupted.folders.values()][0].folders.get('library').files.has('.gameportal-uploading'));
+});
+test('copy container and interrupted library cannot become new roots; valid copies reopen', async()=>{
+  const source=memoryFolder(), target=memoryFolder();
+  await ensureLibraryId(source.root);
+  source.files.set('Game.html','play');
+  await library.writeFile(source.root,'nested/.gameportal/shared-saves/data.json','private');
+  const result=await libraryBackupForTest();
+  async function libraryBackupForTest(){
+    const {backupLibrary}=await import('../offline-html/library-backup.js');
+    return backupLibrary(source.root,target.root,library,{distribution:true});
+  }
+  const container=target.folders.get(result.name), copy=container.folders.get('library');
+  await assert.rejects(ensureLibraryId(container.root),/親フォルダー/);
+  assert(!container.folders.has('.gameportal'));
+  await assert.rejects(scan(container.root,{games:{}}),/library/);
+  await assert.rejects(library.getFile(copy.root,'nested/.gameportal/shared-saves/data.json'));
+  copy.files.set('.gameportal-uploading','pending');
+  await assert.rejects(scan(copy.root,{games:{}}),/作成途中/);
+  await assert.rejects(ensureLibraryId(copy.root),/作成途中/);
+  copy.files.delete('.gameportal-uploading');
+  assert.equal((await scan(copy.root,{games:{}}))[0].path,'Game.html');
+  source.files.set('Game.html.gameportal.json','{}');
+  await assert.rejects(libraryBackupForTest(),/Game.html.gameportal.json/);
+  assert.equal(target.folders.size,1);
 });

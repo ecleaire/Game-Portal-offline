@@ -26,18 +26,18 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
     }
     const path = prefix + item.name;
-    if (state.distribution && /^\.gameportal\/(shared-saves|reactions|history|attachment-trash)$/i.test(path)) continue;
+    if (state.distribution && /(?:^|\/)\.gameportal\/(shared-saves|reactions|history|attachment-trash)$/i.test(path)) continue;
     // Production sources attached to a game are not player materials.
     if (state.distribution && item.kind === 'file' &&
-        /^\.gameportal\/attachments\/[^/]+\/[^/]+\.(zip|sb3)$/i.test(path)) continue;
+        /(?:^|\/)\.gameportal\/attachments\/[^/]+\/[^/]+\.(zip|sb3)$/i.test(path)) continue;
     if (state.distribution && /\.gameportal\.json$/i.test(path) && item.kind === 'file') {
       const settings = await item.getFile();
       if (settings.size > 2097152) throw new Error('設定ファイルが大きすぎます。' + path);
+      const text = await settings.text();
       let data;
-      try { data = JSON.parse(await settings.text()); }
+      try { data = tools.parseGameSettings(text, path.slice(0, -'.gameportal.json'.length)); }
       catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        throw new Error('設定を読み取れません。ライブラリ点検で確認してください。' + path);
+        throw new Error('設定を読み取れません。ライブラリ点検で確認してください。' + path, {cause:error});
       }
       if (data?.deletedAt) {
         throw new Error('削除済み作品があります。配布する作品だけの保管先を用意してください。');

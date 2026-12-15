@@ -61,6 +61,7 @@ export async function loadLibraryId(root) {
   catch (error) { if (error.name === 'NotFoundError') return null; throw error; }
 }
 export async function ensureLibraryId(root, expectedId=null) {
+  await checkLibraryRoot(root);
   const existing = await loadLibraryId(root);
   if(expectedId && existing!==expectedId)throw Object.assign(new Error('保管フォルダーのIDが変わりました。保存先を確認し、接続し直してください。'),{code:'LIBRARY_ID_CHANGED'});
   await ensureCompatibility(root); if (existing) return existing;
@@ -301,6 +302,19 @@ export async function gameId(path) {
   pathIds.set(path,pending);if(pathIds.size>1024)pathIds.delete(pathIds.keys().next().value);
   try{return await pending;}catch(error){if(pathIds.get(path)===pending)pathIds.delete(path);throw error;}
 }
+function incompleteLibrary() {
+  return new Error('作成途中のフォルダーです。コピー完了後の「library」を選び直してください。');
+}
+
+export async function checkLibraryRoot(folder) {
+  if (/^GAME-PORTAL-backup-(?:class-)?\d{4}-\d{2}-\d{2}-[a-f0-9-]{36}$/i.test(folder.name)) {
+    throw new Error('配布・バックアップの親フォルダーです。中の「library」を選んでください。');
+  }
+  try { await folder.getFileHandle('.gameportal-uploading'); }
+  catch (error) { if (error.name === 'NotFoundError') return; throw error; }
+  throw incompleteLibrary();
+}
+
 export async function scan(root, metadata, {signal,onProgress,includeDeleted=false} = {}) {
   const games = [], candidates = []; let visited = 0,prepared=0;
   const progress=()=>{signal?.throwIfAborted();onProgress?.({visited,prepared,total:candidates.length});};
@@ -329,8 +343,9 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
   }
   async function walk(folder, prefix = '', depth = 0) {
     signal?.throwIfAborted();
-    try { await read(()=>folder.getFileHandle('.gameportal-uploading')); return; } catch (error) { if (error.name !== 'NotFoundError') throw error; }
-    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') return; if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
+    if (!depth) await read(()=>checkLibraryRoot(folder));
+    else try { await read(()=>folder.getFileHandle('.gameportal-uploading')); return; } catch (error) { if (error.name !== 'NotFoundError') throw error; }
+    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') { if (!depth) throw incompleteLibrary(); return; } if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
     const html = entries.filter(e => e.kind === 'file' && /\.html?$/i.test(e.name));
     let native=null;try{native=nativeLayout(entries.filter(e=>e.kind==='file').map(e=>e.name));}catch{}
     const entry = native ? entries.find(e=>e.name===native.entry) : html.find(e => /^index\.html?$/i.test(e.name)) || (html.length === 1 ? html[0] : null);
