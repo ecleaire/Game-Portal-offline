@@ -55,6 +55,7 @@ try{
   });
   await page.goto('http://localhost/'+file);
   await page.waitForSelector('html[data-ready=true]');
+  await context.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{get:()=>2}));
   const opened=page.waitForEvent('popup',{timeout:10000});
   await page.locator('#appWindow').click({timeout:5000});
   const popup=await opened;
@@ -68,7 +69,40 @@ try{
     window.showDirectoryPicker=async()=>folder;
   });
   await popup.locator('#setupFolder').click({timeout:5000});
-  await popup.locator('.game-title-link:visible').first().click({timeout:5000});
+  const card=popup.locator('.game-title-link:visible').first();
+  await expect(card).toBeVisible();
+  await expect(popup.locator('html')).toHaveAttribute('data-performance','low');
+  const key=await popup.evaluate(async()=>{
+    const game=games[0];
+    game.savedWithVersion='0.27.62';updateVersionNotice();
+    if($('#versionNotice').hidden||teacherReport().includes('Demo.html'))throw Error('version or privacy');
+    const marker='game-portal.playing.'+JSON.stringify([localLibrary,game.id]);
+    localStorage.setItem(marker,'1');
+    await localState.writeLocalSave('test','test',{value:'old'});
+    const put=IDBObjectStore.prototype.put;
+    try{
+      IDBObjectStore.prototype.put=function(value,key){return put.call(this,{value:'wrong'},key);};
+      let failed=false;
+      try{await localState.writeLocalSave('test','test',{value:'new'});}catch{failed=true;}
+      if(!failed||(await localState.loadLocalSave('test','test')).value!=='old')throw Error('rollback');
+    }finally{IDBObjectStore.prototype.put=put;}
+    return marker;
+  });
+  await popup.locator('#settingsButton').click();
+  await popup.locator('#teacherTools summary').click();
+  await expect(popup.locator('#teacherSummary')).toContainText('0.27.62');
+  const download=popup.waitForEvent('download',{timeout:5000});
+  await popup.locator('#teacherDownload').click();
+  assert.equal((await download).suggestedFilename(),'GAME-PORTAL-report.txt');
+  await popup.keyboard.press('Escape');
+  for(const accept of [false,true]){
+    let seen=false;
+    popup.once('dialog',async dialog=>{seen=dialog.message().includes('前回');await (accept?dialog.accept():dialog.dismiss());});
+    await card.click({timeout:5000});
+    await popup.waitForFunction(()=>!busy);
+    assert(seen);
+    if(!accept)await expect(popup.locator('#player')).toBeHidden();
+  }
   await expect(popup.locator('#focusPlay')).toHaveAttribute('aria-pressed','true');
   const play=popup.frameLocator('#frame').getByRole('button',{name:'Play'});
   await play.click({timeout:5000});
@@ -87,6 +121,7 @@ try{
   await expect(play).toBeVisible();
   await popup.locator('#closePlayer').click();
   await expect(popup.locator('#player')).toBeHidden();
+  assert.equal(await popup.evaluate(k=>localStorage.getItem(k),key),null);
   await popup.close();
   await page.evaluate(()=>{window.open=()=>null;});
   await page.locator('#appWindow').click();

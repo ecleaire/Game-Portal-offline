@@ -1,4 +1,4 @@
-import { checkCompatibility, ensureCompatibility } from './compatibility.js';
+import { checkCompatibility, ensureCompatibility, LAUNCHER_VERSION } from './compatibility.js';
 import { resolveGameContent } from './updates.js';
 import {nativeLayout,validateExe,isLauncherEntry} from './native-tools.js';
 import {isTransientFolderReadError,readWithSignal} from './read-task.js';
@@ -174,7 +174,7 @@ export async function saveGameSettings(root, game, values, options={}) {
   const next = { ...current.data, schema: 1, id: game.id, title: values.title.trim(),
     tags: tagsFrom(values.tags.join(',')), developmentEnvironment: values.developmentEnvironment.trim(),
     description: values.description ?? current.data?.description ?? '', instructions: values.instructions ?? current.data?.instructions ?? '',
-    thumbnail: values.thumbnail, updatedAt: new Date().toISOString() };
+    thumbnail: values.thumbnail, savedWithVersion: LAUNCHER_VERSION, updatedAt: new Date().toISOString() };
   if (typeof next.description !== 'string' || next.description.length > 2000 || typeof next.instructions !== 'string' || next.instructions.length > 4000) throw new Error('概要は2000文字、操作方法は4000文字以内で入力してください。');
   next.description=next.description.trim();next.instructions=next.instructions.trim();
   if (!next.title || next.title.length > 120 || next.developmentEnvironment.length > 120 ||
@@ -323,6 +323,7 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
       description: typeof saved?.description === 'string' ? saved.description.slice(0,2000) : '',
       instructions: typeof saved?.instructions === 'string' ? saved.instructions.slice(0,4000) : '',
       author: settings.data?.author || '', group: settings.data?.group || '', createdAt: settings.data?.createdAt || '',
+      savedWithVersion: typeof saved?.savedWithVersion==='string'&&/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(saved.savedWithVersion)?saved.savedWithVersion:null,
       updatedAt: settings.data?.updatedAt || '', deletedAt: settings.data?.deletedAt || null,
       thumbnail: settings.data ? saved.thumbnail : saved?.thumbnail === true,...replacement,settingsError };
   }

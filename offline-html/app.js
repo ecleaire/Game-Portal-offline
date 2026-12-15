@@ -104,9 +104,11 @@ let informationState=null,informationController=null,importedInformationThumbnai
 let inspectionRoot = null, inspectionReport = null, selectedHistory = null, capturedImage = null;
 let usageReport=null,usageController=null,usageLimit=60;
 let postSelection = [], editImageRevision = 0;
-const lowResourceMode=document.documentElement.dataset.performance==='low';
+const presetLow=document.documentElement.dataset.performance==='low';
 const limitedHardware=(navigator.deviceMemory>0&&navigator.deviceMemory<=4)||(navigator.hardwareConcurrency>0&&navigator.hardwareConcurrency<=4);
-const cardBatch=lowResourceMode?12:limitedHardware?24:60;
+const lowResourceMode=presetLow||limitedHardware;
+if(lowResourceMode)document.documentElement.dataset.performance='low';
+const cardBatch=presetLow?12:limitedHardware?24:60;
 let postCheckController,contentCheckController;
 let postCheck=null,postCheckRevision=0,cropBitmap=null,renderLimit=cardBatch,searchTimer;
 let imageProcessing=false,imageError='',playRevision=0,gameLoading=null;
@@ -925,7 +927,16 @@ async function loadCardThumbnails(jobs,folder,controller){
     finally{clearTimeout(timeout);}
   }
 }
+let recordedVersions=[];
+function updateVersionNotice(){
+  recordedVersions=[...new Set(games.map(game=>game.savedWithVersion).filter(Boolean))].sort();
+  const different=recordedVersions.filter(v=>v!==compatibilityTools.LAUNCHER_VERSION);
+  const notice=$('#versionNotice');
+  notice.hidden=!different.length;
+  notice.textContent=different.length?'別の版で保存された作品があります（v'+different.slice(0,4).join('、v')+'）。この端末は v'+compatibilityTools.LAUNCHER_VERSION+' です。共有先を使う全PCの版を確認してください。':'';
+}
 async function render() {
+  updateVersionNotice();
   const revision = ++renderRevision, folder = root,viewLibrary=localLibrary;
   renderReadAbort?.abort();const thumbnailRead=new AbortController();renderReadAbort=thumbnailRead;
   if(viewsLibrary!==localLibrary){
@@ -1143,6 +1154,23 @@ async function flushSave() {
   })();
   try { return await flushing; } finally { flushing = null; }
 }
+// Only touch a marker after acquiring this library/game's play lock.
+let recoveryStatus='未検出';
+function previousSession(session){
+  session.markerKey='game-portal.playing.'+JSON.stringify([session.libraryId,session.game.id]);
+  try{return localStorage.getItem(session.markerKey)!==null;}
+  catch{recoveryStatus='端末の記録を利用できません';return false;}
+}
+function markPlaying(session){
+  if(!session.markerKey)return;
+  try{localStorage.setItem(session.markerKey,'1');session.marked=true;}
+  catch{recoveryStatus='端末の記録を利用できません';}
+}
+function finishPlaying(session){
+  if(!session?.marked||pendingSave||flushing)return;
+  try{localStorage.removeItem(session.markerKey);}
+  catch{recoveryStatus='終了記録を更新できません';}
+}
 function receiveSave(session, data) {
   if (activePlay !== session || session.temporary || !localState.validSave(data)) return;
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
@@ -1179,7 +1207,7 @@ function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
     const seconds = Math.min(86400, Math.floor((performance.now() - session.startedAt) / 1000));
     if (seconds > 0) void changeGameView(session.game,{seconds},session.libraryId).catch(viewPreferenceError);
   }
-  try { if (stopGame) stopGame(); } finally { stopGame = null; if (!retainPlayLock) activePlay?.release(); activePlay = null; updateGameLoadControls(); }
+  try { if (stopGame) stopGame(); } finally { stopGame = null; finishPlaying(activePlay);if (!retainPlayLock) activePlay?.release(); activePlay = null; updateGameLoadControls(); }
 }
 // HTML-only preferences never change folder identity or game save keys.
 const htmlLauncher=!nativeBridge && ['file:','http:','https:'].includes(location.protocol);
@@ -1351,6 +1379,16 @@ async function loadGame(game,task) {
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
     const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
     $('#saveTools').hidden=!supportsSave||session.temporary;
+    if(supportsSave&&!session.temporary&&previousSession(session)){
+      recoveryStatus='前回の終了を確認できません';
+      const last=await readTasks.readWithSignal(()=>localState.loadLocalSave(session.libraryId,game.id),loadController.signal);
+      if(activePlay!==session||task.cancelled)return;
+      const summary=Object.keys(last).length?'このPCの保存済みデータを読み取れました。':'このPCにセーブはありません。';
+      if(!confirm('前回は正常な終了を確認できませんでした。\n'+summary+'\n未保存の進行は復元できません。通常のセーブ同期と起動を続けますか？\nキャンセルすると一覧に戻ります。')){
+        stopPlayer();$('#player').close();return;
+      }
+      recoveryStatus='起動前に保存状態を確認済み';
+    }
     if (game.kind === 'pyxapp' || embedded) {
       if (file.size > 50 * 1024 * 1024) throw new Error('PYXAPPは50MB以内にしてください。');
       const bytes = embedded ? player.decodeBase64(embedded) : new Uint8Array(await read(()=>file.arrayBuffer())); library.validatePyxapp(bytes);
@@ -1367,12 +1405,12 @@ async function loadGame(game,task) {
               if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
                   sibling.entry !== game.entry) otherGames.add(sibling.entry);
             }
-            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,otherGames,concurrency:lowResourceMode||limitedHardware?2:4}),signal);}
+            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,otherGames,concurrency:lowResourceMode?2:4}),signal);}
             finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
           }
           loadingStage(task,'ZIPを展開中');
           const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,playback:true,concurrency:lowResourceMode||limitedHardware?2:4,fileBacked:true}),signal);}
+          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,playback:true,concurrency:lowResourceMode?2:4,fileBacked:true}),signal);}
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
@@ -1420,6 +1458,7 @@ async function loadGame(game,task) {
     warning.hidden = true;
     warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
     $('#loadStage').after(warning);
+    markPlaying(session);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='return-list' && !playerRequest && !document.querySelector('dialog[open]:not(#player)')) {
@@ -1599,6 +1638,41 @@ $('#deletePlaying').onclick = () => {
     await library.setGameDeleted(root, game, true);
     return savedResult('作品を削除しました。設定から復元できます。');
   });
+};
+function teacherReport(){
+  const current=compatibilityTools.LAUNCHER_VERSION;
+  const checks=[
+    recoveryStatus==='前回の終了を確認できません'&&'前回のゲームの保存状態を確認してください。',
+    health.playback==='failed'&&'ゲームファイルと保存先を確認してください。',
+    compatibilityProblem&&'互換性の警告を解消してから編集してください。',
+    recordedVersions.some(v=>v!==current)&&'共有先を使うPCの版を確認してください。',
+    (pendingSave||flushing)&&'保存完了まで画面を閉じないでください。',
+    settingsReceipts.length&&'作品設定の保存結果を確認してください。',
+    sharedSaveIssues.size&&'設定の「セーブの共有」を確認してください。',
+    health.storage==='low'&&'端末の空き容量を確認してください。',
+    (!root||folderRecovery||syncPaused||automaticConnectionPaused)&&'保存先と接続状態を確認してください。'
+  ].filter(Boolean);
+  return [
+    'GAME PORTAL　講師向け診断　'+new Date().toISOString(),
+    '使用版　v'+current+'　'+(launcherEdition==='player'?'プレイ用':'クリエイター用'),
+    '表示　'+(presetLow?'軽量設定':limitedHardware?'自動軽量':'標準'),
+    '保存先　'+(!root?'未接続':folderRecovery?'復旧待ち':automaticConnectionPaused||syncPaused?'自動処理停止中':'接続中'),
+    '一覧の作品数　'+games.length,
+    '作品の保存版　'+(recordedVersions.join(' / ')||'記録なし'),
+    '終了確認　'+recoveryStatus,
+    '保存結果の確認待ち　'+settingsReceipts.length+' 件',
+    '共有セーブの要確認　'+sharedSaveIssues.size+' 件',
+    '直近のエラー番号　'+(recentErrorCodes.map(e=>e.number).join(' / ')||'なし'),
+    '確認事項',...(checks.length?checks:['現在検出した要確認項目はありません。'])
+  ].join('\n');
+}
+$('#htmlGuide').textContent='EXEを起動できない場合は全版ZIPを展開し、HTML → '+(launcherEdition==='player'?'プレイ用 → GAME-PORTAL-PLAY.html':'クリエイター用 → GAME-PORTAL.html')+' をChromeで開きます。保存先を選び直してください。端末内のセーブは自動移行されません。';
+$('#teacherTools').ontoggle=()=>{if($('#teacherTools').open)$('#teacherSummary').textContent=teacherReport();};
+$('#teacherDownload').onclick=()=>{
+  const report=teacherReport();$('#teacherSummary').textContent=report;
+  const url=URL.createObjectURL(new Blob(['\ufeff',report],{type:'text/plain;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='GAME-PORTAL-report.txt';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
 };
 $('#exportDiagnostics').onclick=()=>{
   const blob=new Blob([JSON.stringify({version:compatibilityTools.LAUNCHER_VERSION,edition:launcherEdition,connected:!!root,lowResourceMode,health,errors:recentErrorCodes},null,2)+'\n'],{type:'application/json'});

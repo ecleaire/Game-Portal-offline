@@ -159,7 +159,31 @@ export async function loadLocalSave(libraryId, gameId) {
 }
 export async function writeLocalSave(libraryId, gameId, data) {
   if (!validSave(data)) throw new Error('セーブのサイズ・形式を確認してください。');
-  await access('saves', 'readwrite', store => store.put(data, [libraryId, gameId]));
+  // Validate the stored record before replacing it and verify the clone before
+  // commit. A mismatch aborts the entire transaction, retaining the old save.
+  const snapshot=JSON.stringify(data),copy=JSON.parse(snapshot);
+  if(!validSave(copy))throw new Error('セーブの内容を確認してください。');
+  const db=await openDatabase();
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction('saves','readwrite'),store=tx.objectStore('saves'),key=[libraryId,gameId];
+    let failure;
+    const fail=error=>{failure=error;tx.abort();};
+    tx.onabort=()=>reject(failure||tx.error||new Error('セーブを確認できませんでした。'));
+    tx.oncomplete=()=>resolve();
+    const previous=store.get(key);
+    previous.onsuccess=()=>{
+      try{
+        if(previous.result!==undefined&&!validSave(previous.result))throw new Error('元のセーブが破損しているため上書きしませんでした。セーブ履歴を確認してください。');
+        store.put(copy,key);
+        const check=store.get(key);
+        check.onsuccess=()=>{
+          try{
+            if(!validSave(check.result)||JSON.stringify(check.result)!==snapshot)throw new Error('保存内容が一致しないため変更を取り消しました。');
+          }catch(error){fail(error);}
+        };
+      }catch(error){fail(error);}
+    };
+  });
 }
 const BACKUP_LIMIT = 10;
 const backupReasons = ['before-update', 'before-content-restore', 'before-save-restore', 'manual'];

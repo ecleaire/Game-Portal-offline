@@ -1,6 +1,10 @@
 # GAME PORTAL
 
-バージョン：**0.27.62**
+バージョン：**0.27.63**
+
+**WindowsでEXEが開かないとき**　全版ZIPをすべて展開し、HTML の「プレイ用」なら GAME-PORTAL-PLAY.html、「クリエイター用」なら GAME-PORTAL.html をChromeで開きます。保護設定は変更不要です。ゲームの保存先を選び直してください。端末内だけのセーブは自動移行されません。EXEゲームはHTML単体では実行できません。
+
+**教室での確認**　設定 →「講師向け診断・HTML版への切り替え」で確認項目を表示し、日本語のテキストを保存できます。氏名、作品名、パス、セーブ内容を含みません。
 
 フォルダーに保存したゲームを、オフラインで探して遊ぶランチャーです。ゲームの追加、名前・サムネイル・タグなどの編集にも対応しています。アカウント登録は不要で、保存先にはPC内のフォルダーやNASを指定できます。
 
@@ -14,11 +18,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.62のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.62.zip)**
+**[v0.27.63のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.63.zip)**
 
-展開すると **`Game-Portal-offline-0.27.62`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.63`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.62`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.63`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -158,7 +162,7 @@ GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LIC
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.62 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.63 の EXE は未署名です。
 
 ## Privacy policy
 

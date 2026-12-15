@@ -14,6 +14,7 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
 internal static class DesktopProgram {
+    internal static string HtmlFallback { get { return "\n\n全版ZIPを展開し、HTML フォルダー内の " + (PlayerOnly ? "プレイ用 / GAME-PORTAL-PLAY.html" : "クリエイター用 / GAME-PORTAL.html") + " を Chrome で開くこともできます。"; } }
     internal static readonly bool PlayerOnly="__EDITION__"=="player";
     internal static void CheckPlayerWrite(string path,bool directory=false){
         if(!PlayerOnly)return;
@@ -39,7 +40,7 @@ internal static class DesktopProgram {
             string loader=Path.Combine(libraries,"WebView2Loader.dll");byte[] loaderBytes=Resource("WebView2Loader.dll");if(!File.Exists(loader)||!File.ReadAllBytes(loader).SequenceEqual(loaderBytes))File.WriteAllBytes(loader,loaderBytes);
             if(LoadLibrary(loader)==IntPtr.Zero)throw new Exception("WebView2の起動部品を読み込めませんでした。");
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Start(profile,library,port,ready,testing);
-        }catch(Exception error){if(args.Contains("--self-test")){int index=Array.IndexOf(args,"--self-test");if(index+1<args.Length)File.WriteAllText(Path.Combine(args[index+1],"failure.txt"),error.ToString());}else MessageBox.Show(error.Message,"GAME PORTAL デスクトップ試作版",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;}
+        }catch(Exception error){if(args.Contains("--self-test")){int index=Array.IndexOf(args,"--self-test");if(index+1<args.Length)File.WriteAllText(Path.Combine(args[index+1],"failure.txt"),error.ToString());}else MessageBox.Show(error.Message+HtmlFallback,"GAME PORTAL デスクトップ試作版",MessageBoxButtons.OK,MessageBoxIcon.Error);Environment.ExitCode=1;}
     }
     [MethodImpl(MethodImplOptions.NoInlining)]static void Start(string profile,string library,int port,string ready,bool testing){Application.Run(new DesktopForm(profile,library,port,ready,testing));}
 }
@@ -72,7 +73,7 @@ internal sealed class DesktopForm : Form {
             core.DownloadStarting+=(sender,e)=>{if(!e.DownloadOperation.Uri.StartsWith("blob:")){e.Cancel=true;return;}using(var dialog=new SaveFileDialog()){dialog.FileName=Path.GetFileName(e.ResultFilePath);if(dialog.ShowDialog(ActiveHost)!=DialogResult.OK)e.Cancel=true;else e.ResultFilePath=dialog.FileName;}};
             if(initialLibrary!=null){var root=await Task.Run(()=>files.Register(initialLibrary));await Task.Run(()=>files.Remember(root,!DesktopProgram.PlayerOnly));}
             core.Navigate(DesktopProgram.AppUrl);if(ready!=null)File.WriteAllText(ready,files.Serialize(new {ready=true,port=port}),new UTF8Encoding(false));
-        }catch(Exception error){MessageBox.Show(ActiveHost,"起動できませんでした。Microsoft Edge WebView2 Runtimeを確認してください。\n"+error.Message,"GAME PORTAL",MessageBoxButtons.OK,MessageBoxIcon.Error);Close();}
+        }catch(Exception error){MessageBox.Show(ActiveHost,"起動できませんでした。Microsoft Edge WebView2 Runtimeを確認してください。\n"+error.Message+DesktopProgram.HtmlFallback,"GAME PORTAL",MessageBoxButtons.OK,MessageBoxIcon.Error);Close();}
     }
     async void Resources(object sender,CoreWebView2WebResourceRequestedEventArgs e){
         var deferral=e.GetDeferral();
