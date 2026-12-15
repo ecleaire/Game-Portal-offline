@@ -1201,3 +1201,28 @@ test('distribution keeps materials and identity but omits shared saves, history 
   await library.writeFile(source.root,'Game.html.gameportal.json',JSON.stringify({deletedAt:'2026-12-16'}));
   await assert.rejects(backupLibrary(source.root,target.root,library,{distribution:true}),/削除済み/);
 });
+test('class copy excludes attached projects only, still backs them up and honours late cancellation',async()=>{
+  const {backupLibrary} = await import('../offline-html/library-backup.js');
+  const source = memoryFolder(), target = memoryFolder();
+  await ensureLibraryId(source.root);
+  const dir = '.gameportal/attachments/' + 'a'.repeat(32) + '/' + 'b'.repeat(32) + '-';
+  const files = [dir+'source.ZIP',dir+'game.sb3',dir+'photo.jpg','game/assets.zip'];
+  for (const path of files) await library.writeFile(source.root,path,'test');
+  for (const distribution of [true,false]) {
+    const result = await backupLibrary(source.root,target.root,library,{distribution});
+    const copy = target.folders.get(result.name).folders.get('library').root;
+    for (const path of files) {
+      if (distribution && files.indexOf(path)<2) await assert.rejects(library.getFile(copy,path));
+      else assert.equal(await (await library.getFile(copy,path)).text(),'test');
+    }
+  }
+  const controller = new AbortController();
+  const interrupted = memoryFolder();
+  await assert.rejects(backupLibrary(source.root,interrupted.root,{
+    ...library, async writeFile(...args) {
+      await library.writeFile(...args);
+      if (args[1]==='complete.json') controller.abort();
+    },
+  },{distribution:true,signal:controller.signal}),{name:'AbortError'});
+  assert([...interrupted.folders.values()][0].folders.get('library').files.has('.gameportal-uploading'));
+});

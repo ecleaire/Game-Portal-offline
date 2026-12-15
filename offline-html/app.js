@@ -2230,7 +2230,7 @@ $('#postButton').onclick = () => {
   $('#post').showModal();
   status('');
 };
-document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
+document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments','distribution','libraryBackup'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
 document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information,#attachments').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose()))event.preventDefault();}));
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
   if(busy||!$('#post').open)return;

@@ -97,6 +97,11 @@ async function runLibraryBackup({automatic=false}={}) {
   }
 }
 
+for (const dialog of [$('#distribution'), backupDialog]) {
+  dialog.addEventListener('cancel', event => {
+    if (busy) event.preventDefault();
+  });
+}
 const distributionResult = $('#distributionResult');
 const distributionSteps = $('#distributionSteps');
 $('#distributeLibrary').onclick = () => {

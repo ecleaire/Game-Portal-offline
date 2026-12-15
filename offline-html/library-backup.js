@@ -27,10 +27,20 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
     }
     const path = prefix + item.name;
     if (state.distribution && /^\.gameportal\/(shared-saves|reactions|history)$/i.test(path)) continue;
+    // Production sources attached to a game are not player materials.
+    if (state.distribution && item.kind === 'file' &&
+        /^\.gameportal\/attachments\/[^/]+\/[^/]+\.(zip|sb3)$/i.test(path)) continue;
     if (state.distribution && /\.gameportal\.json$/i.test(path) && item.kind === 'file') {
       const settings = await item.getFile();
-      if (settings.size > 2097152 || JSON.parse(await settings.text())?.deletedAt) {
-        throw new Error('削除済み作品または大きな設定ファイルがあります。配布する作品だけの保管先を用意してください。');
+      if (settings.size > 2097152) throw new Error('設定ファイルが大きすぎます。' + path);
+      let data;
+      try { data = JSON.parse(await settings.text()); }
+      catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        throw new Error('設定を読み取れません。ライブラリ点検で確認してください。' + path);
+      }
+      if (data?.deletedAt) {
+        throw new Error('削除済み作品があります。配布する作品だけの保管先を用意してください。');
       }
     }
     const parts = tools.safePath(path);
@@ -104,6 +114,7 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
     if (await (await tools.getFile(container, 'complete.json')).text() !== manifest) {
       throw new Error('バックアップの完了記録が一致しません。');
     }
+    signal?.throwIfAborted();
     await copy.removeEntry('.gameportal-uploading');
     return {name, files:total, bytes, createdAt:now.toISOString()};
   } catch (error) {
