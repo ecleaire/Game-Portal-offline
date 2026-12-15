@@ -97,6 +97,54 @@ async function runLibraryBackup({automatic=false}={}) {
   }
 }
 
+const distributionResult = $('#distributionResult');
+const distributionSteps = $('#distributionSteps');
+$('#distributeLibrary').onclick = () => {
+  if (launcherEdition === 'player' || busy) return;
+  if (!root) return reportError(new Error('先にゲームの保管フォルダーに接続してください。'));
+  distributionResult.textContent = '';
+  distributionSteps.hidden = true;
+  $('#distribution').showModal();
+};
+$('#cancelDistribution').onclick = () => backupOperation?.abort();
+$('#makeDistribution').onclick = async () => {
+  if (!root || busy || backupOperation || launcherEdition === 'player') return;
+  const source = root, id = localLibrary;
+  distributionSteps.hidden = true;
+  distributionResult.textContent = '';
+  try {
+    const destination = await window.showDirectoryPicker({mode:'readwrite',id:'game-portal-class'});
+    if (busy || backupOperation || source !== root || id !== localLibrary) throw new Error('保管先を確認して再試行してください。');
+    await action(async () => {
+      const controller = new AbortController();
+      backupOperation = controller;
+      $('#cancelDistribution').hidden = false;
+      distributionResult.textContent = 'ファイルを確認中…';
+      try {
+        await requireLibraryConnection(false, controller.signal);
+        const result = await libraryBackup.backupLibrary(source, destination, library, {
+          distribution:true, signal:controller.signal,
+          onProgress({phase, completed, total}) {
+            distributionResult.textContent = (phase === 'copy' ? 'コピー中 ' : '照合中 ') + completed + ' / ' + total;
+          },
+        });
+        distributionResult.textContent = '作成完了（' + result.files + 'ファイル照合済み） ' + destination.name + ' / ' + result.name + ' / library';
+        distributionSteps.hidden = false;
+        return '配布用フォルダーを作成しました。';
+      } catch (error) {
+        distributionResult.textContent = '未完了です。作成途中のフォルダーは配布しないでください。';
+        if (!controller.signal.aborted) throw error;
+        return '作成を中止しました。';
+      } finally {
+        backupOperation = null;
+        $('#cancelDistribution').hidden = true;
+      }
+    });
+  } catch (error) {
+    if (error.name !== 'AbortError') reportError(error);
+  }
+};
+
 $('#libraryBackupButton').onclick = async () => {
   if (launcherEdition === 'player' || !root) {
     reportError(new Error('先にゲームの保管フォルダーに接続してください。'));

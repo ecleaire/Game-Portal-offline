@@ -119,6 +119,11 @@ try {
       return await (await library.getFile(result,'Game.html')).text();
     }
   });
+  await page.locator('#libraryBackup [data-close]').click();
+  await page.locator('#distributeLibrary').click();
+  await page.locator('#makeDistribution').click();
+  await expect(page.locator('#distributionSteps')).toBeVisible();
+  await expect(page.locator('#distributionResult')).toContainText('class-');
   assert.match(archived,/<h1>Game<\/h1>/);
   assert.deepEqual(pageErrors,[]);
   console.log('Library completion passed: volume, local organization and statistics, author, rendered PDF, class copy, recoverable deletion and verified backup.');

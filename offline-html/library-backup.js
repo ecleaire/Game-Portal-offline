@@ -26,6 +26,13 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
     }
     const path = prefix + item.name;
+    if (state.distribution && /^\.gameportal\/(shared-saves|reactions|history)$/i.test(path)) continue;
+    if (state.distribution && /\.gameportal\.json$/i.test(path) && item.kind === 'file') {
+      const settings = await item.getFile();
+      if (settings.size > 2097152 || JSON.parse(await settings.text())?.deletedAt) {
+        throw new Error('削除済み作品または大きな設定ファイルがあります。配布する作品だけの保管先を用意してください。');
+      }
+    }
     const parts = tools.safePath(path);
     if (parts.length > 24) throw new Error('フォルダーの階層が深すぎます。');
     if (item.kind === 'directory') {
@@ -41,7 +48,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   return records.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-export async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes}={}) {
+export async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes, distribution=false}={}) {
   const read = operation => readWithSignal(operation, signal);
   if (!source || !destination || source === destination || await read(() => source.isSameEntry?.(destination)) ||
       await read(() => source.resolve?.(destination)) ||
@@ -50,14 +57,14 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
   }
   const libraryId = await read(() => tools.loadLibraryId(source));
   if (!libraryId) throw new Error('先にゲームの保存先を初期化してください。');
-  const items = await read(() => snapshot(source, tools, signal));
+  const items = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
   const files = items.filter(item => item.kind === 'file');
   const bytes = files.reduce((total, item) => total + item.size, 0);
   const estimate = await read(() => availableBytes ? availableBytes(destination) : destination.availableBytes?.());
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
-  const name = 'GAME-PORTAL-backup-' + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
+  const name = 'GAME-PORTAL-backup-' + (distribution ? 'class-' : '') + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
   const container = await destination.getDirectoryHandle(name, {create:true});
   const copy = await container.getDirectoryHandle('library', {create:true});
   await tools.writeFile(copy, '.gameportal-uploading', 'backup in progress');
@@ -86,7 +93,7 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
     }
     // Check timestamps and membership after content verification. An edit to a
     // file verified earlier must leave this backup incomplete.
-    const after = await read(() => snapshot(source, tools, signal));
+    const after = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
     if (JSON.stringify(items) !== JSON.stringify(after) ||
         await read(() => tools.loadLibraryId(source)) !== libraryId) {
       throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
