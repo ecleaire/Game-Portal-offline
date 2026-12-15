@@ -1190,7 +1190,7 @@ test('distribution keeps materials and identity but omits shared saves, history 
   const {backupLibrary} = await import('../offline-html/library-backup.js');
   const source = memoryFolder(), target = memoryFolder();
   const id = await ensureLibraryId(source.root);
-  for (const dir of ['shared-saves','history','reactions','attachments']) {
+  for (const dir of ['shared-saves','history','reactions','attachment-trash','attachments']) {
     await library.writeFile(source.root,'.gameportal/' + dir + '/file.pdf','test');
   }
   const result = await backupLibrary(source.root,target.root,library,{distribution:true});
@@ -1206,13 +1206,13 @@ test('class copy excludes attached projects only, still backs them up and honour
   const source = memoryFolder(), target = memoryFolder();
   await ensureLibraryId(source.root);
   const dir = '.gameportal/attachments/' + 'a'.repeat(32) + '/' + 'b'.repeat(32) + '-';
-  const files = [dir+'source.ZIP',dir+'game.sb3',dir+'photo.jpg','game/assets.zip'];
+  const files = [dir+'source.ZIP',dir+'game.sb3','.gameportal/attachment-trash/old/removed.pdf',dir+'photo.jpg','game/assets.zip'];
   for (const path of files) await library.writeFile(source.root,path,'test');
   for (const distribution of [true,false]) {
     const result = await backupLibrary(source.root,target.root,library,{distribution});
     const copy = target.folders.get(result.name).folders.get('library').root;
     for (const path of files) {
-      if (distribution && files.indexOf(path)<2) await assert.rejects(library.getFile(copy,path));
+      if (distribution && files.indexOf(path)<3) await assert.rejects(library.getFile(copy,path));
       else assert.equal(await (await library.getFile(copy,path)).text(),'test');
     }
   }

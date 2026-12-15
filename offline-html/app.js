@@ -2730,6 +2730,7 @@ function clearAttachmentPreview() {
   pdf.hidden = true;
   pdf.removeAttribute('srcdoc');
   $('#attachmentPreview').hidden = true;
+  $('#attachmentCaption').textContent = '';
   $('#attachmentImage').removeAttribute('src');
   if (attachmentImageUrl) URL.revokeObjectURL(attachmentImageUrl);
   attachmentImageUrl = null;
@@ -2853,8 +2854,16 @@ async function showAttachment(target, file, previewPDF=false) {
     const url = URL.createObjectURL(blob);
     if (file.kind === 'image') {
       attachmentImageUrl = url;
-      $('#attachmentImage').src = url;
-      $('#attachmentImage').alt = file.name;
+      const image = $('#attachmentImage');
+      image.src = url;
+      image.alt = file.name;
+      try {
+        await readTasks.readWithSignal(() => image.decode(), read.signal);
+      } catch (error) {
+        if (read.signal.aborted) throw read.signal.reason || error;
+        throw new Error('画像を表示できません。元の画像を確認してください。' + file.name);
+      }
+      if (attachmentRead !== read || read.signal.aborted || attachmentTarget !== target || !$('#attachments').open) return;
       currentAttachmentImage = file;
       const index = imagesInAttachmentList.findIndex(item => item.key === file.key);
       $('#previousAttachmentImage').disabled = index <= 0;
@@ -2873,7 +2882,7 @@ async function showAttachment(target, file, previewPDF=false) {
     }
     $('#attachmentStatus').textContent = '';
   } catch (error) {
-    if (previewPDF && attachmentRead === read) clearAttachmentPreview();
+    if (attachmentRead === read && (previewPDF || file.kind === 'image')) clearAttachmentPreview();
     attachmentReadFailed(target, read, error);
   } finally {
     stop();

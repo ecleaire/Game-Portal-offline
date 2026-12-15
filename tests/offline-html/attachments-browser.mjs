@@ -139,6 +139,19 @@ try{
   await expect(player.locator('#attachments').getByText('追加.PNG')).toBeVisible();
   await expect(player.locator('#attachments').getByRole('button',{name:'説明.pdfをダウンロード'})).toBeVisible();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
+  await player.evaluate(()=>{
+    const original = attachmentTools.readAttachment;
+    attachmentTools.readAttachment = async()=>{
+      attachmentTools.readAttachment = original;
+      return new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:'image/png'});
+    };
+  });
+  const view = player.locator('#attachments').getByRole('button',{name:'追加.PNGを見る'});
+  await view.click();
+  await expect(player.locator('#attachmentStatus')).toContainText('画像を表示できません');
+  await expect(player.locator('#attachmentPreview')).toBeHidden();
+  await view.click();
+  await expect(player.locator('#attachmentPreview')).toBeVisible();
   await expect(player.locator('#player')).toBeHidden();
   await player.keyboard.press('Escape');
   await expect(materials).toBeFocused();
