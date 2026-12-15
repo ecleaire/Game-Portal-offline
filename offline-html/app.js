@@ -817,7 +817,7 @@ function reactionCollection(id){
 }
 function newerReaction(previous,next){
   if(!previous||previous.rev<next.rev)return next;
-  if(previous.rev===next.rev&&JSON.stringify(previous.picks)!==JSON.stringify(next.picks))throw Error('同じ端末の記録が競合しています。');
+  if(previous.rev===next.rev&&JSON.stringify(reactionCounts(previous))!==JSON.stringify(reactionCounts(next)))throw Error('同じ端末の記録が競合しています。');
   return previous;
 }
 async function reactionPacket(id){
@@ -844,7 +844,7 @@ async function collectReactions(id,files){
   for(const packet of packets){
     const records=new Map((items.get(packet.actor)?.records||[]).map(record=>[record.gameId,record]));
     for(const record of packet.records){
-      const next={schema:1,libraryId:id,gameId:record.gameId,rev:record.rev,picks:record.picks};
+      const next={schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record)};
       records.set(record.gameId,newerReaction(records.get(record.gameId),next));
     }
     const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,records:[...records.values()]};
@@ -892,7 +892,7 @@ $('#reactionSummary').onclick=async()=>{
     const data=[];
     for(const [gameId,byActor] of rows){
       const counts=Object.fromEntries(reactionTypes.map(([key,label])=>[label,0]));
-      for(const record of byActor.values())for(const key of record.picks)counts[reactionTypes.find(item=>item[0]===key)[1]]++;
+      for(const record of byActor.values()){const values=reactionCounts(record);for(const [key,label] of reactionTypes)counts[label]+=values[key];}
       data.push({作品名:games.find(game=>game.id===gameId)?.title||'一覧にない作品',作品ID:gameId,集計:counts});
     }
     if(!data.length)throw Error('empty');
@@ -902,19 +902,32 @@ $('#reactionSummary').onclick=async()=>{
 };
 function applyTotals(view,records){
   const totals=Object.fromEntries(reactionTypes.map(([key])=>[key,0]));
-  for(const record of records.values())for(const key of record.picks)totals[key]++;
+  if(view.raw&&view.actor)records.set(view.actor,newerReaction(records.get(view.actor),JSON.parse(view.raw)));
+  for(const record of records.values()){
+    const values=reactionCounts(record);
+    for(const [key] of reactionTypes)totals[key]+=values[key];
+  }
   view.totals=totals;drawReactions(view);
+}
+function reactionCounts(record){
+  if(record.schema===1&&Array.isArray(record.picks)&&record.picks.length<=reactionTypes.length&&
+     new Set(record.picks).size===record.picks.length&&record.picks.every(key=>reactionTypes.some(([type])=>type===key)))
+    return Object.fromEntries(reactionTypes.map(([key])=>[key,Number(record.picks.includes(key))]));
+  const values=record.counts;
+  // Bound each contribution so sums over all imported and shared records stay exact.
+  if(record.schema===2&&values&&Object.keys(values).length===reactionTypes.length&&
+     reactionTypes.every(([key])=>Number.isSafeInteger(values[key])&&values[key]>=0&&values[key]<=1e12))
+    return Object.fromEntries(reactionTypes.map(([key])=>[key,values[key]]));
+  throw Error('リアクションの回数を確認してください。');
 }
 function parseReaction(raw,view){
   const record=JSON.parse(raw);
-  if(record?.schema!==1||!Number.isSafeInteger(record.rev)||record.rev<1||record.libraryId!==view.id||record.gameId!==view.game.id||
-     !Array.isArray(record.picks)||record.picks.length>reactionTypes.length||
-     new Set(record.picks).size!==record.picks.length||record.picks.some(key=>!reactionTypes.some(([type])=>key===type)))
+  if(!Number.isSafeInteger(record?.rev)||record.rev<1||record.libraryId!==view.id||record.gameId!==view.game.id)
     throw Error('リアクションの形式を確認してください。');
-  return record.picks;
+  return reactionCounts(record);
 }
-function reactionText(view,picks,rev=1){
-  return JSON.stringify({schema:1,libraryId:view.id,gameId:view.game.id,rev,picks});
+function reactionText(view,counts,rev=1){
+  return JSON.stringify({schema:2,libraryId:view.id,gameId:view.game.id,rev,counts});
 }
 async function reactionDir(view,create){
   if(view.folder!==root||localLibrary!==view.id||syncPaused||await library.loadLibraryId(view.folder)!==view.id)throw Error('保存先を確認してください。');
@@ -932,10 +945,8 @@ async function readReactionFile(handle,view){
 function drawReactions(view){
   if(view!==reactionView)return;
   for(const button of $('#reactionChoices').children){
-    const chosen=view.picks.includes(button.dataset.key);
-    button.setAttribute('aria-pressed',String(chosen));
-    button.firstChild.textContent=(chosen?'✓ ':'')+button.dataset.label;
-    button.lastChild.textContent=view.totals?String(view.totals[button.dataset.key]):'—';
+    button.firstChild.textContent=button.dataset.label;
+    button.lastChild.textContent=String((view.totals||view.counts)[button.dataset.key]);
     button.disabled=view.blocked;
   }
   $('#reactionSend').disabled=view.blocked||!view.raw||reactionWrites.has(view.key)||!!view.folder?.nativeReadOnly;
@@ -953,10 +964,7 @@ async function refreshReactions(view){
       const record=packet.records.find(r=>r.gameId===view.game.id);
       if(record)records.set(packet.actor,record);
     }
-    if(view.raw){
-      const actor=await reactionActor(view.id);
-      records.set(actor,newerReaction(records.get(actor),JSON.parse(view.raw)));
-    }
+    view.actor=await reactionActor(view.id);
     if(view.read!==attempt||view!==reactionView)return;
     applyTotals(view,records);
     const dir=await reactionDir(view,false);
@@ -977,15 +985,15 @@ async function refreshReactions(view){
 function openReactions(game){
   if(!game||busy||!root)return;
   const id=localLibrary,key=reactionPrefix(id)+game.id;
-  const view=reactionView={game,folder:root,id,key,picks:[],read:0,totals:null,blocked:!reactionId.test(id)||!reactionId.test(game.id)};
+  const view=reactionView={game,folder:root,id,key,counts:reactionCounts({schema:1,picks:[]}),read:0,totals:null,blocked:!reactionId.test(id)||!reactionId.test(game.id)};
   const notice=$('#reactionStatus');
   $('#reactionGame').textContent=game.title;
-  notice.textContent='選んだ反応は、この端末に保存されます。';
+  notice.textContent='押した回数はこの端末に保存されます。';
   try{
     view.raw=localStorage.getItem(key);
-    if(view.raw!==null)view.picks=parseReaction(view.raw,view);
+    if(view.raw!==null)view.counts=parseReaction(view.raw,view);
     if(view.blocked)notice.textContent='保存先の初期設定をクリエイター用で完了してください。';
-    else if(view.raw!==null)notice.textContent='この端末の選択を表示しています。';
+    else if(view.raw!==null)notice.textContent='この端末の回数を読み込みました。';
   }catch{view.blocked=true;notice.textContent='端末の記録を読み取れないため、上書きを停止しました。';}
   $('#reactionChoices').replaceChildren(...reactionTypes.map(([type,label])=>{
     const button=document.createElement('button');
@@ -993,13 +1001,15 @@ function openReactions(game){
     button.append(document.createElement('span'),document.createElement('strong'));
     button.onclick=()=>{
       if(view.blocked||view!==reactionView)return;
-      const picks=view.picks.includes(type)?view.picks.filter(k=>k!==type):[...view.picks,type];
+      const counts={...view.counts,[type]:view.counts[type]+1};
       try{
         if(localStorage.getItem(key)!==view.raw){notice.textContent='別の画面で変更されました。開き直してください。';return;}
-        const raw=reactionText(view,picks,view.raw?JSON.parse(view.raw).rev+1:1);parseReaction(raw,view);
+        const raw=reactionText(view,counts,view.raw?JSON.parse(view.raw).rev+1:1);parseReaction(raw,view);
         localStorage.setItem(key,raw);
-        view.raw=raw;view.picks=picks;drawReactions(view);void refreshReactions(view);
-        notice.textContent='この端末に保存しました。共有するには「共有にも保存」を押してください。';
+        view.raw=raw;view.counts=counts;
+        if(view.totals)view.totals[type]++;
+        drawReactions(view);
+        notice.textContent=label+' ＋1（この端末で'+counts[type]+'回）。共有には「共有にも保存」を押してください。';
       }catch{notice.textContent='端末に保存できませんでした。空き容量を確認してください。';}
     };
     return button;
@@ -1036,7 +1046,7 @@ $('#reactionSend').onclick=async()=>{
       void refreshReactions(view);
     }
   }catch{
-    if(view===reactionView)notice.textContent='共有先への保存を確認できません。端末の選択は残っています。接続と書き込み許可を確認し、再度保存してください。';
+    if(view===reactionView)notice.textContent='共有先への保存を確認できません。端末の記録は残っています。接続と書き込み許可を確認し、再度保存してください。';
   }finally{reactionWrites.delete(view.key);if(reactionView)drawReactions(reactionView);}
 };
 
