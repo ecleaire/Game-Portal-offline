@@ -162,8 +162,9 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 
 .library-view-tools{display:flex;align-items:end;flex-wrap:wrap;gap:14px;margin-top:18px}.library-view-tools label{display:grid;gap:6px;font-size:.933rem}.library-view-tools .hint{flex:1;min-width:180px;margin:0}.library-view-tools select{min-height:44px}
 .card-reactions,.reaction-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.card-reactions{margin-top:auto;position:relative;z-index:1}
-.card-reactions button{padding:7px 10px;font-size:.86rem;min-height:44px}
+.card-reactions{container-type:inline-size;margin-top:auto;position:relative;z-index:1}
+@container (max-width:285px){.card-reactions .favorite-button{flex-basis:100%}.card-reactions .react-open,.card-reactions .card-materials{flex:1}}
+.card-reactions button{padding:7px 8px;font-size:.86rem;min-height:44px}
 #reactions{width:min(450px,94vw);overflow:auto}
 #reactionGame{font-weight:700;overflow-wrap:anywhere}
 #reactionChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:9px}

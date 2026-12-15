@@ -1266,7 +1266,18 @@ async function render() {
     const react=document.createElement('button');react.type='button';react.className='secondary react-open';
     react.textContent='♡ 反応';react.setAttribute('aria-label',game.title+'にリアクション');
     react.onclick=()=>openReactions(games.find(g=>g.id===game.id&&g.path===game.path));
-    actions.append(favorite,react);body.append(actions);
+    const materials=document.createElement('button');
+    materials.type='button';materials.className='secondary card-materials';
+    materials.textContent='📄 資料';
+    materials.setAttribute('aria-label',game.title+'の資料');
+    materials.setAttribute('aria-haspopup','dialog');
+    materials.onclick=()=>{
+      if(busy)return;
+      const current=games.find(g=>g.id===game.id&&g.path===game.path);
+      if(!current||current.identityConflict){status('作品の識別情報を確認できません。一覧を更新してください。');return;}
+      openAttachments(current);
+    };
+    actions.append(favorite,react,materials);body.append(actions);
     article.onclick=event=>{if(!event.target.closest('a,button,input,select,textarea'))open.onclick(event);};
     article.append(thumb,body);cardCache.set(game.path,{game,viewKey:syncTools.cardViewKey(game),node:article,cover});visibleCards.push(article);
   }

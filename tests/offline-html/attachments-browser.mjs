@@ -134,6 +134,14 @@ try{
   await dialog.getByRole('button',{name:'閉じる',exact:true}).click();
   await creator.locator('#cancelEdit').click();
   const player=await connect('player');
+  const materials=player.locator('.card-materials');
+  await materials.click();
+  await expect(player.locator('#attachments').getByText('追加.PNG')).toBeVisible();
+  await expect(player.locator('#attachments').getByRole('button',{name:'説明.pdfをダウンロード'})).toBeVisible();
+  await expect(player.locator('#attachmentEditor')).toBeHidden();
+  await expect(player.locator('#player')).toBeHidden();
+  await player.keyboard.press('Escape');
+  await expect(materials).toBeFocused();
   await player.locator('.game-title-link').click();
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await player.locator('#playAttachments').click();
