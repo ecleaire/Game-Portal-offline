@@ -243,8 +243,15 @@ html[data-edition="player"] :is(#informationTools,#information,#gameInformationT
 #player.wide-play #frame{flex:1 0 160px;min-height:160px;height:auto;min-width:0;box-sizing:border-box;margin:0}
 #player.wide-play .playerbar button{min-height:38px;padding:6px 12px}
 header nav{flex-wrap:wrap}
+
+.game-formats{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px;max-width:100%}
+.card .game-formats .type{margin:0;min-width:0;max-width:100%}
+.game-format{display:inline-flex;align-items:center;flex:none;align-self:flex-start;border-radius:6px;padding:4px 9px;font:800 12px/1.3 system-ui,sans-serif;letter-spacing:.045em;white-space:nowrap;background:#73e7d1;color:#082f32}
+.game-format[data-format="exe"]{background:#ffd391;color:#492600}
+.game-format[data-format="pyxapp"]{background:#d7c7ff;color:#302057}
+.player-game-info .game-format,.editor-title .game-format{margin-bottom:5px}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.74</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.75</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p class="notice" id="versionNotice" role="status" hidden></p><p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
@@ -287,7 +294,7 @@ header nav{flex-wrap:wrap}
 <p>ゲーム名と作成ツールは必須です。作成ツールはタグにも自動で加わります。新しいタグは「新しいタグを作る」に入力し、「タグを追加」→「保存」で登録します。タグは1作品32個までです。</p>
 <details><summary>サムネイルを付ける・変更を元に戻す</summary><p>画像は<strong>JPG・PNGがおすすめ</strong>です。「プレイ画面を撮影」と切り抜きは補助として使えます。「保存時にサムネイルを削除」を選んで保存すると、画像を外せます。</p><p>保存後の名前・タグ・画像などを戻すには、編集画面の<strong>「設定履歴」</strong>で以前の情報を選び、内容を確認して復元します。</p></details>
 <details><summary>ゲーム情報をファイルに保存・読み込み</summary><p><strong>1作品：</strong>編集画面の「このゲームの情報をファイルに保存・読み込み」を開きます。「情報を書き出す」は保存済みの情報が対象です。編集中の変更は先に「保存」してください。読み込んだ情報は、内容を確認して「保存」で反映します。</p><p><strong>複数作品：</strong>「設定」→「ゲーム情報の保存・読み込み」で作品を選びます。「すべて選ぶ」で一括保存もできます。読み込みでは取り込み先と内容を確認し、反映する作品を選んでください。途中で止めたときは、保存できた件数を確認します。</p><p>JSONファイルにはゲーム名・作成ツール・タグ・サムネイル・概要・操作方法をまとめます。ゲーム本体・セーブは含みません。読み込んでも取り込み先の作品IDは変わらず、変更前の情報は設定履歴に残ります。1000作品・64MBを超える場合は分けて保存してください。</p></details>
-<details><summary>追加できる形式・サイズ</summary><ul><li>HTML・HTM、WebゲームZIP、Pyxel PYXAPP。Scratchのsb3は先にHTMLへ変換します。</li><li>WebゲームZIPは200MB以内、単体HTML・PYXAPPは50MB以内。展開後・フォルダー一式は200MB・500ファイル以内です。</li><li>JS・画像・音声などを使う作品は、必要なファイルをすべて含めます。</li><li>WindowsのEXEゲームは「Windows EXE」の手順を確認してください。</li></ul></details>
+<details><summary>追加できる形式・サイズ</summary><ul><li>HTML・HTM、WebゲームZIP、Pyxel PYXAPP。Scratchのsb3は先にHTMLへ変換します。</li><li>HTML・ZIP・EXEの合計容量制限はありません。1ファイル2GB未満・500ファイル以内です。PYXAPPは50MB以内です。展開量が大きいZIPはフォルダーで追加してください。内蔵プレイヤーではAlt＋Enterで全画面を切り替えます。</li><li>JS・画像・音声などを使う作品は、必要なファイルをすべて含めます。</li><li>WindowsのEXEゲームは「Windows EXE」の手順を確認してください。</li></ul></details>
 </section>
       <section id="helpScratch" class="help-section" tabindex="-1"><h3>Scratch（sb3）をHTMLにする</h3>
         <p class="help-lead">TurboWarp Packagerで変換したHTMLを追加します。</p>
@@ -306,9 +313,9 @@ header nav{flex-wrap:wrap}
 
       <section id="helpWindows" class="help-section" tabindex="-1"><h3>Windows EXEゲーム（ベータ版）</h3>
 <p>Windows用のゲームを、別ウィンドウで起動します。MacではWindowsのEXEゲームは動きません。</p>
-<ol><li><strong>Windowsアプリ：</strong>そのまま使えます。<strong>HTML：</strong>横にある「起動補助」→「Windowsで起動.cmd」から開きます。</li><li>追加はクリエイター版で行います。単体EXEは「ファイルを選ぶ」、DLL・素材もある場合は「フォルダーを選ぶ」で一式を追加します。ZIPは先に展開してください。</li><li>カードを開き、<strong>「ゲームを起動」</strong>を押します。HTMLの起動補助で保存先を求められたら、同じゲーム保管フォルダーを選びます。</li></ol>
+<ol><li><strong>Windowsアプリ：</strong>そのまま使えます。<strong>HTML：</strong>横にある「起動補助」→「Windowsで起動.cmd」から開きます。</li><li>追加はクリエイター版で行います。単体EXEは「ファイルを選ぶ」、DLL・素材もある場合は「フォルダーを選ぶ」で一式を追加します。ZIPは先に展開してください。</li><li>Windowsでは起動補助またはアプリの一覧で、信頼できる作品のタイトルか画像を押すと起動します。HTMLの起動補助で保存先を求められたら、同じゲーム保管フォルダーを選びます。</li></ol>
 <p>信頼できるゲームだけ実行してください。セーブはゲーム自身が管理し、GAME PORTALのセーブ同期・セーブ履歴・画面撮影の対象外です。</p>
-<details><summary>付属ファイル・更新・再接続</summary><ul><li>選ぶフォルダーの直下に主な起動用EXEを1つ置きます。Godotの同名consoleとUnity CrashHandlerは付属として扱います。合計200MB・500ファイル以内です。</li><li>更新はゲーム終了後、保管フォルダー内のEXEと素材を入れ替えます。作品情報JSONとゲーム固有のセーブは残してください。</li><li>HTMLの起動補助を終了した場合は、「Windowsで起動.cmd」から開き直します。補助を終了しても起動中のゲームは終了しません。</li></ul></details>
+<details><summary>付属ファイル・更新・再接続</summary><ul><li>選ぶフォルダーの直下に主な起動用EXEを1つ置きます。Godotの同名consoleとUnity CrashHandlerは付属として扱います。1ファイル2GB未満・500ファイル以内です。</li><li>更新はゲーム終了後、保管フォルダー内のEXEと素材を入れ替えます。作品情報JSONとゲーム固有のセーブは残してください。</li><li>HTMLの起動補助を終了した場合は、「Windowsで起動.cmd」から開き直します。補助を終了しても起動中のゲームは終了しません。</li></ul></details>
 </section>
       <section id="helpUpdate" class="help-section" tabindex="-1"><h3>ゲーム本体を更新する</h3>
         <ol><li>編集モードでゲームを開き、<strong>「本体を更新」</strong>を押します。</li><li>新しいファイル・フォルダー一式を選び、チェック結果を確認します。</li><li><strong>「確認して本体を更新」</strong>を押します。「起動を再試行」で新版を確認できます。</li></ol>
@@ -385,7 +392,7 @@ header nav{flex-wrap:wrap}
   <p class="settings-footnote">ゲームは保管フォルダー、WebゲームのセーブはこのPCに保存します。</p>
 </dialog>
 <dialog id="updateContent" aria-labelledby="updateContentTitle"><h2 id="updateContentTitle">ゲーム本体を更新</h2><p id="updateTarget" class="notice"></p><p data-dialog-status class="hint" role="status"></p><p class="hint">名前・タグ・画像・概要・操作方法・作品ID・このPCのセーブを引き継ぎます。新しいゲーム一式を確認してから切り替え、旧版を残します。セーブが新版で使えるかはゲーム側の互換性に依存します。更新・旧版復元前に、このPCのランチャー用セーブを自動退避します。退避に失敗した場合は本体を切り替えません。戻す場合はゲーム画面の「セーブ履歴」を使ってください。Pyxel独自の保存ファイルは対象外です。</p><label class="file">更新ファイルを選ぶ<span class="file-help">HTML・WebゲームZIP・PYXAPP</span><input id="updateFiles" type="file" accept=".html,.htm,.zip,.pyxapp"></label><label class="file">更新フォルダーを選ぶ<span class="file-help">素材を含むWeb書き出し一式</span><input id="updateDirectory" type="file" webkitdirectory multiple></label><p id="updateCheck" class="notice" role="status">新しいゲームを選んでください。選択だけでは保存しません。</p><details id="updateWarnings" hidden><summary>未確認・外部参照を確認</summary><ul id="updateWarningList"></ul></details><p class="hint">更新・復元時には、このPCで開いているゲームを停止します。他のPCで開いているゲームはそのまま継続し、開き直すと変更後の本体を読み込みます。</p><div class="buttons"><button id="verifyContentUpdate" class="secondary" hidden>更新状態を確認</button><button id="restoreContent" class="secondary" disabled>前の本体に戻す</button><button id="confirmContentUpdate" disabled>確認して本体を更新</button><button class="secondary" data-close>キャンセル</button></div></dialog>
-<dialog id="post" aria-labelledby="postTitle"><h2 id="postTitle">ゲームを追加</h2><p data-dialog-status role="status" class="hint"></p><label class="file">ファイルを選ぶ<span class="file-help">HTML・ZIP・PYXAPP・EXE</span><input id="postFiles" type="file" accept=".html,.htm,.zip,.pyxapp,.exe"></label><label class="file">フォルダーを選ぶ<span class="file-help">展開済みゲームをまとめて選ぶ</span><input id="postDirectory" type="file" webkitdirectory multiple></label><details class="save-location"><summary>添付ファイル（任意）</summary><label class="file">画像・PDFを選ぶ<input id="postAttachments" type="file" accept=".png,.jpeg,.jpg,.pdf" multiple></label><p class="hint">画像とPDFを各10件、1件20 MBまで。作品情報から後で変更できます。</p></details><p id="postCheck" class="notice" role="status"></p><details id="postWarnings" class="save-location" hidden><summary>未確認・外部参照を確認</summary><ul id="postWarningList"></ul></details><p id="postSummary" class="selection-summary" role="status"></p><details id="postDetails" class="save-location" hidden><summary>ファイルのくわしい情報</summary><p id="postTechnicalCheck" class="hint"></p><p class="hint">HTMLがJSや画像を別ファイルで使う場合は、すべて含めてZIPまたはフォルダーで追加してください。ZIPは200MB、展開後も200MB・500ファイル以内。EXEはWindowsの起動補助が必要です。DLLや素材はフォルダーごと追加してください。</p></details><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="confirmPost" disabled>追加する</button></div></dialog>
+<dialog id="post" aria-labelledby="postTitle"><h2 id="postTitle">ゲームを追加</h2><p data-dialog-status role="status" class="hint"></p><label class="file">ファイルを選ぶ<span class="file-help">HTML・ZIP・PYXAPP・EXE</span><input id="postFiles" type="file" accept=".html,.htm,.zip,.pyxapp,.exe"></label><label class="file">フォルダーを選ぶ<span class="file-help">展開済みゲームをまとめて選ぶ</span><input id="postDirectory" type="file" webkitdirectory multiple></label><details class="save-location"><summary>添付ファイル（任意）</summary><label class="file">画像・PDFを選ぶ<input id="postAttachments" type="file" accept=".png,.jpeg,.jpg,.pdf" multiple></label><p class="hint">画像とPDFを各10件、1件20 MBまで。作品情報から後で変更できます。</p></details><p id="postCheck" class="notice" role="status"></p><details id="postWarnings" class="save-location" hidden><summary>未確認・外部参照を確認</summary><ul id="postWarningList"></ul></details><p id="postSummary" class="selection-summary" role="status"></p><details id="postDetails" class="save-location" hidden><summary>ファイルのくわしい情報</summary><p id="postTechnicalCheck" class="hint"></p><p class="hint">HTMLがJSや画像を別ファイルで使う場合は、すべて含めてZIPまたはフォルダーで追加してください。1ファイル2GB未満・500ファイル以内。展開量が大きいZIPはフォルダーで追加できます。EXEはWindowsの起動補助が必要です。DLLや素材はフォルダーごと追加してください。</p></details><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="confirmPost" disabled>追加する</button></div></dialog>
 <dialog id="distribution" aria-labelledby="distributionTitle">
 <h2 id="distributionTitle">資料付きでまとめて配布</h2>
 <p>ゲーム保管フォルダー全体をコピーします。画像・PDF・設定も一緒に移せます。</p>
@@ -426,7 +433,7 @@ header nav{flex-wrap:wrap}
   <div class="buttons"><button type="button" class="secondary" data-close>閉じる</button></div>
 </dialog>
 <p hidden role="status" class="notice" id="storageWarning">この端末のブラウザー保存領域が残り10MB未満です。セーブを書き出し、空き容量を確認してください。</p>
-<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button id="fullscreen" class="secondary">全画面</button><button id="reloadPlaying" type="button" class="secondary">ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品の操作</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><p id="loadStage" class="notice" role="status" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><button id="playerReact" class="secondary" type="button">♡ リアクション</button><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">添付ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
+<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button id="fullscreen" title="全画面切り替え（Alt＋Enter）" class="secondary">全画面</button><button id="reloadPlaying" type="button" class="secondary">ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品の操作</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><p id="loadStage" class="notice" role="status" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><button id="playerReact" class="secondary" type="button">♡ リアクション</button><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">添付ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
 
 <dialog id="saveBackups" class="wide-dialog" aria-labelledby="saveBackupsTitle"><h2 id="saveBackupsTitle">このPCのセーブ履歴</h2><p id="saveBackupTarget" class="notice"></p><p data-dialog-status class="hint" role="status"></p><p class="hint">本体の更新・旧版復元前のセーブを自動退避します。作品ごとに直近10件をこのPCのChrome内へ保持します。セーブを戻す時は、現在のセーブも退避してから置き換えます。本体の版は変更しません。</p><p class="hint">対象はランチャーが保存するlocalStorage相当のセーブです。Pyxel独自ファイルやゲーム固有のIndexedDBは対象外です。ブラウザーの保存データを削除すると履歴も失われます。必要な退避はJSONで書き出してください。</p><p id="saveBackupSummary" class="hint" role="status"></p><div id="saveBackupRows" class="maintenance-list"></div><button class="secondary" data-close>閉じる</button></dialog><dialog id="saveVerification" class="wide-dialog" aria-labelledby="saveVerificationTitle"><h2 id="saveVerificationTitle">保存結果を確認</h2><p class="hint">接続を復旧し、保存した保管フォルダーを指定してください。履歴と現在の設定を読み比べます。確認操作では再保存・自動上書きを行いません。未反映の場合だけ、履歴から明示的に再試行できます。</p><p data-dialog-status role="status" class="hint"></p><div id="saveVerificationResults" class="maintenance-list"></div><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="verifySettingsSaves">保存結果を確認</button></div></dialog><dialog id="inspection" class="wide-dialog" aria-labelledby="inspectionTitle"><h2 id="inspectionTitle">ライブラリ点検</h2><p class="hint">ファイルと設定を読み取って確認します。ゲームを起動したり、ファイルを変更・削除したりしません。</p><p data-dialog-status role="status" class="hint"></p><div class="buttons"><button id="inspectionFolder">フォルダーを選んで点検</button><button id="inspectionAgain" class="secondary" disabled>もう一度点検</button><button id="measureUsage" class="secondary" disabled>使用容量を確認</button><button id="cancelUsage" class="secondary" hidden>容量確認を中止</button></div><details id="usagePanel" class="form-section" hidden><summary>ゲームフォルダー別の使用容量</summary><p id="usageSummary" class="notice" role="status"></p><p class="hint">ファイルサイズの合計です。ディスクの空き容量・実際の占有領域とは異なります。ZIPは圧縮されたファイルのサイズで数えます。直接配置したゲームはフォルダー単位、ルート直下のファイルはまとめて集計します。本体の復元・更新確認に使う保存版も含みます。</p><div class="search-options"><label>表示するフォルダー<select id="usageFilter"><option value="all">すべて</option><option value="versions">保存版がある作品</option><option value="attention">未確認・一部確認の作品</option></select></label><label>並べ替え<select id="usageSort"><option value="size">容量が大きい順</option><option value="name">名前順</option></select></label></div><p id="usageResultsCount" class="hint"></p><div id="usageWarnings" class="notice" hidden></div><div id="usageRows" class="maintenance-list"></div><div class="buttons"><button id="usageMore" class="secondary" hidden>さらに表示</button><button id="exportUsage" class="secondary">結果をJSONに書き出す</button></div></details><p id="inspectionSummary" role="status" class="hint">保管フォルダーを選んでください。</p><label class="inspection-filter">表示する項目<select id="inspectionFilter"><option value="all">すべて</option><option value="missing">ファイル不足</option><option value="config">壊れた設定・初期設定</option><option value="duplicate">重複ID</option><option value="upload">投稿途中</option><option value="package">作品形式・破損</option><option value="unreadable">読み取りエラー</option><option value="limit">点検上限</option></select></label><div id="inspectionResults" class="maintenance-list"></div><button class="secondary close" data-close>閉じる</button></dialog>
 <dialog id="information" class="wide-dialog" aria-labelledby="informationTitle"><h2 id="informationTitle">ゲーム情報を保存</h2><p data-dialog-status class="hint" role="status"></p><p id="informationSummary" class="notice" role="status"></p><p id="informationHelp" class="hint"></p><div class="buttons"><button id="informationSelectAll" class="secondary">すべて選ぶ</button><button id="informationSelectNone" class="secondary">選択を解除</button></div><div id="informationRows" class="maintenance-list information-rows"></div><button id="informationMore" class="secondary" hidden>さらに表示</button><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="cancelInformation" class="secondary" hidden>処理を中止</button><button id="confirmInformationExport">選んだ情報を保存</button><button id="confirmInformationImport" hidden>選んだ情報を読み込む</button></div></dialog><dialog id="history" class="wide-dialog" aria-labelledby="historyTitle"><h2 id="historyTitle">設定履歴から復元</h2><p data-dialog-status role="status" class="hint"></p><p class="hint">各保存の直前にあった名前・タグ・画像・開発環境・概要・操作方法を確認して復元できます。履歴は保存試行の記録です。ゲーム本体とセーブは変更しません。</p><p id="historySummary" class="hint"></p><div class="history-layout"><div id="historyEntries" class="maintenance-list"></div><div id="historyPreview" class="history-preview"></div></div><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button id="restoreHistory" disabled>この設定に戻す</button></div></dialog>
@@ -544,7 +551,7 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
   const checked = new TransformStream({
     transform(chunk, controller) {
       size += chunk.length;
-      if (size > expected || size > MAX_UNPACKED) throw new Error('invalid_preview');
+      if (size > expected) throw new Error('invalid_preview');
       onChunk?.(chunk.length);
       controller.enqueue(chunk);
     },
@@ -566,7 +573,7 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
   // Offline file-backed playback reads archive ranges; in-memory previews keep their smaller cap.
-  const archiveLimit = fileBacked && archive ? MAX_UNPACKED : MAX_ZIP;
+  const archiveLimit = fileBacked && archive ? 0x7fffffff : MAX_ZIP;
   if (archive && (archive.size > archiveLimit || archive.size < 22)) throw new Error('invalid_preview');
   const ranged = fileBacked && archive && archive.size >= 1024 * 1024;
   const data = ranged ? null : new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
@@ -592,7 +599,7 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
   if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
   if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
-  if (centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  if (centralSize > count * (46 + 3 * 65535) || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
   const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
     : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
   signal?.throwIfAborted();
@@ -612,7 +619,9 @@ async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,concurren
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
     total += size;
-    if (total > MAX_UNPACKED) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開後サイズが200MBを超えています。大きな素材を縮小して書き出してください。');
+    // File-backed assets stream to Blobs. Bound extreme expansion and text allocations.
+    const budget = fileBacked && archive ? Math.max(MAX_UNPACKED, Math.min(0xffffffff, length * 100)) : MAX_UNPACKED;
+    if (total > budget || (size > MAX_UNPACKED && /\.(html?|css)$/i.test(name))) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開量が安全に処理できる範囲を超えました。展開したフォルダーから開いてください。');
     if (local + 30 > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, local, packed });
@@ -887,7 +896,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.74';
+const LAUNCHER_VERSION = '0.27.75';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -971,7 +980,7 @@ function record(value,path,tools){
   if(value.version===null){if(value.entry!==path.split('/').slice(1).join('/'))throw new Error('元の本体の保存先が一致しません。');return value;}
   if(!uuid.test(value.version)||!Array.isArray(value.files)||!value.files.length||value.files.length>500)throw new Error('本体更新の記録を確認してください。');
   let bytes=0;const names=new Set();for(const file of value.files){tools.safePath(file.path);if(names.has(file.path.toLowerCase())||!Number.isSafeInteger(file.size)||file.size<0||!/^[0-9a-f]{64}$/.test(file.sha256))throw new Error('本体更新のファイル記録が不正です。');names.add(file.path.toLowerCase());bytes+=file.size;}
-  if(bytes>200*1024*1024||!value.files.some(f=>f.path===value.entry))throw new Error('本体更新の容量・起動ファイルを確認してください。');return value;
+  if(!Number.isSafeInteger(bytes)||!value.files.some(f=>f.path===value.entry))throw new Error('本体更新の容量・起動ファイルを確認してください。');return value;
 }
 function parseSelector(text,path,id,tools){
   const value=JSON.parse(text);if(value.schema!==1||value.gamePath!==path||!/^[0-9a-f]{32}$/.test(value.gameId)||id&&value.gameId!==id||!uuid.test(value.revision))throw new Error('本体更新の作品ID・保存先が一致しません。');
@@ -1073,7 +1082,7 @@ function nativeLayout(paths) {
   return {kind:'exe',root:'',entry:main[0]};
 }
 async function validateExe(file) {
-  if(!file||file.size<88||file.size>200*1024*1024)throw new Error('EXEは200MB以内のWindowsゲームを選んでください。');
+  if(!file||file.size<88||file.size>2147483647)throw new Error('EXEは2GB未満のWindowsゲームを選んでください。');
   const header=new DataView(await file.slice(0,64).arrayBuffer());
   if(header.byteLength!==64||header.getUint16(0,true)!==0x5a4d)throw new Error('WindowsのEXEファイルを確認してください。');
   const offset=header.getUint32(60,true);
@@ -1129,7 +1138,7 @@ async function nativeFolder(connection,version,signal,{onPendingChange}={}) {
     if(kind==='file'){
       let readLimit=null;
       Object.assign(result,{
-        getFileInfo:async()=>{const info=await request('stat',path);if(info.kind!=='file'||!Number.isSafeInteger(info.size)||info.size<0||info.size>200*1024*1024)throw new Error('ファイルは200MB以内にしてください。');readLimit=info.size;return {size:info.size};},
+        getFileInfo:async()=>{const info=await request('stat',path);if(info.kind!=='file'||!Number.isSafeInteger(info.size)||info.size<0||info.size>2147483647)throw new Error('1ファイル2GB未満であることを確認してください。');readLimit=info.size;return {size:info.size};},
         getFile:async()=>new File([await request('read',path,true,readLimit)],name),createWritable:async()=>deny()
       });
     }
@@ -1601,12 +1610,13 @@ async function readTree(folder, preloaded = new Map(), {fileBacked = false,signa
       if(++visited>10000)throw new Error('フォルダー内の項目が多すぎます。書き出したゲームだけを選んでください。');
       if (entry.name.startsWith('.') || entry.name === '__MACOSX') continue;
       const path = prefix + entry.name;
+      if (entry.kind==='directory' && entry.name.startsWith('GAME-PORTAL-backup-')) continue;
       if (otherGames?.has(path) && !preloaded.has(path)) continue;
       safePath(path);
       if (entry.kind === 'directory') await walk(entry, path + '/', depth + 1);
       else {
-        if (/\.(zip|pyxapp|exe)$/i.test(path) || isGamePortalSidecar(entry.name) || /^GAME-PORTAL\.html$/i.test(entry.name)) continue;
-        if (entries.length >= MAX_FILES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+        if (/\.(zip|pyxapp|exe)$/i.test(path) || isGamePortalSidecar(entry.name) || isLauncherEntry(entry.name)) continue;
+        if (entries.length >= MAX_FILES) throw Object.assign(new Error('ゲーム素材が500ファイルを超えています。作品ごとにフォルダーを分けてください。'),{code:'UPLOAD_LIMIT'});
         entries.push({path, entry});
       }
     }
@@ -1617,14 +1627,14 @@ async function readTree(folder, preloaded = new Map(), {fileBacked = false,signa
   // Native reads copy data over the bridge. Reserve the whole game before any
   // resource bodies are fetched; ordinary browser File snapshots remain lazy.
   if(entries.some(({entry})=>typeof entry.getFileInfo==='function')){
-    let reserved=0,index=0,failed;
+    let index=0,failed;
     await Promise.all(Array.from({length:Math.min(limit,entries.length)},async()=>{
       while(!failed&&!signal?.aborted&&index<entries.length){
         const {path,entry}=entries[index++];
         try{const ready=preloaded.get(path),size=ready?ready.byteLength:typeof entry.getFileInfo==='function'?(await read(()=>entry.getFileInfo())).size:0;
-          if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');reserved+=size;
+          if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');
           if(!ready && size>=16*1024*1024)largeNativeFiles++;
-          if(reserved>MAX_BYTES)throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+          if(size>0x7fffffff)throw new Error('起動補助で扱えるサイズは1ファイル2GB未満です。');
         }catch(error){failed ||= error;}
       }
     }));
@@ -1639,7 +1649,7 @@ async function readTree(folder, preloaded = new Map(), {fileBacked = false,signa
       try {
         const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
         bytes += ready ? ready.byteLength : file.size;
-        if (bytes > MAX_BYTES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+        if (!fileBacked && bytes > MAX_BYTES) throw new Error('メモリ内のプレビューは200MB以内にしてください。');
         // Keep large assets file-backed. Only HTML/CSS need rewriting as text.
         // File snapshots are acquired anew for every launch, never cached.
         contents[index] = ready || (fileBacked && !/\.(?:html?|css)$/i.test(path) ? file : new Uint8Array(await read(()=>file.arrayBuffer())));
@@ -1654,9 +1664,10 @@ async function postGame(root, files, packageTools, onProgress = () => {}, option
   await checkCompatibility(root);
   files = [...files];
   onProgress({phase:'validate',current:0,total:files.length});
-  if (!files.length || files.length > MAX_FILES || files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) throw new Error('投稿は500ファイル・200MB以内にしてください。');
+  if (!files.length || files.length > MAX_FILES) throw new Error('投稿は500ファイル以内にしてください。');
+  if (files.some(file=>!Number.isSafeInteger(file.size)||file.size<0||file.size>0x7fffffff)) throw new Error('1ファイル2GB未満の作品を選んでください。');
   const single = files.length === 1 && !files[0].webkitRelativePath;
-  if(single&&!/\.(exe|zip)$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('単体ファイルは50MB以内にしてください。');
+  if(single&&/\.pyxapp$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('PYXAPPは50MB以内にしてください。');
   if (single && !/\.(html?|zip|pyxapp|exe)$/i.test(files[0].name)) throw new Error('HTML・ZIP・PYXAPP・EXEを選択してください。');
   const paths = uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0],root:''}:null:nativeLayout(paths);
@@ -2065,7 +2076,7 @@ async function checkUpload(input, library, preview, localResources, {signal,onBy
   const files=[...input], bytes=files.reduce((n,f)=>n+f.size,0);
   if(!files.length)throw uploadError('UPLOAD_LIMIT','ゲームファイルを選んでください。');
   if(files.length>500)throw uploadError('UPLOAD_LIMIT','選択中は'+files.length+'件です。500ファイル以内にしてください。');
-  if(bytes>200*1024*1024)throw uploadError('UPLOAD_LIMIT','選択中は'+Math.ceil(bytes/1024/1024)+'MBです。200MB以内にしてください。');
+  if(files.some(f=>!Number.isSafeInteger(f.size)||f.size<0||f.size>0x7fffffff))throw uploadError('UPLOAD_LIMIT','1ファイル2GB未満の作品を選んでください。');
   const single=files.length===1&&!files[0].webkitRelativePath;
   const paths=library.uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0]}:null:nativeLayout(paths);
@@ -2073,7 +2084,7 @@ async function checkUpload(input, library, preview, localResources, {signal,onBy
   let contents,entry,expandedBytes=bytes;
   if(single){
     const file=files[0];if(!/\.(html?|zip|pyxapp)$/i.test(file.name))throw uploadError('UPLOAD_TYPE','HTML・ZIP・PYXAPPを選択してください。');
-    if(!/\.zip$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
+    if(/\.pyxapp$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
     if(/\.pyxapp$/i.test(file.name)){library.validatePyxapp(await file.arrayBuffer());return{entry:file.name,bytes,expandedBytes:null,count:1,missing:[],external:[],unverified:['PYXAPPの起動情報・構造を確認しました。Pythonの依存とゲーム内動作は実行確認が必要です。'],checkedFiles:0};}
     if(/\.zip$/i.test(file.name)){
       try{contents=await preview.unpackPrivateZip(file,undefined,{fileBacked:true,concurrency:2,signal,onBytes});}
@@ -3433,6 +3444,28 @@ function confirmDelivery(port) {
 }
 function installGameControls(port) {
   const held = new Map();
+  // Some runtimes catch the context exception and display their own error page.
+  // Check only short error text. Never request another GPU context for a probe.
+  let reported=false;
+  function checkGraphicsError(message) {
+    if (!reported && /could not get webgl context|failed to create (?:a )?webgl2? context|webgl 2\.0 is not supported/i.test(String(message).slice(0,2048))) {
+      reported=true;
+      port.postMessage({type:'webgl-failed'});
+    }
+  }
+  window.addEventListener('error', event=>checkGraphicsError(event.message));
+  window.addEventListener('unhandledrejection', event=>checkGraphicsError(event.reason?.message));
+  function checkErrorPage() {
+    if (reported || !document.body) return;
+    const nodes=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for(let i=0;i<80;i++){
+      const node=nodes.nextNode();
+      if(!node)break;
+      if(!node.parentElement?.closest('script,style,template,noscript,[hidden]') && node.length<4096 && /webgl/i.test(node.data) && node.parentElement?.getClientRects().length) checkGraphicsError(node.data);
+    }
+  }
+  window.addEventListener('load',()=>{ for(const ms of [250,1500,5000])setTimeout(checkErrorPage,ms); },{once:true});
+  window.addEventListener('webglcontextcreationerror',()=>setTimeout(checkErrorPage,500),{capture:true,once:true});
   function releaseInput() {
     for (const {target, key, code, keyCode} of held.values()) {
       const up = new KeyboardEvent('keyup',{key, code, bubbles:true});
@@ -3444,6 +3477,15 @@ function installGameControls(port) {
   }
   window.addEventListener('keydown',event=>{
     if (!event.isTrusted) return;
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing && event.key === 'Enter') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) {
+        releaseInput();
+        port.postMessage({type:'toggle-fullscreen'});
+      }
+      return;
+    }
     if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -5019,12 +5061,29 @@ async function render() {
     const type = document.createElement('p'); type.className = 'type'; type.textContent = game.developmentEnvironment || (game.kind === 'pyxapp' ? 'Pyxel' : game.kind === 'exe' ? 'Windowsゲーム' : 'Webゲーム');
     const tags = document.createElement('div'); tags.className = 'tags';
     for(const tag of game.tags)tags.append(gameTagButton(tag));tags.hidden=!game.tags.length;
-    const playCurrent=()=>{const current=games.find(item=>item.path===game.path&&item.id===game.id);if(current)return action(()=>playGame(current),false,true);};
+    const playCurrent=(event)=>{
+      const current=games.find(item=>item.path===game.path&&item.id===game.id);
+      if(!current)return;
+      const direct=event?.isTrusted && (event.currentTarget===open || event.currentTarget===thumb)
+        && current.kind==='exe' && game.kind==='exe' && nativeBridge && !/Mac/i.test(navigator.platform);
+      return action(async()=>{
+        await playGame(current);
+        if (direct && openedGame===current && !current.settingsError && !syncPaused &&
+            !playerRequest && $('#player').open && !closingPlayer) await launchOpenedNative();
+      },false,true);
+    };
     if(game.tags.length){const more=document.createElement('button');more.type='button';more.className='tag game-tags-more';more.textContent='＋'+game.tags.length;more.setAttribute('aria-label','すべてのタグをゲーム情報で見る');more.onclick=playCurrent;tags.append(more);}
-    const open=document.createElement('a');open.href='#player';open.className='game-title-link';const titleText=document.createElement('span');titleText.className='game-title-text';titleText.textContent=game.title;open.append(titleText);open.onclick=event=>{event.preventDefault();playCurrent();};title.replaceChildren(open);
+    const open=document.createElement('a');open.href='#player';open.className='game-title-link';const titleText=document.createElement('span');titleText.className='game-title-text';titleText.textContent=game.title;open.append(titleText);open.onclick=event=>{event.preventDefault();playCurrent(event);};title.replaceChildren(open);
     const thumb=document.createElement('a');thumb.href='#player';thumb.className='game-thumb-link';thumb.tabIndex=-1;thumb.setAttribute('aria-label',game.title+'の画面を開く');thumb.onclick=open.onclick;thumb.append(cover);
     const favorite=document.createElement('button');favorite.type='button';favorite.className='secondary favorite-button';favorite.dataset.gameId=game.id||'';favorite.dataset.gamePath=game.path;updateFavoriteButton(favorite,game);favorite.onclick=event=>{event.stopPropagation();toggleFavorite(favorite,game);};
-    body.append(type,title,tags);
+    if (launcherEdition === 'player') body.append(type);
+    else {
+      const formats = document.createElement('div');
+      formats.className = 'game-formats';
+      formats.append(gameFormatBadge(game),type);
+      body.append(formats);
+    }
+    body.append(title,tags);
     if(game.description){const summary=document.createElement('p');summary.className='game-summary';summary.textContent=game.description.slice(0,100)+(game.description.length>100?'…':'');body.append(summary);}
     if(game.settingsError){const warning=document.createElement('p');warning.className='hint';warning.textContent='設定の確認が必要です：'+game.settingsError;body.append(warning);}
     const actions=document.createElement('div');actions.className='card-reactions';
@@ -5061,6 +5120,7 @@ function editGame(game) {
   importedInformationThumbnail=undefined;informationImageRevision=0;$('#gameInformationNotice').textContent='';
   autoEnvironmentTag=game.tags.includes(game.developmentEnvironment)?game.developmentEnvironment:'';
   $('#newTag').value='';$('#newTagStatus').textContent='';
+  showGameFormat($('#editHeading'),game);
   editing = game; $('#editEnvironment').value = game.developmentEnvironment; $('#editSettingsPath').textContent = game.path + '.gameportal.json'; $('#editTitle').value = game.title; $('#editTags').value = game.tags.join(', '); $('#editImage').value = ''; $('#clearImage').checked = false; renderTagChoices(); $('#edit').showModal();
   $('#editAuthor').value=game.author || '';$('#editGroup').value=game.group || '';
   $('#editDescription').value=game.description || '';$('#editInstructions').value=game.instructions || '';
@@ -5074,14 +5134,31 @@ function editGame(game) {
   imageProcessing=false;imageError='';$('#editImage').setCustomValidity('');$('#imageStatus').textContent='';
   if(!busy)writeControls();
 }
+function gameFormatBadge(game) {
+  const badge = document.createElement('span');
+  badge.className = 'game-format';
+  badge.dataset.format = game.kind;
+  badge.textContent = ({exe:'EXE',html:'HTML',zip:'HTML（ZIP）',pyxapp:'PYXAPP'})[game.kind] || '形式不明';
+  badge.title = 'ゲーム形式：' + badge.textContent;
+  return badge;
+}
+
+function showGameFormat(anchor, game) {
+  if (launcherEdition === 'player') return;
+  const previous = anchor.previousElementSibling;
+  if (previous?.classList.contains('game-format')) previous.remove();
+  anchor.before(gameFormatBadge(game));
+}
+
 function updatePlayerInfo(){
   if(!openedGame)return;
   const latest=games.find(g=>g.path===openedGame.path&&g.id===openedGame.id);if(latest)openedGame=latest;
   const native=openedGame.kind==='exe',mac=/Mac/i.test(navigator.platform);
   $('#nativeLaunch').hidden=!native;$('#nativeLaunch').disabled=busy||mac||!nativeBridge||!!openedGame.settingsError||syncPaused;
-  $('#nativeReason').hidden=!native;$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'Windowsの別ウィンドウで起動します。信頼できるゲームだけ実行してください。セーブはゲーム自身が管理します。':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
+  $('#nativeReason').hidden=!native||(!mac&&!!nativeBridge);$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
   $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
+  showGameFormat($('#playerEnvironment'),openedGame);
   $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
   const credits = [openedGame.author, openedGame.group].filter(Boolean);
   $('#playerCredits').hidden = !credits.length;
@@ -5098,7 +5175,7 @@ function updatePlayerInfo(){
   $('#editPlaying').hidden=!editingEnabled;$('#captureButton').hidden=!editingEnabled||native;$('#captureReason').hidden=!editingEnabled||native;$('#editPlayingReason').hidden=!editingEnabled;
   $('#editPlayingReason').textContent=openedGame.settingsError?'設定の確認が必要です。「ライブラリ点検」を確認してください。':!editingEnabled?'編集するには「設定」で追加・編集を有効にしてください。':'';
   $('#updatePlaying').hidden=!editingEnabled||native;$('#updatePlayingReason').hidden=!editingEnabled||native;
-  $('#updatePlayingReason').textContent=!updateTools.canUpdateGame(openedGame)?'本体更新は「投稿」で追加した作品に対応しています。':openedGame.contentPending?'前回の本体更新の結果が未確認です。「本体を更新」から確認してください。':openedGame.contentWarning||'';
+  $('#updatePlayingReason').textContent=!updateTools.canUpdateGame(openedGame)?'直接配置した作品は保管フォルダー内で差し替え、一覧を更新してください。':openedGame.contentPending?'前回の本体更新の結果が未確認です。「本体を更新」から確認してください。':openedGame.contentWarning||'';
 }
 let tagControls = [], autoEnvironmentTag='';
 function addEnvironmentTag(){
@@ -5447,12 +5524,12 @@ async function loadGame(game,task) {
   const unlock=session.release,loadController=task.controller;let loading=true,releaseRequested=false;
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
-    const entryLimit=game.kind==='pyxapp'?50:200;
+    const entryLimit=game.kind==='pyxapp'?50:2048;
     const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
-    if(entryInfo && entryInfo.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if(entryInfo && entryInfo.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
-    if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
     loadingStage(task,'起動ファイルを取得中',false);
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
@@ -5480,9 +5557,12 @@ async function loadGame(game,task) {
         async signal=>{
           if(game.kind!=='zip'){
             loadingStage(task,'作品フォルダーの素材を確認中');
-            // Keep registered sibling HTML games out of the current asset set.
+            // A library root can also contain separate exported games.
             const otherGames = new Set();
             for (const sibling of games) {
+              if (game.folder === root && sibling.path.includes('/') && sibling.path.split('/')[0].startsWith('game-') && updateTools.canUpdateGame(sibling)) {
+                otherGames.add(sibling.path.split('/')[0]);
+              }
               if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
                   sibling.entry !== game.entry) otherGames.add(sibling.entry);
             }
@@ -5542,6 +5622,19 @@ async function loadGame(game,task) {
     markPlaying(session);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='webgl-failed' && !playerRequest) {
+        $('#playerStatus').textContent='WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。（エラー番号 GP-4003）';
+        $('#retryPlaying').hidden=false;
+        $('#loadStage').hidden=true;
+        if (gameLoading===task) { gameLoading=null;updateGameLoadControls(); }
+        playerFailed=true;
+        revealFrame();
+        return;
+      }
+      if(message?.type==='toggle-fullscreen') {
+        if (!navigator.userActivation || navigator.userActivation.isActive) void toggleGameFullscreen();
+        return;
+      }
       if(message?.type==='return-list' && !playerRequest && !document.querySelector('dialog[open]:not(#player)')) {
         void closePlayer();
         return;
@@ -5599,14 +5692,15 @@ $('#restartWithoutSave').onclick=()=>{
   if(!activePlay?.supportsSave||!stopGame||$('#restartWithoutSave').disabled)return;
   requestPlayerOperation('reload',!activePlay.temporary);return runPlayerReloads();
 };
-$('#nativeLaunch').onclick=()=>action(async()=>{
+$('#nativeLaunch').onclick=()=>action(launchOpenedNative,false,true);
+async function launchOpenedNative(){
   await requireLibraryConnection();if(openedGame?.kind!=='exe'||openedGame.settingsError)throw new Error('ゲームの設定を確認してください。');
   const launchedGame=openedGame,launchedLibrary=localLibrary;
   await checkLaunchSettings(launchedGame);
   if (openedGame !== launchedGame || localLibrary !== launchedLibrary || playerRequest) return;
   try{await nativeTools.launchNative(nativeBridge,launchedLibrary,launchedGame,compatibilityTools.LAUNCHER_VERSION);$('#playerStatus').textContent='Windowsの別ウィンドウで起動しました。';void changeGameView(launchedGame,{played:true},launchedLibrary).catch(error=>reportError(error));}
   catch(error){$('#playerStatus').textContent='EXEを起動できませんでした。起動補助とWindowsのアクセス許可を確認してください：'+error.message;throw new Error($('#playerStatus').textContent,{cause:error});}
-},false,true);
+}
 const helpTopics=[...document.querySelectorAll('.help-index [data-help-topic]')];
 function markHelpTopic(id){for(const button of helpTopics){if(button.dataset.helpTopic===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');}}
 function resetHelp(){ $('#helpContent').scrollTop=0;$('.help-index').scrollTop=0;$('.help-index').scrollLeft=0;markHelpTopic('helpSetup'); }
@@ -6293,10 +6387,26 @@ for (const [dialog, opener] of [
     }
   }).observe(dialog, {attributes:true, attributeFilter:['open']});
 }
-$('#fullscreen').onclick = async () => {
+$('#fullscreen').title='全画面切り替え（Alt＋Enter）';
+$('#fullscreen').setAttribute('aria-keyshortcuts','Alt+Enter');
+$('#fullscreen').onclick = toggleGameFullscreen;
+window.addEventListener('keydown', event => {
+  if (!event.isTrusted || event.isComposing || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.key !== 'Enter' || !$('#player').open || !activePlay || document.querySelector('dialog[open]:not(#player)')) return;
+  event.preventDefault();
+  if (!event.repeat) void toggleGameFullscreen();
+}, true);
+async function toggleGameFullscreen() {
+  if (!activePlay || playerRequest || !$('#player').open || $('#frame').hidden ||
+      document.querySelector('dialog[open]:not(#player)')) return;
   const frame = $('#frame');
   frame.focus({preventScroll:true});
   try {
+    const current = document.fullscreenElement || document.webkitFullscreenElement;
+    if (current === frame) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
     const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
     if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
     await request.call(frame);
