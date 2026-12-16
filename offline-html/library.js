@@ -306,10 +306,36 @@ function incompleteLibrary() {
   return new Error('作成途中のフォルダーです。コピー完了後の「library」を選び直してください。');
 }
 
-export async function checkLibraryRoot(folder) {
-  if (/^GAME-PORTAL-backup-(?:class-)?\d{4}-\d{2}-\d{2}-[a-f0-9-]{36}$/i.test(folder.name)) {
-    throw new Error('配布・バックアップの親フォルダーです。中の「library」を選んでください。');
+function backupContainerError() {
+  return new Error('配布・バックアップの親フォルダーです。中の「library」を選んでください。');
+}
+
+// A renamed package retains its manifest. Ordinary game assets may also
+// be named complete.json, so require the package layout and record format.
+async function isBackupContainer(folder) {
+  let file;
+  try {
+    const handle = await folder.getFileHandle('complete.json');
+    await folder.getDirectoryHandle('library');
+    file = await handle.getFile();
+  } catch (error) {
+    if (['NotFoundError','TypeMismatchError'].includes(error.name)) return false;
+    throw error;
   }
+  if (file.size > 4096) return false;
+  const text = await file.text();
+  let data;
+  try { data = JSON.parse(text); } catch { return false; }
+  return data?.schema === 1 && /^[a-f0-9]{32}$/.test(data.libraryId) &&
+    Number.isSafeInteger(data.files) && Number.isSafeInteger(data.bytes) &&
+    Number.isFinite(Date.parse(data.createdAt));
+}
+
+export async function checkLibraryRoot(folder, inspectManifest=true) {
+  if (/^GAME-PORTAL-backup-(?:class-)?\d{4}-\d{2}-\d{2}-[a-f0-9-]{36}$/i.test(folder.name)) {
+    throw backupContainerError();
+  }
+  if (inspectManifest && await isBackupContainer(folder)) throw backupContainerError();
   try { await folder.getFileHandle('.gameportal-uploading'); }
   catch (error) { if (error.name === 'NotFoundError') return; throw error; }
   throw incompleteLibrary();
@@ -343,9 +369,15 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
   }
   async function walk(folder, prefix = '', depth = 0) {
     signal?.throwIfAborted();
-    if (!depth) await read(()=>checkLibraryRoot(folder));
+    if (!depth) await read(()=>checkLibraryRoot(folder, false));
     else try { await read(()=>folder.getFileHandle('.gameportal-uploading')); return; } catch (error) { if (error.name !== 'NotFoundError') throw error; }
     const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') { if (!depth) throw incompleteLibrary(); return; } if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
+    if (entries.some(e => e.kind === 'file' && e.name === 'complete.json') &&
+        entries.some(e => e.kind === 'directory' && e.name === 'library') &&
+        await read(() => isBackupContainer(folder))) {
+      if (!depth) throw backupContainerError();
+      return;
+    }
     const html = entries.filter(e => e.kind === 'file' && /\.html?$/i.test(e.name));
     let native=null;try{native=nativeLayout(entries.filter(e=>e.kind==='file').map(e=>e.name));}catch{}
     const entry = native ? entries.find(e=>e.name===native.entry) : html.find(e => /^index\.html?$/i.test(e.name)) || (html.length === 1 ? html[0] : null);

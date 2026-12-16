@@ -119,6 +119,10 @@ try {
       return await (await library.getFile(result,'Game.html')).text();
     }
   });
+  await page.evaluate(()=>{window.showDirectoryPicker = async ()=>(await navigator.storage.getDirectory()).getDirectoryHandle('other-backup',{create:true});});
+  await page.locator('#chooseBackupDestination').click();
+  await expect(page.locator('#backupDestination')).toHaveText('other-backup');
+  await expect(page.locator('#backupProgress')).toBeEmpty();
   await page.locator('#libraryBackup [data-close]').click();
   await page.locator('#distributeLibrary').click();
   await page.locator('#makeDistribution').click();

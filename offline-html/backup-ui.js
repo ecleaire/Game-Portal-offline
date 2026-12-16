@@ -155,6 +155,7 @@ $('#libraryBackupButton').onclick = async () => {
     reportError(new Error('先にゲームの保管フォルダーに接続してください。'));
     return;
   }
+  backupProgress.textContent = '';
   await readBackupPreference();
   if (!backupFolderSelected()) backupSchedule.checked = false;
   updateBackupControls();
@@ -171,6 +172,7 @@ $('#chooseBackupDestination').onclick = async () => {
       backupSchedule.checked = false;
       nextBackupTime = 0;
     }
+    backupProgress.textContent = '';
     backupTarget = {source, libraryId, destination};
     updateBackupControls();
     await storeBackupPreference();

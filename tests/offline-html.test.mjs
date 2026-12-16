@@ -1241,6 +1241,16 @@ test('copy container and interrupted library cannot become new roots; valid copi
   assert(!container.folders.has('.gameportal'));
   await assert.rejects(scan(container.root,{games:{}}),/library/);
   await assert.rejects(library.getFile(copy.root,'nested/.gameportal/shared-saves/data.json'));
+  container.root.name = 'Classroom';
+  await assert.rejects(scan(container.root,{games:{}}),/親フォルダー/);
+  await assert.rejects(ensureLibraryId(container.root),/親フォルダー/);
+  assert(!container.folders.has('.gameportal'));
+  target.files.set('Only.html','ordinary');
+  assert.deepEqual((await scan(target.root,{games:{}})).map(game=>game.path),['Only.html']);
+  const ordinary=memoryFolder();
+  ordinary.files.set('complete.json','{"level":1}');
+  await ordinary.root.getDirectoryHandle('library',{create:true});
+  await ensureLibraryId(ordinary.root);
   copy.files.set('.gameportal-uploading','pending');
   await assert.rejects(scan(copy.root,{games:{}}),/作成途中/);
   await assert.rejects(ensureLibraryId(copy.root),/作成途中/);
