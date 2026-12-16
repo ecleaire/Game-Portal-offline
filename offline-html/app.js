@@ -1583,7 +1583,7 @@ function runPlayerReloads(){
   return playerReloadWorker;
 }
 function reloadPlayer(){
-  if(!openedGame||openedGame.kind==='exe')return;
+  if(!openedGame||openedGame.kind==='exe' && $('#retryPlaying').hidden)return;
   requestPlayerOperation('reload');return runPlayerReloads();
 }
 async function playGame(game,{refreshFirst=false,temporary=false}={}){
@@ -1593,7 +1593,20 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
-  try{if(refreshFirst){await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal,restarting:game}),task.controller.signal);task.controller.signal.throwIfAborted();const latest=games.find(item=>item.id===game.id&&item.path===game.path);if(!latest)throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');game=latest;}await loadGame(game,task);}
+  try {
+    if (refreshFirst) {
+      await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal,restarting:game}),task.controller.signal);
+      task.controller.signal.throwIfAborted();
+      const latest=games.find(item=>item.id===game.id&&item.path===game.path);
+      if (!latest) throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');
+      if (game.settingsText != null && latest.settingsText == null && !latest.settingsError) {
+        openedGame = game;
+        throw missingLaunchSettings();
+      }
+      game=latest;
+    }
+    await loadGame(game,task);
+  }
   catch(error){
     if(task.cancelled)return;
     if(gameLoading===task)$('#loadStage').hidden=true;
@@ -1605,6 +1618,19 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   }
   finally{if(gameLoading===task&&!stopGame){gameLoading=null;updateGameLoadControls();}}
 }
+function missingLaunchSettings() {
+  return new Error('作品設定が見つかりません。設定ファイルの復元後に起動を再試行してください。');
+}
+
+async function checkLaunchSettings(game) {
+  const current = await library.loadGameSettings(root,game.path);
+  if (game.settingsText != null && !current.data) {
+    throw missingLaunchSettings();
+  }
+  if (current.data?.id && current.data.id !== game.id) throw new Error('作品のIDが変更されています。一覧を更新してください。');
+  if (current.data?.deletedAt) throw new Error('この作品は削除されています。一覧を更新してください。');
+}
+
 async function loadGame(game,task) {
   $("#playerMoreTools").open=false;
   const read=operation=>readTasks.readWithSignal(operation,task.controller.signal);
@@ -1624,11 +1650,12 @@ async function loadGame(game,task) {
   }
   if(!localLibrary||game.settingsError){
     if(!await flushSave()||playRevision!==requested)return;stopPlayer(true);openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;$('#player').showModal();updatePlayerInfo();
-    $('#playerStatus').textContent=game.settingsError||'フォルダーに再接続してください。';return;
+    $('#loadStage').hidden=true;
+    $('#playerStatus').textContent=numberedMessage(new Error(game.settingsError||'フォルダーに再接続してください。'));
+    $('#retryPlaying').hidden=false;
+    return;
   }
-  const currentSettings = await read(() => library.loadGameSettings(root,game.path));
-  if (currentSettings.data?.id && currentSettings.data.id !== game.id) throw new Error('作品のIDが変更されています。一覧を更新してください。');
-  if (currentSettings.data?.deletedAt) throw new Error('この作品は削除されています。一覧を更新してください。');
+  await read(() => checkLaunchSettings(game));
   if (!await flushSave()||playRevision!==requested) return; stopPlayer(true);const launch=playRevision;
   if(game.kind==='exe'){
     $('#loadStage').hidden=true;
@@ -1797,6 +1824,8 @@ $('#restartWithoutSave').onclick=()=>{
 $('#nativeLaunch').onclick=()=>action(async()=>{
   await requireLibraryConnection();if(openedGame?.kind!=='exe'||openedGame.settingsError)throw new Error('ゲームの設定を確認してください。');
   const launchedGame=openedGame,launchedLibrary=localLibrary;
+  await checkLaunchSettings(launchedGame);
+  if (openedGame !== launchedGame || localLibrary !== launchedLibrary || playerRequest) return;
   try{await nativeTools.launchNative(nativeBridge,launchedLibrary,launchedGame,compatibilityTools.LAUNCHER_VERSION);$('#playerStatus').textContent='Windowsの別ウィンドウで起動しました。';void changeGameView(launchedGame,{played:true},launchedLibrary).catch(error=>reportError(error));}
   catch(error){$('#playerStatus').textContent='EXEを起動できませんでした。起動補助とWindowsのアクセス許可を確認してください：'+error.message;throw new Error($('#playerStatus').textContent,{cause:error});}
 },false,true);
