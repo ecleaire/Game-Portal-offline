@@ -317,7 +317,6 @@ html[data-edition="player"] #filterDetails[open]{grid-column:1/-1}
 html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-column:2/-1}
 .player-library-options{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
 .player-library-options label{display:grid;gap:6px}
-html[data-edition="player"] #player:not(.wide-play) #focusPlay{border:none;color:var(--muted);background:transparent}
 @media(max-width:760px){
  html[data-edition="player"] #filters:not([hidden]){grid-template-columns:minmax(0,1fr) auto;gap:8px}
  html[data-edition="player"] #filters .search-row,html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-column:1/-1;grid-row:1}
@@ -5478,7 +5477,7 @@ function resumePendingFolderRead(){
 window.addEventListener('online',resumePendingFolderRead);
 document.addEventListener('visibilitychange',resumePendingFolderRead);
 function setPlayLayout(){
-  const available=htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
+  const available=launcherEdition!=='player'&&htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
   const wide=available&&widePlay;
   $('#focusPlay').hidden=!available;
   $('#focusPlay').textContent=wide?'詳細に戻す':'画面を広げる';

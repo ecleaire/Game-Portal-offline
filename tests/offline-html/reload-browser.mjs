@@ -23,7 +23,13 @@ try{
   await page.evaluate(()=>reportError(new Error('DO_NOT_EXPORT private-folder')));
   const download=page.waitForEvent('download');await page.locator('#exportDiagnostics').click();
   const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
-  await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);await page.locator('#randomGame').click();
+  await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);if(edition==='player')await page.locator('#filterDetails summary').click();
+  await page.locator('#randomGame').click();
+  if(edition==='player'){
+    await expect(page.locator('#focusPlay')).toBeHidden();
+    await expect(page.locator('#player')).not.toHaveClass(/wide-play/);
+    await expect(page.locator('#fullscreen')).toBeVisible();
+  }
   const body=page.frameLocator('#frame').locator('body'),reload=page.getByRole('button',{name:'ゲームを再起動',exact:true});await expect(body.locator('h1')).toHaveText('Original');await expect(reload).toBeEnabled();
   assert.equal(await reload.evaluate(b=>b.previousElementSibling.id),'fullscreen');await expect(page.locator('#frame')).toHaveCSS('opacity','1');
   await expect(page.locator('#frame')).toHaveCSS('pointer-events','auto');

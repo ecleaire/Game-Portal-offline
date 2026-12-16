@@ -1616,7 +1616,7 @@ function resumePendingFolderRead(){
 window.addEventListener('online',resumePendingFolderRead);
 document.addEventListener('visibilitychange',resumePendingFolderRead);
 function setPlayLayout(){
-  const available=htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
+  const available=launcherEdition!=='player'&&htmlLauncher&&!!openedGame&&openedGame.kind!=='exe';
   const wide=available&&widePlay;
   $('#focusPlay').hidden=!available;
   $('#focusPlay').textContent=wide?'詳細に戻す':'画面を広げる';
