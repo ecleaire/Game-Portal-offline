@@ -322,3 +322,30 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
  html[data-edition="player"] #libraryView{max-width:100%}
  html[data-edition="player"] #libraryViewTools label{min-width:0}
 }
+
+/* Settings shortcuts keep the existing sections accessible by scrolling too. */
+#settings{max-width:700px;scroll-padding-top:136px}
+#settings .settings-heading{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding-block:12px}
+#settings .settings-heading:has(#appVersion){grid-template-columns:auto 1fr auto}
+#settings #appVersion{justify-self:start}
+.settings-nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:var(--bg);border-radius:12px;padding:4px}
+#settings .settings-nav button{background:transparent;color:var(--muted);border:1px solid transparent;min-height:42px;padding:6px 2px;font-size:.94rem}
+#settings .settings-nav button:hover{color:var(--text);border-color:var(--line)}
+#settings .settings-nav button[aria-current]{background:var(--accent-fill,var(--accent));color:var(--accent-ink,#102d24)}
+#settings .settings-card h3{font-size:1.1rem;color:var(--text);font-weight:700}
+#settings .settings-detail summary{font-size:1rem;color:var(--text);padding:6px 0}
+#settings #libraryMaintenanceActions{display:flex;flex-wrap:wrap;gap:8px;margin-block:14px}
+#settings #libraryMaintenanceActions[hidden]{display:none}
+#settings .settings-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:480px){
+ #settings .settings-nav{gap:2px;padding:2px}
+ #settings .settings-nav button{font-size:.85rem;padding-inline:0}
+ #settings .settings-folder-actions button{flex:1 1 100%}
+}
+@media(max-height:440px){
+ #settings .settings-heading{position:sticky;padding-block:4px;gap:3px}
+ #settings .settings-heading button{min-height:32px;padding-block:3px}
+ #settings{scroll-padding-top:96px}
+}
+
+#settings #folderDrop{margin-top:12px;min-height:160px}

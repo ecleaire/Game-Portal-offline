@@ -547,7 +547,7 @@ async function syncAllSaves(signal,onProgress){
   return $('#sharedSaveStatus').textContent;
 }
 $('#syncSaves').onclick=()=>requestSaveSync(()=>syncAllSaves());
-$('#openSharedSaves').onclick=()=>{$('#settings').showModal();$('#sharedSavePanel').scrollIntoView({block:'start'});};
+$('#openSharedSaves').onclick=()=>{$('#settings').showModal();jumpSetting($('#sharedSavePanel'));};
 let lastHomeActivity=performance.now(),lastHomeSync=0,idleSyncController=null;
 let nextCatalogSync=0,catalogNoticeTimer=null;
 const catalogNoticeIds=new Set();
@@ -1972,7 +1972,48 @@ $('#helpContent').addEventListener('scroll',()=>{
   if(content.scrollTop>0&&content.scrollHeight-content.clientHeight-content.scrollTop<=2)current='helpTrouble';
   markHelpTopic(current);
 },{passive:true});
-$('#settingsButton').onclick = () => $('#settings').showModal();
+const settingsDialog=$('#settings');
+const settingsNav=settingsDialog.querySelector('.settings-nav');
+if(launcherEdition==='player'){
+  $('#libraryPanelTitle').textContent='共有とバージョン';
+  settingsNav.querySelector('[aria-controls="libraryPanel"]').textContent='共有';
+}
+const settingLinks=[...settingsNav.querySelectorAll('[data-setting-jump]')];
+let settingsJump=null;
+function settingsContentTop(){
+  return Math.max(settingsDialog.getBoundingClientRect().top,settingsNav.getBoundingClientRect().bottom);
+}
+function selectSettingSection(){
+  const top=settingsContentTop()+24;
+  let selected=settingLinks[0];
+  for(const link of settingLinks){
+    const panel=document.getElementById(link.getAttribute('aria-controls'));
+    if(panel.getBoundingClientRect().top<=top)selected=link;
+  }
+  if(settingsDialog.scrollTop>0&&settingsDialog.scrollTop+settingsDialog.clientHeight>=settingsDialog.scrollHeight-2)selected=settingLinks[settingLinks.length-1];
+  if(settingsJump?.position===settingsDialog.scrollTop)selected=settingsJump.link;
+  else settingsJump=null;
+  for(const link of settingLinks){
+    if(link===selected)link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+function jumpSetting(panel){
+  panel.tabIndex=-1;
+  panel.focus({preventScroll:true});
+  const offset=panel.getBoundingClientRect().top-settingsContentTop()-16;
+  settingsDialog.scrollTop=panel.id==='folderPanel'?0:settingsDialog.scrollTop+offset;
+  settingsJump={position:settingsDialog.scrollTop,link:settingLinks.find(link=>link.getAttribute("aria-controls")===panel.id)};
+  selectSettingSection();
+}
+for(const link of settingLinks)link.onclick=()=>jumpSetting(document.getElementById(link.getAttribute('aria-controls')));
+settingsDialog.addEventListener('scroll',selectSettingSection,{passive:true});
+$('#settingsButton').onclick=()=>{
+  settingsDialog.showModal();
+  settingsJump=null;
+  settingsDialog.scrollTop=0;
+  selectSettingSection();
+};
 
 async function showGameTrash() {
   if (!root || !editingEnabled) throw new Error('保存先に接続して編集モードを有効にしてください。');
