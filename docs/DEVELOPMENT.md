@@ -147,3 +147,21 @@ Sign は作成した Windows ZIP を再展開し、検証済みの署名後 EXE 
 2. GitHub環境 signpath は main のみに制限し、提出専用の SIGNPATH_API_TOKEN を環境シークレットに登録します。環境変数に SIGNPATH_ORGANIZATION_ID、SIGNPATH_PROJECT、SIGNPATH_POLICY、SIGNPATH_ARTIFACT_CONFIGURATION、SIGNPATH_PUBLISHER（証明書のSubject全文）を登録します。コードやチャットに秘密情報を残しません。
 3. レビュー済みの main から desktop.yml を手動実行します。request_signing をオン、use_prebuilt をオフにします。通常のpushは署名を依頼しません。SignPathでコミットと対象を確認し、承認します。
 4. desktop-signed には検証済みの2本だけが入ります。正式配布時は該当するWindows版の各フォルダーにライセンス類と共に配置し、展開後の署名・動作を確認します。従来の未署名成果物との取り違えに注意してください。自動公開はありません。
+
+## Godot 4.4〜4.8 の Web 互換性テスト
+
+4.3 のテストは従来どおり `scripts/prepare-godot-test.py` と `node tests/offline-html/godot-browser.mjs --large` を使用します。次の追加テストでは、各版で同じ3Dシーンを新規に書き出します。
+
+1. バージョンごとに新しいプロジェクトを用意し、`tests/fixtures/godot43/large3d/` の main.tscn と main.gd をコピーします。既存の index.pck はコピーしません。メインシーンを main.tscn、レンダラーを Compatibility、表示サイズを 320 × 240 にします。
+2. 対応する公式テンプレートで Web の Thread Support・Extensions Support・PWA をオフに設定します。「プロジェクトのエクスポート」でプロジェクト外の空フォルダーに index.html を出力します。
+3. 出力一式を ZIP 直下に入れ、例として 4.8-stable は `.tools/godot/matrix/4.8.zip` に置きます。バージョンはファイル名から指定するため、書き出しログのエディターとテンプレートの版を確認してください。テンプレートと ZIP はコミットしません。
+4. リポジトリ直下で以下を実行します。
+
+```powershell
+foreach ($version in '4.4.1','4.5.1','4.6.2','4.7.2','4.8') {
+  node tests/offline-html/godot-browser.mjs "--version=$version"
+  if ($LASTEXITCODE) { throw "Godot $version failed" }
+}
+```
+
+クリエイター用とプレイ用のHTMLをChromiumで開き、初回起動、再読み込み、一覧に戻って再プレイの各回で描画後のシーン通知、canvas、セーブの引き継ぎ、親画面からの隔離、外部通信の有無を検査します。セーブはテスト用の localStorage 値で確認します。ソフトウェア描画による機能確認であり、各PCのGPU性能や個々のゲーム固有の機能は別途検証が必要です。
