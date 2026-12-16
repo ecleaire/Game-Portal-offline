@@ -106,8 +106,21 @@ try{
  // A previously known ID must not switch to another game in the same path.
  await card.locator('.game-title-link').click();
  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
- await page.evaluate(({path,text})=>library.writeFile(root,path,JSON.stringify({...JSON.parse(text),id:'b'.repeat(32)})),savedSettings);
+ await page.evaluate(({path})=>library.writeFile(root,path,'{'),savedSettings);
  await page.locator('#reloadPlaying').click();
+ await expect(page.locator('#playerStatus')).toContainText('JSON');
+ await page.evaluate(async({path})=>{
+   const parts=path.split('/'), name=parts.pop();
+   let folder=root;
+   for(const part of parts) folder=await folder.getDirectoryHandle(part);
+   await folder.removeEntry(name);
+ },savedSettings);
+ await page.locator('#retryPlaying').click();
+ await expect(page.locator('#playerStatus')).toContainText('作品設定が見つかりません');
+ assert.equal(await page.evaluate(()=>openedGame.id),savedSettings.id);
+ assert.equal(await page.evaluate(()=>activePlay),null);
+ await page.evaluate(({path,text})=>library.writeFile(root,path,JSON.stringify({...JSON.parse(text),id:'b'.repeat(32)})),savedSettings);
+ await page.locator('#retryPlaying').click();
  await expect(page.locator('#playerStatus')).toContainText('作品IDが変わりました');
  assert.equal(await page.evaluate(()=>activePlay),null);
  await page.evaluate(({path,text})=>library.writeFile(root,path,text),savedSettings);

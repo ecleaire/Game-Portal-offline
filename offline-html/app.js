@@ -1600,19 +1600,22 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
       // A failed settings read gives the card a path-derived placeholder.
       // Only an unambiguous, repaired entry may replace that placeholder.
       const latest=games.find(item=>item.path===game.path && item.kind===game.kind);
-      if (!latest || (latest.id!==game.id && (!game.provisionalId || game.identityConflict))) {
-        throw new Error('作品が移動・削除されたか、作品IDが変わりました。ゲーム一覧を確認してください。');
+      if (!latest) throw new Error('作品が移動・削除されています。ゲーム一覧を確認してください。');
+      // A missing or unreadable sidecar cannot establish a changed identity.
+      // Keep the last known ID across repeated retries, even for path-based IDs.
+      if (latest.provisionalId || ((game.provisionalId || game.settingsText != null) && latest.settingsText == null)) {
+        openedGame = game;
+        throw latest.settingsError ? new Error(latest.settingsError) : missingLaunchSettings();
+      }
+      if (latest.id!==game.id && (!game.provisionalId || game.identityConflict)) {
+        throw new Error('作品IDが変わりました。ゲーム一覧を確認してください。');
       }
       if (game.provisionalId) {
-        if (latest.settingsError || latest.identityConflict || !latest.settingsText) {
+        if (latest.settingsError || latest.identityConflict) {
           openedGame=game;
-          throw latest.settingsError ? new Error(latest.settingsError) : missingLaunchSettings();
+          throw new Error(latest.settingsError || '作品IDが重複しています。');
         }
         openedGame=latest;
-      }
-      if (game.settingsText != null && latest.settingsText == null && !latest.settingsError) {
-        openedGame = game;
-        throw missingLaunchSettings();
       }
       game=latest;
     }
