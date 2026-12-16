@@ -130,7 +130,7 @@ function compatibilityFailure(error){
   if($('#player').open)$('#playerStatus').textContent=numberedMessage(error);
 }
 function showLibraryCompatibility(info){
-  if(compatibilityProblem&&$('#playerStatus').textContent===numberedMessage({code:'LIBRARY_INCOMPATIBLE',message:compatibilityProblem}))$('#playerStatus').textContent='互換性を確認しました。プレイ中のゲームは続けられます。';
+  if(compatibilityProblem&&$('#playerStatus').textContent===errorTools.describeError({code:'LIBRARY_INCOMPATIBLE',message:compatibilityProblem}).display)$('#playerStatus').textContent='互換性を確認しました。プレイ中のゲームは続けられます。';
   compatibilityProblem='';$('#compatibilityNotice').hidden=true;
   $('#compatibilityStatus').textContent=info?`このHTML：v${compatibilityTools.LAUNCHER_VERSION} ／ このフォルダーの必要版：v${info.minLauncherVersion} 以上（対応しています）`:'互換性情報は未設定です。追加・編集を有効にすると保存します。共有する全PCのHTMLを先に交換してください。';
 }
@@ -260,9 +260,76 @@ const status = message => {
   },message==='一覧を更新しました。'?10000:20000);
 };
 function numberedMessage(error, message=error.message, fallback){
- return message+'（エラー番号 '+errorTools.describeError(error,fallback).number+'）';
+ return message+'（エラー番号 '+recordFailure(error,fallback).number+'）';
 }
 const recentErrorCodes=[];
+const failureHistory=[];
+function recordFailure(error,fallback){
+ const info=errorTools.describeError(error,fallback);
+ const now=Date.now(),previous=failureHistory[0];
+ const message=String(info.message).slice(0,1000);
+ const details=info.details.slice(0,3000);
+ if(previous&&previous.code===info.code&&previous.message===message&&previous.details===details&&now-previous.at<1000)return info;
+ const item={time:new Date(now).toISOString(),number:info.number,code:info.code};
+ // Only these allowlisted fields may appear in exported reports.
+ recentErrorCodes.push(item);
+ if(recentErrorCodes.length>30)recentErrorCodes.shift();
+ failureHistory.unshift({...item,at:now,message,details});
+ failureHistory.length=Math.min(30,failureHistory.length);
+ refreshFailures();
+ return info;
+}
+function failureDetails(item,label){
+ const box=document.createElement('details');
+ box.className='failure-details';
+ const add=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;box.append(node);return node;};
+ add('summary',label);
+ add('p',item.message);
+ add('p','対処方法　'+errorTools.recoveryHint(item.code));
+ add('p',new Date(item.time).toLocaleString('ja-JP')+' / v'+compatibilityTools.LAUNCHER_VERSION+' / '+item.number+' / '+item.code).className='hint';
+ if(item.details&&item.details!==item.message){
+   const tech=add('details','');
+   const title=document.createElement('summary');title.textContent='技術情報を表示';
+   const pre=document.createElement('pre');pre.textContent=item.details;
+   tech.append(title,pre);
+ }
+ return box;
+}
+function refreshFailures(){
+ $('#failureCount').textContent=failureHistory.length+'件';
+ $('#clearFailures').hidden=!failureHistory.length;
+ const list=$('#failureList');
+ if(!failureHistory.length){list.textContent='記録されたエラーはありません。';return;}
+ if(!$('#recentFailures').open){list.replaceChildren();return;}
+ const existing=new Map([...list.children].map(node=>[node.failureItem,node]));
+ const nodes=failureHistory.map(item=>{
+   if(existing.has(item))return existing.get(item);
+   const node=failureDetails(item,new Date(item.time).toLocaleTimeString('ja-JP')+'　'+item.number+'　'+item.message.slice(0,52));
+   node.failureItem=item;return node;
+ });
+ for(const child of [...list.children])if(!nodes.includes(child))child.remove();
+ nodes.forEach((node,i)=>{if(list.children[i]!==node)list.insertBefore(node,list.children[i]||null);});
+}
+$('#recentFailures').ontoggle=refreshFailures;
+$('#clearFailures').onclick=()=>{
+ recentErrorCodes.length=failureHistory.length=0;
+ refreshFailures();
+ $('#teacherSummary').textContent=$('#teacherTools').open?teacherReport():'';
+ $('#recentFailures summary').focus();
+};
+for(const statusNode of document.querySelectorAll('#playerStatus,#attachmentStatus,#postCheck,#updateCheck,#syncStatus,[data-dialog-status]')){
+ let inline;
+ new MutationObserver(()=>{
+   inline?.remove();
+   const match=/（エラー番号 (GP-\d{4})）$/.exec(statusNode.textContent);
+   if(!match||statusNode.hidden)return;
+   const item=failureHistory.find(entry=>entry.number===match[1]);
+   if(!item)return;
+   inline=failureDetails(item,'エラーの詳細');
+   statusNode.after(inline);
+ }).observe(statusNode,{childList:true,attributes:true,attributeFilter:['hidden']});
+}
+
 const health = {storage:'unknown', input:'unknown', playback:'unknown'};
 async function inspectLocalStorage() {
   try {
@@ -276,10 +343,8 @@ health.input = typeof MessageChannel === 'function' && !!globalThis.crypto?.rand
 void inspectLocalStorage();
 window.addEventListener('pageshow',event=>{if(event.persisted) void inspectLocalStorage();});
 function reportError(error){
- const info=errorTools.describeError(error);status(info.display);
- recentErrorCodes.push({time:new Date().toISOString(),number:info.number,code:info.code});
- if(recentErrorCodes.length>30)recentErrorCodes.shift();
- $('#operationErrorDetail').hidden=false;$('#operationErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+info.details;
+ const info=recordFailure(error);status(info.display);
+ $('#operationErrorDetail').hidden=false;$('#operationErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+errorTools.recoveryHint(info.code)+'\n'+info.details;
 }
 async function rememberedScope(scope){
   let record=await localState.cacheHandle(null,true,scope);
@@ -1879,6 +1944,8 @@ async function loadGame(game,task) {
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='webgl-failed' && !playerRequest) {
+        recordFailure('WebGLで描画できません。','WEBGL_FAILED');
+        health.playback='failed';
         $('#playerStatus').textContent='WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。（エラー番号 GP-4003）';
         $('#retryPlaying').hidden=false;
         $('#loadStage').hidden=true;
@@ -1905,7 +1972,7 @@ async function loadGame(game,task) {
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
         $('#loadStage').hidden=true;if(firstReady){void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
-      if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
+      if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=recordFailure(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
     });
@@ -2235,7 +2302,9 @@ function renderActiveFilters(){
 }
 for(const id of ['searchScope','kindFilter','environmentFilter','tagMatch','sortGames'])$('#'+id).onchange=()=>render().catch(e=>reportError(e));
 function folderErrorDetail(error){
- $('#folderSelectionError').hidden=false;$('#folderSelectionError').open=false;$('#folderSelectionErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+errorTools.describeError(error).number+' / '+errorTools.describeError(error).code+'\n'+errorTools.describeError(error).details;
+ const info=recordFailure(error);
+ $('#folderSelectionError').hidden=false;$('#folderSelectionError').open=false;
+ $('#folderSelectionErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+errorTools.recoveryHint(info.code)+'\n'+info.details;
 }
 function requestFolderPermission(handle,mode){
  const restricted=error=>error?.name==='SecurityError';
@@ -2445,7 +2514,7 @@ for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event =
   improvements.checkUpload(selected,library,preview,maintenance.localResources,{
     signal:postCheckController.signal,
     onBytes:archiveProgress(detail=>{if(revision===postCheckRevision)$('#postCheck').textContent='ZIPを確認中：'+detail;})
-  }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=errorTools.describeError(error).display;updatePostSelection();});
+  }).then(result=>{if(revision!==postCheckRevision)return;postCheck={valid:true,...result};renderPostCheck(result);updatePostSelection();}).catch(error=>{if(revision!==postCheckRevision)return;postCheck={valid:false};$('#postCheck').textContent=recordFailure(error).display;updatePostSelection();});
 };
 // Native close events can be delivered after the next dialog has opened.
 $('#post').addEventListener('close',()=>{if(!$('#post').open)resetPostSelection();});
@@ -2486,7 +2555,7 @@ for(const id of ['updateFiles','updateDirectory'])$('#'+id).onchange=event=>{
   }).then(result=>{
     if(revision!==contentCheckRevision)return;contentCheck={valid:true,...result};$('#updateCheck').textContent=`チェック完了：${result.entry} / ${result.count}ファイル / ${(result.bytes/1024/1024).toFixed(2)}MB`;
     const warnings=[...result.external,...result.unverified];$('#updateWarningList').replaceChildren(...warnings.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));$('#updateWarnings').hidden=!warnings.length;contentControls();
-  }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=errorTools.describeError(error).display;contentControls();});
+  }).catch(error=>{if(revision!==contentCheckRevision)return;contentCheck={valid:false};$('#updateCheck').textContent=recordFailure(error).display;contentControls();});
 };
 $('#updateContent').addEventListener('close',()=>{if(!$('#updateContent').open)resetContentSelection();});
 async function withStoppedSave(game,operation){
@@ -2708,7 +2777,7 @@ async function toggleGameFullscreen() {
     if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
     await request.call(frame);
   } catch (error) {
-    if (frame === $('#frame') && $('#player').open) $('#playerStatus').textContent = errorTools.describeError(error,'FULLSCREEN_FAILED').display;
+    if (frame === $('#frame') && $('#player').open) $('#playerStatus').textContent = recordFailure(error,'FULLSCREEN_FAILED').display;
   }
 };
 function initialized() { if(connectionError)status(connectionError);starting = false; document.querySelectorAll('button').forEach(button => { button.disabled = false; }); writeControls(); document.documentElement.dataset.ready = 'true'; }

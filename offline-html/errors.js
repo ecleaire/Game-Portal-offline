@@ -21,7 +21,7 @@ const numbers={
  DESKTOP_READ_FALLBACK_FAILED:1012,STORAGE_FULL:2001,SETTINGS_SAVE_UNCONFIRMED:2002,
  CONTENT_UPDATE_UNCONFIRMED:2003,STALE_SAVE_CHOICE:2004,LOCAL_SAVE_FAILED:2005,
  UPLOAD_LIMIT:3001,UPLOAD_TYPE:3002,SINGLE_FILE_LIMIT:3003,ENTRY_MISSING:3004,
- ZIP_INVALID:3005,ZIP_INCOMPLETE:3007,ZIP_ENTRY_LIMIT:3008,ZIP_ENCRYPTED:3009,ZIP_METHOD:3010,ZIP_EXPANDED_LIMIT:3011,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,
+ ZIP_INVALID:3005,ZIP_INCOMPLETE:3007,ZIP_ENTRY_LIMIT:3008,ZIP_ENCRYPTED:3009,ZIP_METHOD:3010,ZIP_EXPANDED_LIMIT:3011,DEPENDENCY_MISSING:3006,PLAYER_RUNTIME:4001,FULLSCREEN_FAILED:4002,WEBGL_FAILED:4003,
  OPERATION_ABORTED:9001,OPERATION_FAILED:9999
 };
 export function describeError(error, fallback='OPERATION_FAILED'){
@@ -44,4 +44,26 @@ export function describeError(error, fallback='OPERATION_FAILED'){
  const details=chain.map(e=>(typeof e.name==='string'?e.name:'Error')+(typeof e.code==='string'?' / '+e.code:'')+'\n'+(typeof e.message==='string'?e.message:'')).join('\n原因：\n');
  const number="GP-"+numbers[code];
  return {code,number,message,display:message+"（エラー番号 "+number+"）",details};
+}
+
+export function recoveryHint(code){
+ const known=Object.values(definitions).find(row=>row[0]===code);
+ if(known)return known[2];
+ switch(code){
+  case 'LIBRARY_ID_CHANGED':return '元の保管フォルダーを選び直してください。別のフォルダーには保存しないでください。';
+  case 'LIBRARY_INCOMPATIBLE':return '共有する全PCのランチャーのバージョンを確認してください。';
+  case 'FOLDER_PERMISSION_CONTEXT':case 'DESKTOP_READ_FALLBACK_FAILED':return '設定の「接続」で元の保存先とアクセス許可を確認してください。';
+  case 'CONTENT_UPDATE_UNCONFIRMED':case 'SETTINGS_SAVE_UNCONFIRMED':return '同じ操作を繰り返さず、接続を戻してから保存結果を確認してください。';
+  case 'LOCAL_SAVE_FAILED':return '画面を閉じず、このPCの空き容量を確認して保存を再試行してください。';
+  case 'STALE_SAVE_CHOICE':return '共有セーブの状態を読み直し、最新の内容を確認してください。';
+  case 'PLAYER_RUNTIME':return 'ゲームの起動ファイルと必要な素材がそろっているか確認してください。';
+  case 'FULLSCREEN_FAILED':return '通常画面でも遊べます。ゲームに戻り「全画面」を押し直してください。';
+  case 'WEBGL_FAILED':return 'ほかのゲームを閉じて再試行してください。改善しない場合はChromeのグラフィックアクセラレーションを確認してください。';
+  case 'ENTRY_MISSING':case 'DEPENDENCY_MISSING':return 'Web書き出しのHTMLと関連ファイルを、元のフォルダー構成のまま用意してください。';
+  case 'ZIP_ENCRYPTED':case 'ZIP_METHOD':return '暗号化せず、標準のZIP形式で作り直してください。';
+  case 'ZIP_INCOMPLETE':case 'ZIP_INVALID':return 'コピーが完了しているか確認し、元のファイルからZIPを作り直してください。';
+  case 'UPLOAD_TYPE':return '対応するゲーム形式と拡張子を確認してください。';
+  case 'UPLOAD_LIMIT':case 'SINGLE_FILE_LIMIT':case 'ZIP_ENTRY_LIMIT':case 'ZIP_EXPANDED_LIMIT':return '不要なファイルを除き、ファイル数と展開後の容量を確認してください。';
+  default:return '保存中の場合は結果を確認してから再操作してください。解決しないときはエラー番号を管理者に伝えてください。';
+ }
 }

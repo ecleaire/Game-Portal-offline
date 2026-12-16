@@ -21,8 +21,18 @@ try{
   await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
   await page.locator('#settingsButton').click();
   await page.evaluate(()=>reportError(new Error('DO_NOT_EXPORT private-folder')));
+  await page.locator('#recentFailures > summary').click();
+  await expect(page.locator('#failureCount')).toHaveText('1件');
+  await page.locator('#failureList > details > summary').first().click();
+  await expect(page.locator('#failureList')).toContainText('DO_NOT_EXPORT');
+  await expect(page.locator('#failureList')).toContainText('対処方法');
   const download=page.waitForEvent('download');await page.locator('#exportDiagnostics').click();
   const report=await readFile(await (await download).path(),'utf8');assert(!report.includes('DO_NOT_EXPORT'));assert.equal(JSON.parse(report).errors.length,1);
+  await page.evaluate(()=>{for(let i=0;i<34;i++)recordFailure(new Error('failure-'+i));});
+  await expect(page.locator('#failureList > details')).toHaveCount(30);
+  await expect(page.locator('#failureList > details').first()).toContainText('failure-33');
+  await page.locator('#clearFailures').click();
+  await expect(page.locator('#failureCount')).toHaveText('0件');
   await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);if(edition==='player')await page.locator('#filterDetails summary').click();
   await page.locator('#randomGame').click();
   if(edition==='player'){

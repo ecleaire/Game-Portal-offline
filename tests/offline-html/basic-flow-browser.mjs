@@ -120,6 +120,8 @@ try{
  await page.evaluate(async()=>{await root.removeEntry('AutoCover.html');await refresh();});
  await page.locator('.game-title-link').filter({hasText:'WebGL-test'}).click();
  await expect(page.locator('#playerStatus')).toContainText('GP-4003');
+ await page.locator('#playerStatus + .failure-details > summary').click();
+ await expect(page.locator('#playerStatus + .failure-details')).toContainText('WEBGL_FAILED');
  await expect(page.locator('#retryPlaying')).toBeVisible();
  await page.locator('#closePlayer').click();
  await page.evaluate(async()=>{await root.removeEntry('WebGL-test.html'); await refresh();});

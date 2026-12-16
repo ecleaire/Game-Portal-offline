@@ -1,6 +1,6 @@
 # GAME PORTAL
 
-バージョン：**0.27.78**
+バージョン：**0.27.79**
 
 ゲーム一覧の「📄 資料」で、ゲームを起動せずに画像やPDFを確認できます。
 
@@ -29,11 +29,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.78のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.78.zip)**
+**[v0.27.79のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.79.zip)**
 
-展開すると **`Game-Portal-offline-0.27.78`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.79`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.78`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.79`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -173,7 +173,7 @@ GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LIC
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.78 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。SignPath Foundation の無料枠に申請済みで、審査結果を待っています。v0.27.79 の EXE は未署名です。
 
 ## Privacy policy
 

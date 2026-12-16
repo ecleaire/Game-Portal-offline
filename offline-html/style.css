@@ -349,3 +349,10 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 }
 
 #settings #folderDrop{margin-top:12px;min-height:160px}
+
+.failure-details{margin:8px 0;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);overflow-wrap:anywhere;min-width:0}
+.failure-details summary{cursor:pointer;padding:10px 0;font-size:.95rem;line-height:1.55}
+.failure-details p,.failure-details pre{margin:6px 0 12px;white-space:pre-wrap;font-size:.93rem;line-height:1.6}
+.failure-details pre{max-height:12em;overflow:auto;background:var(--bg);padding:12px}
+#player .failure-details[open]{max-height:38vh;overflow:auto;flex-shrink:0}
+#failureCount{color:var(--muted);font-size:.9rem}

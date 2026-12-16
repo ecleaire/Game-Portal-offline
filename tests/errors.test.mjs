@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {describeError} from '../offline-html/errors.js';
+import {describeError,recoveryHint} from '../offline-html/errors.js';
 
 test('storage failures have separate stable codes and actionable messages',()=>{
  const names=['NotAllowedError','SecurityError','NotFoundError','NotReadableError','NoModificationAllowedError','QuotaExceededError','NetworkError','TimeoutError','InvalidStateError','AbortError'];
@@ -50,4 +50,13 @@ test('support numbers preserve distinctions and prioritize uncertain commits',()
  assert.equal(describeError(new Error('Unknown')).number,'GP-9999');
  assert.equal(describeError('Runtime','PLAYER_RUNTIME').number,'GP-4001');
  assert.equal(describeError({code:'UPLOAD_TYPE',message:'形式を確認'}).number,'GP-3002');
+});
+
+test('WebGL failure and uncertain writes offer distinct recovery actions',()=>{
+ const gpu=describeError('描画失敗','WEBGL_FAILED');
+ assert.equal(gpu.number,'GP-4003');
+ assert.match(recoveryHint(gpu.code),/グラフィック/);
+ assert.match(recoveryHint('SETTINGS_SAVE_UNCONFIRMED'),/保存結果/);
+ assert.match(recoveryHint('LOCAL_SAVE_FAILED'),/画面を閉じず/);
+ assert.match(recoveryHint('ZIP_ENCRYPTED'),/暗号化/);
 });
