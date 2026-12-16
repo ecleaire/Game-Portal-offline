@@ -58,7 +58,7 @@ const desktopHost=(()=>{
                 controller.signal.throwIfAborted();
                 const part=await rpc('readPart',{root:root.token,path,offset,size,stamp},null,controller.signal);
                 controller.signal.throwIfAborted();
-                if(!Number.isSafeInteger(part.size)||part.size<0||part.size>200*1024*1024||part.offset!==offset||typeof part.stamp!=='string'||!part.stamp||part.stamp.length>64||size>=0&&(part.size!==size||part.stamp!==stamp))throw Error('分割読み込み中にファイル情報が変わりました。');
+                if(!Number.isSafeInteger(part.size)||part.size<0||part.size>2147483647||part.offset!==offset||typeof part.stamp!=='string'||!part.stamp||part.stamp.length>64||size>=0&&(part.size!==size||part.stamp!==stamp))throw Error('分割読み込み中にファイル情報が変わりました。');
                 const bytes=player.decodeBase64(part.data);
                 if(bytes.length>262144||offset+bytes.length>part.size||!bytes.length&&offset<part.size)throw Error('分割読み込みのデータが不完全です。');
                 size=part.size;stamp=part.stamp;parts.push(bytes);offset+=bytes.length;
@@ -75,7 +75,7 @@ const desktopHost=(()=>{
       createWritable:async()=>{
         const lease=await rpc('beginWrite',{root:root.token,path});
         let blob=null,finished=false;
-        return {write:async value=>{if(finished)throw Error('保存処理は終了しています。');if(!(value instanceof Blob)&&typeof value!=='string'&&!(value instanceof ArrayBuffer)&&!ArrayBuffer.isView(value))throw new TypeError('保存する内容を確認してください。');const part=value instanceof Blob?value:new Blob([value]),next=blob?new Blob([blob,part]):part;if(next.size>200*1024*1024)throw Error('ファイルは200MB以内にしてください。');blob=next;},
+        return {write:async value=>{if(finished)throw Error('保存処理は終了しています。');if(!(value instanceof Blob)&&typeof value!=='string'&&!(value instanceof ArrayBuffer)&&!ArrayBuffer.isView(value))throw new TypeError('保存する内容を確認してください。');const part=value instanceof Blob?value:new Blob([value]),next=blob?new Blob([blob,part]):part;if(next.size>2147483647)throw Error('1ファイル2GB未満であることを確認してください。');blob=next;},
           close:async()=>{if(finished)throw Error('保存処理は終了しています。');finished=true;if(!blob)blob=new Blob([]);const response=await fetch('/io/write?root='+root.token+'&writer='+lease.token+'&path='+encodeURIComponent(path),{method:'POST',headers:{'X-Game-Portal-Desktop':root.secret},body:blob});if(!response.ok)throw error(await response.json());await response.json();},
           abort:async()=>{finished=true;blob=null;await rpc('abortWrite',{root:root.token,writer:lease.token});}};
       }

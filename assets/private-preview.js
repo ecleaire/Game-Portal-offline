@@ -93,7 +93,7 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
   const checked = new TransformStream({
     transform(chunk, controller) {
       size += chunk.length;
-      if (size > expected || size > MAX_UNPACKED) throw new Error('invalid_preview');
+      if (size > expected) throw new Error('invalid_preview');
       onChunk?.(chunk.length);
       controller.enqueue(chunk);
     },
@@ -115,7 +115,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   const invalid = (code,userMessage) => Object.assign(new Error('invalid_preview'),{code,userMessage});
   const archive = buffer instanceof Blob ? buffer : null;
   // Offline file-backed playback reads archive ranges; in-memory previews keep their smaller cap.
-  const archiveLimit = fileBacked && archive ? MAX_UNPACKED : MAX_ZIP;
+  const archiveLimit = fileBacked && archive ? 0x7fffffff : MAX_ZIP;
   if (archive && (archive.size > archiveLimit || archive.size < 22)) throw new Error('invalid_preview');
   const ranged = fileBacked && archive && archive.size >= 1024 * 1024;
   const data = ranged ? null : new Uint8Array(archive ? await archive.arrayBuffer() : buffer);
@@ -141,7 +141,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   if (end < 0) throw invalid('ZIP_INCOMPLETE','ZIPの末尾が見つかりません。コピー完了を確認し、元ファイルからZIPを作り直してください。');
   const count = u16(end + 10), centralSize = u32(end + 12), centralOffset = u32(end + 16);
   if (count > MAX_ENTRIES) throw invalid('ZIP_ENTRY_LIMIT','ZIPの項目数が500件を超えています。不要な素材やフォルダーを整理してください。');
-  if (centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
+  if (centralSize > count * (46 + 3 * 65535) || centralOffset + centralSize > end+tailStart) throw new Error('invalid_preview');
   const directory = centralOffset>=tailStart ? tail.subarray(centralOffset-tailStart,centralOffset-tailStart+centralSize)
     : new Uint8Array(await archive.slice(centralOffset,centralOffset+centralSize).arrayBuffer());
   signal?.throwIfAborted();
@@ -161,7 +161,9 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
     if (!name || name.startsWith('/') || name.includes('\\') || name.split('/').includes('..') || name.includes(':') || names.has(name)) throw new Error('invalid_preview');
     names.add(name);
     total += size;
-    if (total > MAX_UNPACKED) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開後サイズが200MBを超えています。大きな素材を縮小して書き出してください。');
+    // File-backed assets stream to Blobs. Bound extreme expansion and text allocations.
+    const budget = fileBacked && archive ? Math.max(MAX_UNPACKED, Math.min(0xffffffff, length * 100)) : MAX_UNPACKED;
+    if (total > budget || (size > MAX_UNPACKED && /\.(html?|css)$/i.test(name))) throw invalid('ZIP_EXPANDED_LIMIT','ZIPの展開量が安全に処理できる範囲を超えました。展開したフォルダーから開いてください。');
     if (local + 30 > centralOffset) throw new Error('invalid_preview');
     if (method === 0 && packed !== size) throw new Error('invalid_preview');
     entries.push({ name, method, size, local, packed });

@@ -10,7 +10,7 @@ export function nativeLayout(paths) {
   return {kind:'exe',root:'',entry:main[0]};
 }
 export async function validateExe(file) {
-  if(!file||file.size<88||file.size>200*1024*1024)throw new Error('EXEは200MB以内のWindowsゲームを選んでください。');
+  if(!file||file.size<88||file.size>2147483647)throw new Error('EXEは2GB未満のWindowsゲームを選んでください。');
   const header=new DataView(await file.slice(0,64).arrayBuffer());
   if(header.byteLength!==64||header.getUint16(0,true)!==0x5a4d)throw new Error('WindowsのEXEファイルを確認してください。');
   const offset=header.getUint32(60,true);
@@ -66,7 +66,7 @@ export async function nativeFolder(connection,version,signal,{onPendingChange}={
     if(kind==='file'){
       let readLimit=null;
       Object.assign(result,{
-        getFileInfo:async()=>{const info=await request('stat',path);if(info.kind!=='file'||!Number.isSafeInteger(info.size)||info.size<0||info.size>200*1024*1024)throw new Error('ファイルは200MB以内にしてください。');readLimit=info.size;return {size:info.size};},
+        getFileInfo:async()=>{const info=await request('stat',path);if(info.kind!=='file'||!Number.isSafeInteger(info.size)||info.size<0||info.size>2147483647)throw new Error('1ファイル2GB未満であることを確認してください。');readLimit=info.size;return {size:info.size};},
         getFile:async()=>new File([await request('read',path,true,readLimit)],name),createWritable:async()=>deny()
       });
     }

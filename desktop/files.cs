@@ -98,7 +98,7 @@ internal sealed class DesktopFiles {
     internal static bool IsMetadataTemporary(string name){return System.Text.RegularExpressions.Regex.IsMatch(name,@"(?:^\.gp-[0-9a-f]{16}\.crswap$|\.gameportal\.json(?:~RF[0-9a-f]{1,32}\.tmp|\.desktop-[0-9a-f]{64}\.tmp|\.crswap)$)",System.Text.RegularExpressions.RegexOptions.IgnoreCase);}
     internal object List(Root root,string path){string full=Full(root,path,true);var entries=new List<object>();int visited=0;foreach(string item in Directory.EnumerateFileSystemEntries(full)){if(++visited>10000)throw new IOException("フォルダー内の項目が多すぎます。");string name=System.IO.Path.GetFileName(item);if(IsMetadataTemporary(name))continue;var attributes=File.GetAttributes(item);if((attributes&FileAttributes.ReparsePoint)!=0)continue;entries.Add(new {name=name,kind=(attributes&FileAttributes.Directory)!=0?"directory":"file"});}return new {entries=entries};}
     internal void Entry(Root root,string path,bool directory,bool create){string full=Full(root,path);if(directory){if(File.Exists(full))throw new InvalidDataException("ファイルとフォルダーの種類が違います。");if(!Directory.Exists(full)){if(!create)throw new DirectoryNotFoundException("フォルダーが見つかりません。");Directory.CreateDirectory(full);}}else{if(Directory.Exists(full))throw new InvalidDataException("ファイルとフォルダーの種類が違います。");if(!File.Exists(full)){if(!create)throw new FileNotFoundException("ファイルが見つかりません。");using(new FileStream(full,FileMode.CreateNew,FileAccess.Write,FileShare.Read)){} if(path==".gameportal/library-id.json"&&root.Id==null)root.InitializingId=true;}}}
-    internal Stream Read(Root root,string path){string full=Full(root,path);var stream=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);if(stream.Length>200L*1024*1024){stream.Dispose();throw new IOException("ファイルは200MB以内にしてください。");}return stream;}
+    internal Stream Read(Root root,string path){string full=Full(root,path);var stream=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);if(stream.Length>int.MaxValue){stream.Dispose();throw new IOException("1ファイル2GB未満であることを確認してください。");}return stream;}
     internal static void Atomic(string destination,Stream input,long limit){
         // Keep the temporary file on the same volume without extending the destination name.
         string temp=Path.Combine(Path.GetDirectoryName(destination), ".gp-"+Secret().Substring(0,16)+".crswap");
@@ -107,7 +107,7 @@ internal sealed class DesktopFiles {
             using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
                 created=true;
                 byte[] buffer=new byte[65536];long length=0;int count;
-                while((count=input.Read(buffer,0,buffer.Length))!=0){length+=count;if(length>limit)throw new IOException("ファイルは200MB以内にしてください。");output.Write(buffer,0,count);}output.Flush(true);
+                while((count=input.Read(buffer,0,buffer.Length))!=0){length+=count;if(length>limit)throw new IOException("1ファイル2GB未満であることを確認してください。");output.Write(buffer,0,count);}output.Flush(true);
             }
             if(File.Exists(destination))File.Replace(temp,destination,null);else File.Move(temp,destination);moved=true;
         }finally{if(created&&!moved)try{File.Delete(temp);}catch(IOException){}}
@@ -115,10 +115,10 @@ internal sealed class DesktopFiles {
     // Stateless bounded reads bypass WebView2 response-stream transport. Every
     // part revalidates containment and the library, and rejects a changing file.
     internal object ReadPart(Root root,string path,int offset,int expectedSize,string expectedStamp){
-        if(offset<0||expectedSize< -1||expectedSize>200*1024*1024||expectedSize==-1&&(offset!=0||expectedStamp!=""))throw new InvalidDataException("読み込み位置を確認してください。");
+        if(offset<0||expectedSize< -1||expectedSize>int.MaxValue||expectedSize==-1&&(offset!=0||expectedStamp!=""))throw new InvalidDataException("読み込み位置を確認してください。");
         string full=Full(root,path);
         using(var input=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.Read)){
-            long size=input.Length;if(size>200L*1024*1024)throw new IOException("ファイルは200MB以内にしてください。");
+            long size=input.Length;if(size>int.MaxValue)throw new IOException("1ファイル2GB未満であることを確認してください。");
             var info=new FileInfo(full);string stamp=info.LastWriteTimeUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(offset>size||expectedSize>=0&&(size!=expectedSize||stamp!=expectedStamp))throw new IOException("読み込み中にファイルが変わりました。一覧に戻り、更新完了後に開き直してください。");
             input.Position=offset;byte[] bytes=new byte[(int)Math.Min(262144,size-offset)];int count=0;
@@ -131,7 +131,7 @@ internal sealed class DesktopFiles {
         string full=Full(root,path);if(path==".gameportal/library-id.json"){
             using(var memory=new MemoryStream()){byte[] bytes=new byte[1025];int count,total=0;while((count=input.Read(bytes,total,bytes.Length-total))>0){total+=count;if(total>=bytes.Length)throw new IOException("ID設定が大きすぎます。");}memory.Write(bytes,0,total);memory.Position=0;var data=Parse(Encoding.UTF8.GetString(bytes,0,total));object schema;if(!data.TryGetValue("schema",out schema)||!(schema is int)||(int)schema!=1||!ValidId(Text(data,"id"))||root.Id!=null&&root.Id!=Text(data,"id"))throw new IOException("保存先のIDを変更できません。");Atomic(full,memory,1024);root.Id=Text(data,"id");root.InitializingId=false;}return;
         }
-        Atomic(full,input,200L*1024*1024);
+        Atomic(full,input,int.MaxValue);
     }
     internal void Remove(Root root,string path,bool recursive){
         if(path==".gameportal"||path==".gameportal/library-id.json")throw new IOException("保存先のID設定は削除できません。");

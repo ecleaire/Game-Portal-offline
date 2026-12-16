@@ -120,6 +120,28 @@ function confirmDelivery(port) {
 }
 function installGameControls(port) {
   const held = new Map();
+  // Some runtimes catch the context exception and display their own error page.
+  // Check only short error text. Never request another GPU context for a probe.
+  let reported=false;
+  function checkGraphicsError(message) {
+    if (!reported && /could not get webgl context|failed to create (?:a )?webgl2? context|webgl 2\.0 is not supported/i.test(String(message).slice(0,2048))) {
+      reported=true;
+      port.postMessage({type:'webgl-failed'});
+    }
+  }
+  window.addEventListener('error', event=>checkGraphicsError(event.message));
+  window.addEventListener('unhandledrejection', event=>checkGraphicsError(event.reason?.message));
+  function checkErrorPage() {
+    if (reported || !document.body) return;
+    const nodes=document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for(let i=0;i<80;i++){
+      const node=nodes.nextNode();
+      if(!node)break;
+      if(!node.parentElement?.closest('script,style,template,noscript,[hidden]') && node.length<4096 && /webgl/i.test(node.data) && node.parentElement?.getClientRects().length) checkGraphicsError(node.data);
+    }
+  }
+  window.addEventListener('load',()=>{ for(const ms of [250,1500,5000])setTimeout(checkErrorPage,ms); },{once:true});
+  window.addEventListener('webglcontextcreationerror',()=>setTimeout(checkErrorPage,500),{capture:true,once:true});
   function releaseInput() {
     for (const {target, key, code, keyCode} of held.values()) {
       const up = new KeyboardEvent('keyup',{key, code, bubbles:true});
@@ -131,6 +153,15 @@ function installGameControls(port) {
   }
   window.addEventListener('keydown',event=>{
     if (!event.isTrusted) return;
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.isComposing && event.key === 'Enter') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) {
+        releaseInput();
+        port.postMessage({type:'toggle-fullscreen'});
+      }
+      return;
+    }
     if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
       event.preventDefault();
       event.stopImmediatePropagation();

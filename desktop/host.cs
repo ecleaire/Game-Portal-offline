@@ -96,7 +96,7 @@ internal sealed class DesktopForm : Form {
                 // No timeout or cancellation: a committed write must be verified, never retried blindly.
                 string spool=Path.Combine(profile,"write-"+DesktopFiles.Secret()+".tmp");
                 try{
-                    using(var output=new FileStream(spool,FileMode.CreateNew,FileAccess.Write,FileShare.None)){byte[] buffer=new byte[65536];int count;long total=0;var input=e.Request.Content;if(input!=null)while((count=await input.ReadAsync(buffer,0,buffer.Length))!=0){total+=count;if(total>200L*1024*1024)throw new IOException("ファイルは200MB以内にしてください。");await output.WriteAsync(buffer,0,count);}}
+                    using(var output=new FileStream(spool,FileMode.CreateNew,FileAccess.Write,FileShare.None)){byte[] buffer=new byte[65536];int count;long total=0;var input=e.Request.Content;if(input!=null)while((count=await input.ReadAsync(buffer,0,buffer.Length))!=0){total+=count;if(total>int.MaxValue)throw new IOException("1ファイル2GB未満であることを確認してください。");await output.WriteAsync(buffer,0,count);}}
                     await Task.Run(()=>{using(var input=File.OpenRead(spool))files.CommitWrite(root,path,query["writer"]??"",input);});
                 }finally{if(File.Exists(spool))File.Delete(spool);}
                 e.Response=JsonResponse(new {written=true},200);return;

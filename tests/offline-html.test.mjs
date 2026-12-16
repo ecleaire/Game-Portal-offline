@@ -31,15 +31,14 @@ test('native game size preflight rejects oversized resources before materializin
   let reads=0;
   const file=(name,size)=>({kind:'file',name,getFileInfo:async()=>({size}),getFile:async()=>{reads++;throw Error('Must not fetch oversized game');}});
   const folder=entries=>({async *values(){yield* entries;}});
-  await assert.rejects(readTree(folder([file('a.wasm',110*1024*1024),file('b.pck',110*1024*1024)]),new Map(),{fileBacked:true}),/200MB/);
-  await assert.rejects(readTree(folder([file('a.wasm',201*1024*1024)])),/200MB/);
-  await assert.rejects(readTree(folder([file('index.html',1),file('b.pck',150*1024*1024)]),new Map([['index.html',{byteLength:60*1024*1024}]])),/200MB/);
+  await assert.rejects(readTree(folder([file('a.wasm',110*1024*1024),file('b.pck',2**31)]),new Map(),{fileBacked:true}),/2GB/);
+  await assert.rejects(readTree(folder([file('a.wasm',-1)])),/サイズ/);
   assert.equal(reads,0);
 });
 
-test('native size accounting accepts the exact byte boundary without intermediate buffers',async()=>{
-  let reads=0;const entries=['a.wasm','b.pck'].map(name=>({kind:'file',name,getFileInfo:async()=>({size:100*1024*1024}),getFile:async()=>{reads++;return {size:100*1024*1024,arrayBuffer:()=>{throw Error('File-backed resources must stay lazy');}};}}));
-  const files=await readTree({async *values(){yield* entries;}},new Map(),{fileBacked:true});assert.equal(reads,2);assert.equal(files.size,2);assert.equal([...files.values()].reduce((sum,file)=>sum+file.size,0),200*1024*1024);
+test('native game folders exceed the former 200MB limit without intermediate buffers',async()=>{
+  let reads=0;const entries=['a.wasm','b.pck'].map(name=>({kind:'file',name,getFileInfo:async()=>({size:110*1024*1024}),getFile:async()=>{reads++;return {size:110*1024*1024,arrayBuffer:()=>{throw Error('File-backed resources must stay lazy');}};}}));
+  const files=await readTree({async *values(){yield* entries;}},new Map(),{fileBacked:true});assert.equal(reads,2);assert.equal(files.size,2);assert.equal([...files.values()].reduce((sum,file)=>sum+file.size,0),220*1024*1024);
 });
 import {searchGames} from '../offline-html/search.js';
 import {checkUpload,cropRect} from '../offline-html/improvements.js';
@@ -54,13 +53,13 @@ test('upload preflight detects missing static/Godot resources and malformed arch
   const result=await checkUpload([new File([zip],'game.zip')],library,preview,localResources);assert.equal(result.entry,'index.html');assert.deepEqual(result.missing,[]);
   const folder=[file('index.html','<img src="picture.png">'),new File(['pixels'],'picture.png')];for(const f of folder)Object.defineProperty(f,'webkitRelativePath',{value:'release/'+f.name});
   assert.equal((await checkUpload(folder,library,preview,localResources)).entry,'index.html');
-  await assert.rejects(checkUpload([{name:'big.zip',size:201*1024*1024}],library,preview,localResources),/200MB/);
+  await assert.rejects(checkUpload([{name:'big.zip',size:2**31}],library,preview,localResources),/2GB/);
   await assert.rejects(checkUpload([file('A.html','a'),file('a.html','b')],library,preview,localResources),/同じ名前/);
 });
 test('oversized single-file uploads fail before buffering or creating destination files',async()=>{
   for(const name of ['large.html','large.zip','large.pyxapp']){
     const memory=memoryFolder();let reads=0;
-    await assert.rejects(postGame(memory.root,[{name,size:(name.endsWith('.zip')?201:51)*1024*1024,arrayBuffer:async()=>{reads++;throw Error('must not buffer');}}],preview),name.endsWith('.zip')?/200MB/:/50MB/);
+    await assert.rejects(postGame(memory.root,[{name,size:name.endsWith('.pyxapp')?51*1024*1024:2**31,arrayBuffer:async()=>{reads++;throw Error('must not buffer');}}],preview),name.endsWith('.pyxapp')?/50MB/:/2GB/);
     assert.equal(reads,0);assert.equal(memory.files.size,0);assert.equal(memory.folders.size,0);
   }
 });
@@ -736,7 +735,7 @@ test('file-backed loading avoids binary reads, rewrites HTML/CSS, enforces size 
   for(const name of ['game.wasm','game.pck','image.png','script.js'])assert(files.get(name) instanceof File);
   entries.set('game.pck','updated-pck');const latest=await readTree(folder,new Map(),{fileBacked:true});assert.equal(await latest.get('game.pck').text(),'updated-pck');assert.equal(await files.get('game.pck').text(),'pck');
   const oversized={async *values(){yield {name:'game.pck',kind:'file',getFile:async()=>({size:201*1024*1024,arrayBuffer:async()=>{throw Error('Must not read oversized data');}})};}};
-  await assert.rejects(readTree(oversized,new Map(),{fileBacked:true}),/200MB/);
+  assert.equal((await readTree(oversized,new Map(),{fileBacked:true})).get('game.pck').size,201*1024*1024);
 });
 test('cancelled background scans stop queued reads, drain active reads and never publish a partial list',async()=>{
   const controller=new AbortController();let armed=true,active=0,reads=0;const release=[];

@@ -95,7 +95,7 @@ internal static class PortalNative {
             if(String.Equals(dir.TrimEnd(Path.DirectorySeparatorChar),stop,StringComparison.OrdinalIgnoreCase))break;dir=Path.GetDirectoryName(dir);if(dir==null)break;
         }
         using(var stream=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.Read))using(var reader=new BinaryReader(stream)) {
-            if(stream.Length<88||stream.Length>200L*1024*1024||reader.ReadUInt16()!=0x5a4d)throw new Exception("WindowsのEXEファイルではありません。");
+            if(stream.Length<88||stream.Length>int.MaxValue||reader.ReadUInt16()!=0x5a4d)throw new Exception("WindowsのEXEファイルではありません。");
             stream.Position=60;long offset=reader.ReadUInt32();if(offset<64||offset>stream.Length-24)throw new Exception("EXEの起動情報が壊れています。");
             stream.Position=offset;if(reader.ReadUInt32()!=0x4550)throw new Exception("EXEの起動情報が壊れています。");stream.Position=offset+22;ushort flags=reader.ReadUInt16();if((flags&2)==0||(flags&0x2000)!=0)throw new Exception("DLLではなくEXEを選んでください。");
         }
@@ -129,7 +129,7 @@ internal static class PortalNative {
         if(path=="")throw new Exception("ファイルを指定してください。");
         if(action=="stat"){var attributes=File.GetAttributes(full);bool directory=(attributes&FileAttributes.Directory)!=0;Reply(stream,200,new{kind=directory?"directory":"file",size=directory?0:new FileInfo(full).Length},true);return;}
         if(action=="read"){
-            int limit=200*1024*1024;object value;if(data.TryGetValue("limit",out value)){if(!(value is int)||(int)value<0||(int)value>limit)throw new Exception("読み込み上限が不正です。");limit=(int)value;}
+            int limit=int.MaxValue;object value;if(data.TryGetValue("limit",out value)){if(!(value is int)||(int)value<0||(int)value>limit)throw new Exception("読み込み上限が不正です。");limit=(int)value;}
             using(var input=new FileStream(full,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
                 long length=input.Length;if(length>limit)throw new Exception("ファイルのサイズが上限を超えたか、読み込み前に変わりました。一覧を更新してもう一度試してください。");
                 byte[] prefix=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: null\r\nVary: Origin\r\nContent-Length: "+length+"\r\n\r\n");stream.Write(prefix,0,prefix.Length);

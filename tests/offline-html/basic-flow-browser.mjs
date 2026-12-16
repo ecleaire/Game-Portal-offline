@@ -60,7 +60,7 @@ try{
  await expect(card.locator('.game-title-link')).toBeFocused();
  // Reject oversized entries before allocating buffers, including files placed directly in the library.
  for(const kind of ['html','zip','pyxapp']){
-  await page.evaluate(kind=>{window.entryReadCount=0;window.realEntry=games[0].handle;window.realKind=games[0].kind;games[0].kind=kind;games[0].handle={getFile:async()=>({size:(kind==='pyxapp'?51:201)*1024*1024,arrayBuffer:async()=>{window.entryReadCount++;return new ArrayBuffer(0);}})};},kind);
+  await page.evaluate(kind=>{window.entryReadCount=0;window.realEntry=games[0].handle;window.realKind=games[0].kind;games[0].kind=kind;games[0].handle={getFile:async()=>({size:(kind==='pyxapp'?51:2049)*1024*1024,arrayBuffer:async()=>{window.entryReadCount++;return new ArrayBuffer(0);}})};},kind);
   await card.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(()=>window.entryReadCount),0,'oversized '+kind+' must not allocate');await expect(page.locator('#playerStatus')).toContainText('以内');assert.equal(await page.evaluate(()=>activePlay),null);await page.locator('#closePlayer').click();await page.evaluate(()=>{games[0].handle=window.realEntry;games[0].kind=window.realKind;});
  }
  // Returning during a slow game read must cancel the launch and release the session.
@@ -88,6 +88,24 @@ try{
  await expect(page.locator('#player .game-format')).toHaveText('HTML');
  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
  await page.locator('#closePlayer').click();
+ // Alt+Enter is handled in the focused game, including when already fullscreen.
+ await card.locator('.game-title-link').click();
+ await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
+ await page.locator('#frame').focus();
+ await page.keyboard.press('Alt+Enter');
+ await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'),null,{timeout:5000});
+ await page.keyboard.press('Alt+Enter');
+ await page.waitForFunction(()=>!document.fullscreenElement,null,{timeout:5000});
+ await page.locator('#closePlayer').click();
+ await page.evaluate(async()=>{
+   await library.writeFile(root,'WebGL-test.html','<p>Could not get WebGL context: this browser or environment may not support WebGL.</p>');
+   await refresh();
+ });
+ await page.locator('.game-title-link').filter({hasText:'WebGL-test'}).click();
+ await expect(page.locator('#playerStatus')).toContainText('GP-4003');
+ await expect(page.locator('#retryPlaying')).toBeVisible();
+ await page.locator('#closePlayer').click();
+ await page.evaluate(async()=>{await root.removeEntry('WebGL-test.html'); await refresh();});
  // A real failed scan uses a provisional path ID. Restore the original
  // sidecar and ensure retry opens the saved identity, not the fallback.
  const savedSettings=await page.evaluate(async()=>{

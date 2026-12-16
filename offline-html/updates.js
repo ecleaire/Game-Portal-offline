@@ -13,7 +13,7 @@ function record(value,path,tools){
   if(value.version===null){if(value.entry!==path.split('/').slice(1).join('/'))throw new Error('元の本体の保存先が一致しません。');return value;}
   if(!uuid.test(value.version)||!Array.isArray(value.files)||!value.files.length||value.files.length>500)throw new Error('本体更新の記録を確認してください。');
   let bytes=0;const names=new Set();for(const file of value.files){tools.safePath(file.path);if(names.has(file.path.toLowerCase())||!Number.isSafeInteger(file.size)||file.size<0||!/^[0-9a-f]{64}$/.test(file.sha256))throw new Error('本体更新のファイル記録が不正です。');names.add(file.path.toLowerCase());bytes+=file.size;}
-  if(bytes>200*1024*1024||!value.files.some(f=>f.path===value.entry))throw new Error('本体更新の容量・起動ファイルを確認してください。');return value;
+  if(!Number.isSafeInteger(bytes)||!value.files.some(f=>f.path===value.entry))throw new Error('本体更新の容量・起動ファイルを確認してください。');return value;
 }
 function parseSelector(text,path,id,tools){
   const value=JSON.parse(text);if(value.schema!==1||value.gamePath!==path||!/^[0-9a-f]{32}$/.test(value.gameId)||id&&value.gameId!==id||!uuid.test(value.revision))throw new Error('本体更新の作品ID・保存先が一致しません。');

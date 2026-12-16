@@ -1255,9 +1255,19 @@ async function render() {
     const type = document.createElement('p'); type.className = 'type'; type.textContent = game.developmentEnvironment || (game.kind === 'pyxapp' ? 'Pyxel' : game.kind === 'exe' ? 'Windowsゲーム' : 'Webゲーム');
     const tags = document.createElement('div'); tags.className = 'tags';
     for(const tag of game.tags)tags.append(gameTagButton(tag));tags.hidden=!game.tags.length;
-    const playCurrent=()=>{const current=games.find(item=>item.path===game.path&&item.id===game.id);if(current)return action(()=>playGame(current),false,true);};
+    const playCurrent=(event)=>{
+      const current=games.find(item=>item.path===game.path&&item.id===game.id);
+      if(!current)return;
+      const direct=event?.isTrusted && (event.currentTarget===open || event.currentTarget===thumb)
+        && current.kind==='exe' && game.kind==='exe' && nativeBridge && !/Mac/i.test(navigator.platform);
+      return action(async()=>{
+        await playGame(current);
+        if (direct && openedGame===current && !current.settingsError && !syncPaused &&
+            !playerRequest && $('#player').open && !closingPlayer) await launchOpenedNative();
+      },false,true);
+    };
     if(game.tags.length){const more=document.createElement('button');more.type='button';more.className='tag game-tags-more';more.textContent='＋'+game.tags.length;more.setAttribute('aria-label','すべてのタグをゲーム情報で見る');more.onclick=playCurrent;tags.append(more);}
-    const open=document.createElement('a');open.href='#player';open.className='game-title-link';const titleText=document.createElement('span');titleText.className='game-title-text';titleText.textContent=game.title;open.append(titleText);open.onclick=event=>{event.preventDefault();playCurrent();};title.replaceChildren(open);
+    const open=document.createElement('a');open.href='#player';open.className='game-title-link';const titleText=document.createElement('span');titleText.className='game-title-text';titleText.textContent=game.title;open.append(titleText);open.onclick=event=>{event.preventDefault();playCurrent(event);};title.replaceChildren(open);
     const thumb=document.createElement('a');thumb.href='#player';thumb.className='game-thumb-link';thumb.tabIndex=-1;thumb.setAttribute('aria-label',game.title+'の画面を開く');thumb.onclick=open.onclick;thumb.append(cover);
     const favorite=document.createElement('button');favorite.type='button';favorite.className='secondary favorite-button';favorite.dataset.gameId=game.id||'';favorite.dataset.gamePath=game.path;updateFavoriteButton(favorite,game);favorite.onclick=event=>{event.stopPropagation();toggleFavorite(favorite,game);};
     if (launcherEdition === 'player') body.append(type);
@@ -1339,7 +1349,7 @@ function updatePlayerInfo(){
   const latest=games.find(g=>g.path===openedGame.path&&g.id===openedGame.id);if(latest)openedGame=latest;
   const native=openedGame.kind==='exe',mac=/Mac/i.test(navigator.platform);
   $('#nativeLaunch').hidden=!native;$('#nativeLaunch').disabled=busy||mac||!nativeBridge||!!openedGame.settingsError||syncPaused;
-  $('#nativeReason').hidden=!native;$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'Windowsの別ウィンドウで起動します。信頼できるゲームだけ実行してください。セーブはゲーム自身が管理します。':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
+  $('#nativeReason').hidden=!native||(!mac&&!!nativeBridge);$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
   $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
   showGameFormat($('#playerEnvironment'),openedGame);
@@ -1359,7 +1369,7 @@ function updatePlayerInfo(){
   $('#editPlaying').hidden=!editingEnabled;$('#captureButton').hidden=!editingEnabled||native;$('#captureReason').hidden=!editingEnabled||native;$('#editPlayingReason').hidden=!editingEnabled;
   $('#editPlayingReason').textContent=openedGame.settingsError?'設定の確認が必要です。「ライブラリ点検」を確認してください。':!editingEnabled?'編集するには「設定」で追加・編集を有効にしてください。':'';
   $('#updatePlaying').hidden=!editingEnabled||native;$('#updatePlayingReason').hidden=!editingEnabled||native;
-  $('#updatePlayingReason').textContent=!updateTools.canUpdateGame(openedGame)?'本体更新は「投稿」で追加した作品に対応しています。':openedGame.contentPending?'前回の本体更新の結果が未確認です。「本体を更新」から確認してください。':openedGame.contentWarning||'';
+  $('#updatePlayingReason').textContent=!updateTools.canUpdateGame(openedGame)?'直接配置した作品は保管フォルダー内で差し替え、一覧を更新してください。':openedGame.contentPending?'前回の本体更新の結果が未確認です。「本体を更新」から確認してください。':openedGame.contentWarning||'';
 }
 let tagControls = [], autoEnvironmentTag='';
 function addEnvironmentTag(){
@@ -1708,12 +1718,12 @@ async function loadGame(game,task) {
   const unlock=session.release,loadController=task.controller;let loading=true,releaseRequested=false;
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
-    const entryLimit=game.kind==='pyxapp'?50:200;
+    const entryLimit=game.kind==='pyxapp'?50:2048;
     const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
-    if(entryInfo && entryInfo.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if(entryInfo && entryInfo.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
     const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
-    if(file.size>entryLimit*1024*1024)throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
+    if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
     loadingStage(task,'起動ファイルを取得中',false);
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
@@ -1741,9 +1751,12 @@ async function loadGame(game,task) {
         async signal=>{
           if(game.kind!=='zip'){
             loadingStage(task,'作品フォルダーの素材を確認中');
-            // Keep registered sibling HTML games out of the current asset set.
+            // A library root can also contain separate exported games.
             const otherGames = new Set();
             for (const sibling of games) {
+              if (game.folder === root && sibling.path.includes('/') && sibling.path.split('/')[0].startsWith('game-') && updateTools.canUpdateGame(sibling)) {
+                otherGames.add(sibling.path.split('/')[0]);
+              }
               if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
                   sibling.entry !== game.entry) otherGames.add(sibling.entry);
             }
@@ -1803,6 +1816,19 @@ async function loadGame(game,task) {
     markPlaying(session);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
+      if(message?.type==='webgl-failed' && !playerRequest) {
+        $('#playerStatus').textContent='WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。（エラー番号 GP-4003）';
+        $('#retryPlaying').hidden=false;
+        $('#loadStage').hidden=true;
+        if (gameLoading===task) { gameLoading=null;updateGameLoadControls(); }
+        playerFailed=true;
+        revealFrame();
+        return;
+      }
+      if(message?.type==='toggle-fullscreen') {
+        if (!navigator.userActivation || navigator.userActivation.isActive) void toggleGameFullscreen();
+        return;
+      }
       if(message?.type==='return-list' && !playerRequest && !document.querySelector('dialog[open]:not(#player)')) {
         void closePlayer();
         return;
@@ -1860,14 +1886,15 @@ $('#restartWithoutSave').onclick=()=>{
   if(!activePlay?.supportsSave||!stopGame||$('#restartWithoutSave').disabled)return;
   requestPlayerOperation('reload',!activePlay.temporary);return runPlayerReloads();
 };
-$('#nativeLaunch').onclick=()=>action(async()=>{
+$('#nativeLaunch').onclick=()=>action(launchOpenedNative,false,true);
+async function launchOpenedNative(){
   await requireLibraryConnection();if(openedGame?.kind!=='exe'||openedGame.settingsError)throw new Error('ゲームの設定を確認してください。');
   const launchedGame=openedGame,launchedLibrary=localLibrary;
   await checkLaunchSettings(launchedGame);
   if (openedGame !== launchedGame || localLibrary !== launchedLibrary || playerRequest) return;
   try{await nativeTools.launchNative(nativeBridge,launchedLibrary,launchedGame,compatibilityTools.LAUNCHER_VERSION);$('#playerStatus').textContent='Windowsの別ウィンドウで起動しました。';void changeGameView(launchedGame,{played:true},launchedLibrary).catch(error=>reportError(error));}
   catch(error){$('#playerStatus').textContent='EXEを起動できませんでした。起動補助とWindowsのアクセス許可を確認してください：'+error.message;throw new Error($('#playerStatus').textContent,{cause:error});}
-},false,true);
+}
 const helpTopics=[...document.querySelectorAll('.help-index [data-help-topic]')];
 function markHelpTopic(id){for(const button of helpTopics){if(button.dataset.helpTopic===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');}}
 function resetHelp(){ $('#helpContent').scrollTop=0;$('.help-index').scrollTop=0;$('.help-index').scrollLeft=0;markHelpTopic('helpSetup'); }
@@ -2554,10 +2581,26 @@ for (const [dialog, opener] of [
     }
   }).observe(dialog, {attributes:true, attributeFilter:['open']});
 }
-$('#fullscreen').onclick = async () => {
+$('#fullscreen').title='全画面切り替え（Alt＋Enter）';
+$('#fullscreen').setAttribute('aria-keyshortcuts','Alt+Enter');
+$('#fullscreen').onclick = toggleGameFullscreen;
+window.addEventListener('keydown', event => {
+  if (!event.isTrusted || event.isComposing || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.key !== 'Enter' || !$('#player').open || !activePlay || document.querySelector('dialog[open]:not(#player)')) return;
+  event.preventDefault();
+  if (!event.repeat) void toggleGameFullscreen();
+}, true);
+async function toggleGameFullscreen() {
+  if (!activePlay || playerRequest || !$('#player').open || $('#frame').hidden ||
+      document.querySelector('dialog[open]:not(#player)')) return;
   const frame = $('#frame');
   frame.focus({preventScroll:true});
   try {
+    const current = document.fullscreenElement || document.webkitFullscreenElement;
+    if (current === frame) {
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      return;
+    }
     const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
     if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
     await request.call(frame);

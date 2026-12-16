@@ -34,7 +34,7 @@ try{
  assert.equal((await api({...payload,libraryId:'c'.repeat(32)})).status,400);
  const uploading=join(disk,state.game.path,'..','.gameportal-uploading');await writeFile(uploading,'incomplete');assert.equal((await api(payload)).status,400);await unlink(uploading);
  const realExe=join(disk,state.game.path),savedExe=await readFile(realExe);await writeFile(realExe,'corrupt');assert.equal((await api(payload)).status,400);await writeFile(realExe,savedExe);
- await page.locator('.game-title-link').click();await expect(page.locator('#nativeLaunch')).toBeEnabled();await expect(page.locator('#frame')).toBeHidden();await expect(page.locator('#saveTools')).toBeHidden();await expect(page.locator('#updatePlaying')).toBeHidden();await page.locator('#nativeLaunch').click();await page.waitForFunction(()=>!busy);await expect(page.locator('#playerStatus')).toContainText('別ウィンドウで起動しました');
+ await page.locator('.game-title-link').click();await expect(page.locator('#nativeLaunch')).toBeEnabled();await expect(page.locator('#frame')).toBeHidden();await expect(page.locator('#saveTools')).toBeHidden();await expect(page.locator('#updatePlaying')).toBeHidden();await expect(page.locator('#nativeReason')).toBeHidden();await page.waitForFunction(()=>!busy);await expect(page.locator('#playerStatus')).toContainText('別ウィンドウで起動しました');
  const marker=join(disk,state.game.path,'..','native-started.txt');for(let n=0;n<50;n++){try{await access(marker);break;}catch{await delay(50);}}assert.equal(await readFile(marker,'utf8'),'support-data');
  assert.equal((await api(payload)).status,409,'the same native game cannot launch twice');
  // A file reached through a junction is rejected, even if the ID and filename match.

@@ -194,7 +194,7 @@ do {
         case "stat":let values=try url.resourceValues(forKeys:[.isDirectoryKey,.isRegularFileKey,.fileSizeKey]);guard values.isDirectory == true || values.isRegularFile == true else{throw PortalError("通常のファイルではないため読み取れません。")};reply(connection,200,try json(["kind":values.isDirectory == true ? "directory":"file","size":values.isDirectory == true ? 0:values.fileSize ?? 0]))
         case "read":
             guard !path.isEmpty else{throw PortalError("ファイルを指定してください。")}
-            var limit=200*1024*1024
+            var limit=2147483647
             if let value=data["limit"]{guard let number=value as? NSNumber,CFGetTypeID(number) != CFBooleanGetTypeID(),number.doubleValue>=0,number.doubleValue<=Double(limit),number.doubleValue.rounded(.down)==number.doubleValue else{throw PortalError("読み込み上限が不正です。")};limit=number.intValue}
             reply(connection,200,try read(url,limit),true)
         default:throw PortalError("この自動接続は読み取り専用です。")

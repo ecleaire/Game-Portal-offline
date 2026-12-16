@@ -62,7 +62,7 @@ test('native resource preflight validates sizes and carries the reserved limit t
   });
   const root=await nativeFolder({origin:'http://127.0.0.1:12345',token:'test'},'1.0.0'),file=await root.getFileHandle('game.wasm');
   assert.deepEqual(await file.getFileInfo(),{size:3});assert.equal((await file.getFile()).size,3);
-  for(const invalid of [-1,NaN,'3',201*1024*1024,Number.MAX_SAFE_INTEGER+1]){size=invalid;await assert.rejects(file.getFileInfo(),/200MB/);}
+  for(const invalid of [-1,NaN,'3',2**31,Number.MAX_SAFE_INTEGER+1]){size=invalid;await assert.rejects(file.getFileInfo(),/2GB/);}
   assert.equal(reads,1);
 });
 
@@ -71,7 +71,7 @@ test('EXE validation reads bounded headers and rejects corrupt executables and r
   await assert.rejects(validateExe(exe(0x2002)),/EXE/);
   await assert.rejects(validateExe(exe(0)),/EXE/);
   await assert.rejects(validateExe(new File(['bad'],'broken.exe')),/EXE/);
-  await assert.rejects(validateExe({size:201*1024*1024,slice(){throw Error('must not read');}}),/200MB/);
+  await assert.rejects(validateExe({size:2**31,slice(){throw Error('must not read');}}),/2GB/);
   const bytes=new Uint8Array(await exe().arrayBuffer());new DataView(bytes.buffer).setUint32(60,127,true);
   await assert.rejects(validateExe(new File([bytes],'corrupt.exe')),/壊れ/);
   let reads=0;const file=exe();await validateExe({size:file.size,slice(start,end){reads+=end-start;return file.slice(start,end);}});assert.equal(reads,88);

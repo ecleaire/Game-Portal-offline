@@ -450,12 +450,13 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
       if(++visited>10000)throw new Error('フォルダー内の項目が多すぎます。書き出したゲームだけを選んでください。');
       if (entry.name.startsWith('.') || entry.name === '__MACOSX') continue;
       const path = prefix + entry.name;
+      if (entry.kind==='directory' && entry.name.startsWith('GAME-PORTAL-backup-')) continue;
       if (otherGames?.has(path) && !preloaded.has(path)) continue;
       safePath(path);
       if (entry.kind === 'directory') await walk(entry, path + '/', depth + 1);
       else {
-        if (/\.(zip|pyxapp|exe)$/i.test(path) || isGamePortalSidecar(entry.name) || /^GAME-PORTAL\.html$/i.test(entry.name)) continue;
-        if (entries.length >= MAX_FILES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+        if (/\.(zip|pyxapp|exe)$/i.test(path) || isGamePortalSidecar(entry.name) || isLauncherEntry(entry.name)) continue;
+        if (entries.length >= MAX_FILES) throw Object.assign(new Error('ゲーム素材が500ファイルを超えています。作品ごとにフォルダーを分けてください。'),{code:'UPLOAD_LIMIT'});
         entries.push({path, entry});
       }
     }
@@ -466,14 +467,14 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
   // Native reads copy data over the bridge. Reserve the whole game before any
   // resource bodies are fetched; ordinary browser File snapshots remain lazy.
   if(entries.some(({entry})=>typeof entry.getFileInfo==='function')){
-    let reserved=0,index=0,failed;
+    let index=0,failed;
     await Promise.all(Array.from({length:Math.min(limit,entries.length)},async()=>{
       while(!failed&&!signal?.aborted&&index<entries.length){
         const {path,entry}=entries[index++];
         try{const ready=preloaded.get(path),size=ready?ready.byteLength:typeof entry.getFileInfo==='function'?(await read(()=>entry.getFileInfo())).size:0;
-          if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');reserved+=size;
+          if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');
           if(!ready && size>=16*1024*1024)largeNativeFiles++;
-          if(reserved>MAX_BYTES)throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+          if(size>0x7fffffff)throw new Error('起動補助で扱えるサイズは1ファイル2GB未満です。');
         }catch(error){failed ||= error;}
       }
     }));
@@ -488,7 +489,7 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
       try {
         const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
         bytes += ready ? ready.byteLength : file.size;
-        if (bytes > MAX_BYTES) throw new Error('ゲームは500ファイル・展開後200MB以内にしてください。');
+        if (!fileBacked && bytes > MAX_BYTES) throw new Error('メモリ内のプレビューは200MB以内にしてください。');
         // Keep large assets file-backed. Only HTML/CSS need rewriting as text.
         // File snapshots are acquired anew for every launch, never cached.
         contents[index] = ready || (fileBacked && !/\.(?:html?|css)$/i.test(path) ? file : new Uint8Array(await read(()=>file.arrayBuffer())));
@@ -503,9 +504,10 @@ export async function postGame(root, files, packageTools, onProgress = () => {},
   await checkCompatibility(root);
   files = [...files];
   onProgress({phase:'validate',current:0,total:files.length});
-  if (!files.length || files.length > MAX_FILES || files.reduce((n, f) => n + f.size, 0) > MAX_BYTES) throw new Error('投稿は500ファイル・200MB以内にしてください。');
+  if (!files.length || files.length > MAX_FILES) throw new Error('投稿は500ファイル以内にしてください。');
+  if (files.some(file=>!Number.isSafeInteger(file.size)||file.size<0||file.size>0x7fffffff)) throw new Error('1ファイル2GB未満の作品を選んでください。');
   const single = files.length === 1 && !files[0].webkitRelativePath;
-  if(single&&!/\.(exe|zip)$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('単体ファイルは50MB以内にしてください。');
+  if(single&&/\.pyxapp$/i.test(files[0].name)&&files[0].size>50*1024*1024)throw new Error('PYXAPPは50MB以内にしてください。');
   if (single && !/\.(html?|zip|pyxapp|exe)$/i.test(files[0].name)) throw new Error('HTML・ZIP・PYXAPP・EXEを選択してください。');
   const paths = uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0],root:''}:null:nativeLayout(paths);

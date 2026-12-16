@@ -9,7 +9,7 @@ struct DesktopError: Error {
     let name: String
     init(_ message: String, _ name: String = "NotReadableError") { self.message = message; self.name = name }
 }
-let desktopLimit = 200 * 1024 * 1024
+let desktopLimit = 2147483647
 func desktopJSON(_ value: Any) throws -> Data { return try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) }
 func desktopSchema(_ value: Any?) -> Bool { guard let number = value as? NSNumber else { return false }; return CFGetTypeID(number) != CFBooleanGetTypeID() && number.doubleValue == 1 }
 func desktopObject(_ bytes: Data) throws -> [String: Any] {

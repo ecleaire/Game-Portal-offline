@@ -7,7 +7,7 @@ export async function checkUpload(input, library, preview, localResources, {sign
   const files=[...input], bytes=files.reduce((n,f)=>n+f.size,0);
   if(!files.length)throw uploadError('UPLOAD_LIMIT','ゲームファイルを選んでください。');
   if(files.length>500)throw uploadError('UPLOAD_LIMIT','選択中は'+files.length+'件です。500ファイル以内にしてください。');
-  if(bytes>200*1024*1024)throw uploadError('UPLOAD_LIMIT','選択中は'+Math.ceil(bytes/1024/1024)+'MBです。200MB以内にしてください。');
+  if(files.some(f=>!Number.isSafeInteger(f.size)||f.size<0||f.size>0x7fffffff))throw uploadError('UPLOAD_LIMIT','1ファイル2GB未満の作品を選んでください。');
   const single=files.length===1&&!files[0].webkitRelativePath;
   const paths=library.uploadPaths(files);
   const native=single?/\.exe$/i.test(files[0].name)?{entry:paths[0]}:null:nativeLayout(paths);
@@ -15,7 +15,7 @@ export async function checkUpload(input, library, preview, localResources, {sign
   let contents,entry,expandedBytes=bytes;
   if(single){
     const file=files[0];if(!/\.(html?|zip|pyxapp)$/i.test(file.name))throw uploadError('UPLOAD_TYPE','HTML・ZIP・PYXAPPを選択してください。');
-    if(!/\.zip$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
+    if(/\.pyxapp$/i.test(file.name)&&file.size>50*1024*1024)throw uploadError('SINGLE_FILE_LIMIT','単体ファイルは50MB以内にしてください。');
     if(/\.pyxapp$/i.test(file.name)){library.validatePyxapp(await file.arrayBuffer());return{entry:file.name,bytes,expandedBytes:null,count:1,missing:[],external:[],unverified:['PYXAPPの起動情報・構造を確認しました。Pythonの依存とゲーム内動作は実行確認が必要です。'],checkedFiles:0};}
     if(/\.zip$/i.test(file.name)){
       try{contents=await preview.unpackPrivateZip(file,undefined,{fileBacked:true,concurrency:2,signal,onBytes});}
