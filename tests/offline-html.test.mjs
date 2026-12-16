@@ -857,6 +857,38 @@ test('playing a ZIP reuses text already fetched alongside nearby headers',async(
  for(let i=0;i<styles.length;i++)assert.equal(new TextDecoder().decode(files.get(styles[i].name)),'.tile'+i+'{}');
  assert(files.get('level.pck') instanceof Blob);
 });
+test('ZIP playback reuses only matching compressed WASM, validates sizes and keeps game data fresh',async()=>{
+ const {deflateRawSync}=await import('node:zlib');
+ const wasm=Buffer.alloc(2*1024*1024,57);
+ async function snapshot(value,delta=0,pck='one'){
+  const bytes=Buffer.alloc(wasm.length,value);
+  const zip=await packageWebFiles([new File(['<html></html>'],'index.html'),new File([pck],'game.pck'),new File([bytes],'game.wasm')]);
+  const raw=Buffer.from(await zip.arrayBuffer()),endAt=raw.length-22,centralAt=raw.readUInt32LE(endAt+16);
+  const central=Buffer.from(raw.subarray(centralAt,endAt)),end=Buffer.from(raw.subarray(endAt));
+  let at=0;
+  for(let i=0;i<2;i++)at+=46+central.readUInt16LE(at+28)+central.readUInt16LE(at+30)+central.readUInt16LE(at+32);
+  const local=central.readUInt32LE(at+42),start=local+30+raw.readUInt16LE(local+26)+raw.readUInt16LE(local+28);
+  const header=raw.subarray(0,start),packed=deflateRawSync(bytes);
+  header.writeUInt16LE(8,local+8);header.writeUInt32LE(packed.length,local+18);header.writeUInt32LE(bytes.length+delta,local+22);
+  central.writeUInt16LE(8,at+10);central.writeUInt32LE(packed.length,at+20);central.writeUInt32LE(bytes.length+delta,at+24);
+  end.writeUInt32LE(start+packed.length,16);
+  return new File([header,packed,central,end],'game.zip',{lastModified:100});
+ }
+ const play={fileBacked:true,playback:true};
+ const first=(await unpackPrivateZip(await snapshot(57),undefined,play)).get('game.wasm');
+ const progress=[];
+ const second=await unpackPrivateZip(await snapshot(57,0,'two'),undefined,{...play,onBytes:(...args)=>progress.push(args)});
+ assert.equal(second.get('game.wasm'),first);
+ assert.equal(await second.get('game.pck').text(),'two');
+ assert.equal(progress.at(-1)[0],progress.at(-1)[1]);
+ const validated=await unpackPrivateZip(await snapshot(57),undefined,{fileBacked:true});
+ assert.notEqual(validated.get('game.wasm'),first);
+ const changed=(await unpackPrivateZip(await snapshot(58),undefined,play)).get('game.wasm');
+ assert.notEqual(changed,first);
+ assert.equal(new Uint8Array(await changed.arrayBuffer())[0],58);
+ await assert.rejects(unpackPrivateZip(await snapshot(58,1),undefined,play),/invalid_preview/);
+});
+
 test('playing ZIPs keeps large binary assets in Blob storage and checks streamed sizes',async()=>{
  const {deflateRawSync}=await import('node:zlib');
  const body='<h1>Offline ZIP</h1>',asset=Buffer.alloc(2*1024*1024,57),stored=Buffer.from([0,1,2,255]);

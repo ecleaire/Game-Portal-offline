@@ -105,6 +105,34 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
   return blob;
 }
 
+// One immutable engine image per launcher. Hash the actual compressed bytes,
+// never the filename, modification time or the ZIP's untrusted CRC. Submission
+// checks always inflate from scratch. Game state and PCK files stay uncached.
+let lastEngine;
+async function playbackEngine(raw, expected, signal, onChunk) {
+  const type='application/wasm';
+  if (expected>48*1024*1024 || raw.size>12*1024*1024 || !globalThis.crypto?.subtle)
+    return inflateAsset(raw,expected,type,signal,onChunk);
+  signal.throwIfAborted();
+  const packed=await raw.arrayBuffer();
+  signal.throwIfAborted();
+  let digest;
+  try { digest=await crypto.subtle.digest('SHA-256',packed); }
+  catch { return inflateAsset(raw,expected,type,signal,onChunk); }
+  signal.throwIfAborted();
+  const key=Array.from(new Uint8Array(digest)).join('.');
+  if (lastEngine?.key===key && lastEngine.blob.size===expected) {
+    const blob=lastEngine.blob;
+    onChunk?.(expected);
+    return blob;
+  }
+  lastEngine=undefined;
+  const blob=await inflateAsset(new Blob([packed]),expected,type,signal,onChunk);
+  signal.throwIfAborted();
+  lastEngine={key,blob};
+  return blob;
+}
+
 // Selection snapshots are immutable. Remember only that validation completed,
 // never the expanded files, and never identify an archive by name or date.
 const verifiedArchives = new WeakSet();
@@ -235,6 +263,8 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
+        else if (asset && playback && entry.size >= 1024 * 1024 && mime(entry.name)==='application/wasm')
+          contents[index] = await playbackEngine(raw, entry.size, expansion.signal, onBytes && advance);
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), expansion.signal, onBytes && advance);
         else contents[index] = await inflate(raw, entry.size, expansion.signal);
         expansion.signal.throwIfAborted();onProgress(++completed,entries.length);
