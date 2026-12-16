@@ -1171,16 +1171,18 @@ function defaultCover(game,cover){
 async function makeCover(session,game,failed){
   if(game.thumbnail||!localLibrary)return;
   const key=coverKey(game);
-  const current=()=>activePlay===session&&stopGame&&!failed()&&!playerRequest&&!closingPlayer&&
+  const playerAtStart=stopGame;
+  const current=()=>activePlay===session&&playerAtStart&&stopGame===playerAtStart&&!failed()&&!playerRequest&&!closingPlayer&&
     !session.game.thumbnail&&coverKey(session.game)===key&&document.visibilityState==='visible';
   try{
     if(await localState.autoCover(key))return;
     for(const wait of [3000,5000]){
       await new Promise(done=>setTimeout(done,wait));
       if(!current())return;
-      const data=await stopGame.capture();
-      if(!current()||typeof data!=='string'||data.length>2000000||!data.startsWith('data:image/webp;base64,'))return;
+      const data=await playerAtStart.capture(true);
+      if(!current()||typeof data!=='string'||data.length>120000||!data.startsWith('data:image/webp;base64,'))return;
       const img=new Image();img.src=data;await img.decode();
+      if(!current()||img.naturalWidth!==384||img.naturalHeight!==216)return;
       const canvas=document.createElement('canvas');canvas.width=384;canvas.height=216;
       const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,384,216);
       const pixels=ctx.getImageData(0,0,384,216).data;
@@ -1189,7 +1191,7 @@ async function makeCover(session,game,failed){
         if(pixels[i+3]>100&&Math.abs(pixels[i]-pixels[0])+Math.abs(pixels[i+1]-pixels[1])+Math.abs(pixels[i+2]-pixels[2])>55)varied++;
       }
       if(varied<1200)continue;
-      const src=canvas.toDataURL('image/webp',.78);
+      const src=data;
       if(!current()||src.length>120000||!src.startsWith('data:image/webp;base64,'))return;
       const cached=cardCache.get(game.path);
       if(cached&&!cached.game.thumbnail&&coverKey(cached.game)===key)showCardImage(cached.cover,src);
@@ -1889,7 +1891,7 @@ async function loadGame(game,task) {
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
-        $('#loadStage').hidden=true;if(firstReady){void makeCover(session,game,()=>playerFailed);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+        $('#loadStage').hidden=true;if(firstReady){void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);

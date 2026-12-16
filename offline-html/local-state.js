@@ -331,11 +331,40 @@ export async function updateGameView(libraryId,gameId,change){
 }
 
 // Bounded local preview cache. A slot collision evicts only a disposable image.
+// Group card reads issued in one render. Never hold a write lock for thumbnails.
+let coverBatch;
+function readCoverSlot(name){
+  if(!coverBatch){
+    const batch=coverBatch=new Map();
+    Promise.resolve().then(async()=>{
+      coverBatch=null;
+      try{
+        const db=await openDatabase();
+        const tx=db.transaction('settings','readonly');
+        const store=tx.objectStore('settings');
+        const finish=()=>{for(const item of batch.values())item.resolve(null);};
+        const timeout=setTimeout(finish,8000);
+        tx.oncomplete=tx.onabort=()=>{clearTimeout(timeout);finish();};
+        for(const [slot,item] of batch){
+          const request=store.get(slot);
+          request.onsuccess=()=>item.resolve(request.result);
+          request.onerror=()=>item.resolve(null);
+        }
+      }catch{for(const item of batch.values())item.resolve(null);}
+    });
+  }
+  if(!coverBatch.has(name)){
+    const item={};
+    item.promise=new Promise(resolve=>{item.resolve=resolve;});
+    coverBatch.set(name,item);
+  }
+  return coverBatch.get(name).promise;
+}
 export async function autoCover(key,data){
   let slot=0;
   for(let i=0;i<key.length;i++)slot=(slot*31+key.charCodeAt(i))%257;
   const name='auto-cover:'+slot;
   if(data)return access('settings','readwrite',s=>s.put({key,data},name));
-  const hit=await access('settings','readonly',s=>s.get(name));
+  const hit=await readCoverSlot(name);
   return hit?.key===key&&typeof hit.data==='string'&&hit.data.startsWith('data:image/webp;base64,')?hit.data:null;
 }

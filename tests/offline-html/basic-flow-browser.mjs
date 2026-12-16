@@ -105,6 +105,17 @@ try{
  const autoCard=page.locator('.card').filter({hasText:'AutoCover'});
  await autoCard.locator('.game-title-link').click();
  await expect(autoCard.locator('.cover img')).toHaveAttribute('src',/^data:image\/webp/,{timeout:14000});
+ const captureResult=await page.evaluate(async()=>{
+   const size=async data=>{const img=new Image();img.src=data;await img.decode();return img.width;};
+   const pending=stopGame.capture(true).then(()=>false,()=>true);
+   const manual=await stopGame.capture();
+   const auto=await stopGame.capture(true);
+   const keys=['auto-a','auto-b','auto-a'];
+   await localState.autoCover(keys[0],auto);
+   const hits=await Promise.all(keys.map(k=>localState.autoCover(k)));
+   return [await pending,await size(manual),await size(auto),hits[0]===auto,hits[2]===auto,hits[1]===null];
+ });
+ expect(captureResult).toEqual([true,960,384,true,true,true]);
  await page.locator('#closePlayer').click();
  await page.evaluate(async()=>{await root.removeEntry('AutoCover.html');await refresh();});
  await page.locator('.game-title-link').filter({hasText:'WebGL-test'}).click();

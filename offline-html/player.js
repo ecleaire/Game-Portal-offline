@@ -26,7 +26,7 @@ export function encodeBase64(bytes) {
 }
 // Executed inside an opaque sandbox. Only game bytes, runtime bytes and its own
 // localStorage snapshot cross the message port; directory handles never do.
-async function captureGameCanvas() {
+async function captureGameCanvas(auto=false) {
   const canvases = [...document.querySelectorAll('canvas')].filter(c => c.width && c.height && c.getBoundingClientRect().width && c.getBoundingClientRect().height);
   const canvas = canvases.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
   if (!canvas) throw new Error('撮影できるゲーム画面がありません。「編集」から画像を選択してください。');
@@ -36,10 +36,10 @@ async function captureGameCanvas() {
       // Redraw its own canvas immediately before copying a WebGL framebuffer.
       const renderer=typeof vm!=='undefined'?vm.runtime?.renderer:null;
       if(renderer && (renderer.canvas||renderer._gl?.canvas)===canvas && typeof renderer.draw==='function')renderer.draw();
-      const image = document.createElement('canvas'); image.width = 960; image.height = 540;
-      const ctx=image.getContext('2d'), scale=Math.max(960/canvas.width,540/canvas.height);
-      ctx.drawImage(canvas,(960-canvas.width*scale)/2,(540-canvas.height*scale)/2,canvas.width*scale,canvas.height*scale);
-      resolve(image.toDataURL('image/webp',.85));
+      const image = document.createElement('canvas'); const w=image.width=auto?384:960, h=image.height=auto?216:540;
+      const ctx=image.getContext('2d'), scale=Math.max(w/canvas.width,h/canvas.height);
+      ctx.drawImage(canvas,(w-canvas.width*scale)/2,(h-canvas.height*scale)/2,canvas.width*scale,canvas.height*scale);
+      resolve(image.toDataURL('image/webp',auto ? .78 : .85));
     } catch(error) { reject(new Error('画面を撮影できません。外部画像を使用する作品は「編集」から画像を選択してください。')); }
   }));
 }
@@ -200,7 +200,7 @@ function webBootstrap(nonce) {
         return;
       }
       if (event.data?.type !== 'capture') return;
-      try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
+      try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas(event.data.auto)}); }
       catch(error) { port.postMessage({type:'thumbnail',requestId:event.data.requestId,error:error.message}); }
     };
     const snapshot = event.data.saved;
@@ -280,7 +280,7 @@ function pyxelBootstrap(nonce) {
       if (event.data?.type === 'ping') return port.postMessage({type:'pong'});
       if (event.data?.type === 'volume') return volume.setVolume(event.data.value);
       if (event.data?.type !== 'capture') return;
-      try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas()}); }
+      try { port.postMessage({type:'thumbnail',requestId:event.data.requestId,data:await window.captureGameCanvas(event.data.auto)}); }
       catch(error) { port.postMessage({type:'thumbnail',requestId:event.data.requestId,error:error.message}); }
     };
     const nativeFetch = fetch.bind(window);
@@ -461,11 +461,18 @@ export function startPlayer(frame, options, preview, onMessage) {
     }
     return promise;
   };
-  stop.capture = () => new Promise((resolve,reject)=>{
+  stop.capture = (auto=false) => new Promise((resolve,reject)=>{
     if(stopped || !started){reject(new Error('ゲームが起動していません。'));return;}
+    if(capture?.auto && !auto){
+      clearTimeout(capture.timer);
+      capture.reject(new Error('手動撮影を優先しました。'));
+      capture=null;
+    }
     if(capture){reject(new Error('撮影中です。'));return;}
     const id=crypto.randomUUID(),timer=setTimeout(()=>{capture=null;reject(new Error('撮影できませんでした。ゲームを開始してから再試行してください。'));},8000);
-    capture={id,timer,resolve,reject};channel.port1.postMessage({type:'capture',requestId:id});
+    capture={id,timer,resolve,reject,auto};
+    try{channel.port1.postMessage({type:'capture',requestId:id,auto});}
+    catch(error){clearTimeout(timer);capture=null;reject(error);}
   });
   window.addEventListener('message', ready);
   // Only watch the empty sandbox handshake. Game loading and gameplay can take longer.
