@@ -1069,6 +1069,19 @@ function toggleFavorite(button,game){
   if(restoreFocus&&localLibrary===libraryId&&focusRevision===interactionRevision&&document.activeElement===document.body)(replacement||$('#libraryView')).focus({preventScroll:true});
  });
 }
+if(launcherEdition==='player'){
+  // Keep quick views beside search; reuse the existing inputs and handlers.
+  const filters=$('#filters'), details=$('#filterDetails');
+  const extras=document.createElement('div');
+  extras.className='player-library-options';
+  extras.append($('#cardSize').closest('label'),$('#randomGame').parentElement);
+  details.querySelector('summary').firstChild.textContent='もっと探す ';
+  details.querySelector('summary').after(extras);
+  filters.prepend($('#libraryViewTools'));
+  $('#libraryView').parentElement.firstChild.textContent='表示 ';
+  $('#libraryView').options[0].textContent='すべてのゲーム';
+  $('#settingsTitle').after($('#appVersion'));
+}
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
 $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset.size=size;requestAnimationFrame(fitCardTags);try{localStorage.setItem('game-portal.card-size',size);}catch{status('表示サイズはこの画面に適用しました。このPCへの記憶はできませんでした。');}};
 $('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGames').value='played';else if($('#sortGames').value==='played')$('#sortGames').value='name-asc';renderLimit=cardBatch;render().catch(e=>reportError(e));};
