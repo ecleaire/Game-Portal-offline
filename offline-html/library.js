@@ -350,14 +350,14 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
     try { settings = await read(()=>loadGameSettings(root, path, folder)); }
     catch (error) {
       if(isTransientFolderReadError(error))throw error;
-      settings = { data: null, text: null }; settingsError = error.message;
+      settings = { data: null, text: null, unreadable:true }; settingsError = error.message;
     }
     signal?.throwIfAborted();
     const saved = settings.data || (Object.hasOwn(metadata.games, path) ? metadata.games[path] : {});
     const replacement=await read(()=>resolveGameContent(root,path,{safePath,getFile})),id=settings.data?.id||await gameId(path);
     if(replacement.contentError)settingsError= replacement.contentError;
     if(replacement.contentGameId&&replacement.contentGameId!==id)settingsError='ゲーム本体と作品情報のIDが一致しません。';
-    return { id, settingsText: settings.text, settingsError, path, kind, handle, folder, entry, title: typeof saved?.title === 'string' && saved.title.trim() ? saved.title.slice(0, 120) : title,
+    return { id, settingsText: settings.text, provisionalId:settings.unreadable === true, settingsError, path, kind, handle, folder, entry, title: typeof saved?.title === 'string' && saved.title.trim() ? saved.title.slice(0, 120) : title,
       tags: Array.isArray(saved?.tags) ? tagsFrom(saved.tags.filter(t => typeof t === 'string').join(',')) : [],
       developmentEnvironment: settings.data?.developmentEnvironment || (kind === 'pyxapp' ? 'Pyxel' : ''),
       description: typeof saved?.description === 'string' ? saved.description.slice(0,2000) : '',
