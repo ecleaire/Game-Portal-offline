@@ -111,6 +111,7 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
 let lastEngine;
 async function playbackEngine(raw, expected, signal, onChunk) {
   const type='application/wasm';
+  if(typeof DecompressionStream!=='function')throw new Error('preview_unsupported');
   if (expected>48*1024*1024 || raw.size>12*1024*1024 || !globalThis.crypto?.subtle)
     return inflateAsset(raw,expected,type,signal,onChunk);
   signal.throwIfAborted();
@@ -121,13 +122,52 @@ async function playbackEngine(raw, expected, signal, onChunk) {
   catch { return inflateAsset(raw,expected,type,signal,onChunk); }
   signal.throwIfAborted();
   const key=Array.from(new Uint8Array(digest)).join('.');
-  if (lastEngine?.key===key && lastEngine.blob.size===expected) {
+  if (lastEngine?.key===key) {
+    if(lastEngine.blob.size!==expected)throw new Error('invalid_preview');
     const blob=lastEngine.blob;
     onChunk?.(expected);
     return blob;
   }
   lastEngine=undefined;
-  const blob=await inflateAsset(new Blob([packed]),expected,type,signal,onChunk);
+  // The engine is already in memory. Feed bounded slices to the decoder
+  // without a second packed Blob or a Response round trip for every chunk.
+  let offset=0;
+  const input=new ReadableStream({
+    pull(controller){
+      if(offset===packed.byteLength){controller.close();return;}
+      const length=Math.min(64*1024,packed.byteLength-offset);
+      controller.enqueue(new Uint8Array(packed,offset,length));
+      offset+=length;
+    }
+  });
+  const reader=input.pipeThrough(new DecompressionStream('deflate-raw'),{signal}).getReader();
+  const parts=[],chunks=[];
+  let size=0,batch=0;
+  try {
+    while(true){
+      const {value,done}=await reader.read();
+      signal.throwIfAborted();
+      if(done)break;
+      size+=value.byteLength;
+      if(size>expected)throw new Error('invalid_preview');
+      chunks.push(value);
+      batch+=value.byteLength;
+      if(batch>=2*1024*1024){
+        parts.push(new Blob(chunks));
+        chunks.length=0;
+        onChunk?.(batch);
+        signal.throwIfAborted();
+        batch=0;
+      }
+    }
+    if(size!==expected)throw new Error('invalid_preview');
+    if(batch)onChunk?.(batch);
+    signal.throwIfAborted();
+  } catch(error){
+    void reader.cancel(error).catch(()=>{});
+    throw error;
+  } finally {reader.releaseLock();}
+  const blob=new Blob([...parts,...chunks],{type});
   signal.throwIfAborted();
   lastEngine={key,blob};
   return blob;

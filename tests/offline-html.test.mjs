@@ -859,7 +859,7 @@ test('playing a ZIP reuses text already fetched alongside nearby headers',async(
 });
 test('ZIP playback reuses only matching compressed WASM, validates sizes and keeps game data fresh',async()=>{
  const {deflateRawSync}=await import('node:zlib');
- const wasm=Buffer.alloc(2*1024*1024,57);
+ const wasm=Buffer.alloc(4*1024*1024+123,57);
  async function snapshot(value,delta=0,pck='one'){
   const bytes=Buffer.alloc(wasm.length,value);
   const zip=await packageWebFiles([new File(['<html></html>'],'index.html'),new File([pck],'game.pck'),new File([bytes],'game.wasm')]);
@@ -875,7 +875,15 @@ test('ZIP playback reuses only matching compressed WASM, validates sizes and kee
   return new File([header,packed,central,end],'game.zip',{lastModified:100});
  }
  const play={fileBacked:true,playback:true};
+ const stop=new AbortController();
+ const cancelled=await snapshot(57);
+ await assert.rejects(unpackPrivateZip(cancelled,undefined,{...play,signal:stop.signal,
+  onBytes(bytes,total){if(bytes>=2*1024*1024&&bytes<total)stop.abort();}
+ }),{name:'AbortError'});
  const first=(await unpackPrivateZip(await snapshot(57),undefined,play)).get('game.wasm');
+ assert.equal(first.type,'application/wasm');
+ assert.deepEqual(Buffer.from(await first.arrayBuffer()),wasm);
+ await assert.rejects(unpackPrivateZip(await snapshot(57,-1),undefined,play),/invalid_preview/);
  const progress=[];
  const second=await unpackPrivateZip(await snapshot(57,0,'two'),undefined,{...play,onBytes:(...args)=>progress.push(args)});
  assert.equal(second.get('game.wasm'),first);
