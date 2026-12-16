@@ -20,6 +20,22 @@ try{
  });
  await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
  await expect(page.locator('.card')).toHaveCount(2);
+ for(const width of [150,360,150]){
+  const rows=await page.evaluate(width=>{
+   const rows=[...document.querySelectorAll('#games .tags')];
+   for(const row of rows)row.style.width=width+'px';
+   fitCardTags();
+   return rows.map(row=>{
+    const more=row.querySelector('.game-tags-more');
+    const hidden=row.querySelectorAll('.game-tag[hidden]').length;
+    return {hidden,valid:more.hidden===(hidden===0)&&more.textContent==='＋'+hidden};
+   });
+  },width);
+  assert.equal(rows.length,2);
+  assert(rows.every(row=>row.valid));
+  if(width===150)assert(rows.some(row=>row.hidden>0));
+ }
+ await page.evaluate(()=>{for(const row of document.querySelectorAll('#games .tags'))row.style.width='';fitCardTags();});
  await page.locator('#search').focus();await page.keyboard.press('Tab');await expect(page.locator('#filterDetails summary')).toBeFocused();await page.keyboard.press('Enter');
  await page.locator('#searchScope').selectOption('description');await page.locator('#search').fill('キーワード');await expect(page.locator('.card')).toHaveCount(2);
  await page.locator('#search').fill('存在しない');await expect(page.locator('.card')).toHaveCount(0);

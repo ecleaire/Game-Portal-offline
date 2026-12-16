@@ -795,17 +795,47 @@ function gameTagButton(tag){
 }
 const fittedTagWidths=new WeakMap();
 function fitCardTags(){
-  const size=$('#games').dataset.size;
-  for(const row of document.querySelectorAll('#games .tags')){
-    const width=row.clientWidth,key=size+':'+width;if(!width||fittedTagWidths.get(row)===key)continue;
-    const items=[...row.querySelectorAll('.game-tag')],more=row.querySelector('.game-tags-more');if(!items.length||!more)continue;
-    for(const item of items)item.hidden=false;more.hidden=false;
+  const size=$('#games').dataset.size, rows=[];
+  // Keep layout reads together. Alternating writes and measurements per tag
+  // forces the browser to lay out the entire grid hundreds of times.
+  for(const row of document.querySelectorAll('#games .tags:not([hidden])')){
+    const width=row.clientWidth,key=size+':'+width;
+    if(!width||fittedTagWidths.get(row)===key)continue;
+    const items=[...row.querySelectorAll('.game-tag')],more=row.querySelector('.game-tags-more');
+    if(items.length&&more)rows.push({row,width,key,items,more});
+  }
+  for(const {items,more} of rows){
+    for(const item of items)if(item.hidden)item.hidden=false;
+    if(more.hidden)more.hidden=false;
+  }
+  let pending=[];
+  for(const state of rows){
+    const {items,row,width}=state;
     const gap=parseFloat(getComputedStyle(row).columnGap)||0;
-    const sizes=items.map(item=>Math.max(item.getBoundingClientRect().width,item.scrollWidth+2)),sum=[0];for(const size of sizes)sum.push(sum.at(-1)+size);
+    const sums=[0];
+    for(const item of items)sums.push(sums.at(-1)+Math.max(item.getBoundingClientRect().width,item.scrollWidth+2));
     let count=items.length;
-    if(sum.at(-1)+gap*(count-1)>width){for(count=items.length-1;count>=0;count--){more.textContent='＋'+(items.length-count);if(sum[count]+gap*count+more.getBoundingClientRect().width<=width)break;}count=Math.max(0,count);}
-    items.forEach((item,index)=>item.hidden=index>=count);more.hidden=count===items.length;
-    more.textContent='＋'+(items.length-count);more.setAttribute('aria-label','残り'+(items.length-count)+'件のタグをゲーム情報で見る');
+    if(sums[count]+gap*(count-1)>width){
+      // Skip prefixes that cannot fit even without the overflow button.
+      do { count--; } while(count && sums[count]+gap*count>width);
+      if(count)pending.push(state);
+    }
+    Object.assign(state,{sums,gap,count});
+  }
+  while(pending.length){
+    for(const {items,more,count} of pending)more.textContent='＋'+(items.length-count);
+    pending=pending.filter(state=>{
+      const {more,width,sums,gap,count}=state;
+      if(sums[count]+gap*count+more.getBoundingClientRect().width<=width)return false;
+      return --state.count>0;
+    });
+  }
+  for(const {row,items,count,more,key} of rows){
+    for(let i=count;i<items.length;i++)items[i].hidden=true;
+    const remaining=items.length-count;
+    more.hidden=!remaining;
+    if(more.textContent!=='＋'+remaining)more.textContent='＋'+remaining;
+    more.setAttribute('aria-label','残り'+remaining+'件のタグをゲーム情報で見る');
     fittedTagWidths.set(row,key);
   }
 }
