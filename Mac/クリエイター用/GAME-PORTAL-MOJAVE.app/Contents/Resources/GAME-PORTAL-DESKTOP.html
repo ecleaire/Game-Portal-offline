@@ -3429,7 +3429,17 @@ async function updateGameView(libraryId,gameId,change){
  });
 }
 
-return {cacheHandle,forgetHandle,loadSettingsReceipts,trackSettingsReceipt,loadLocalSave,writeLocalSave,importLocalSave,acquirePlaySession,validSave,validSaveBackups,loadSaveBackups,backupLocalSave,restoreLocalSaveBackup,saveDeviceId,loadSaveSync,commitSaveSync,loadGameViews,updateGameView,readBackupPreference,saveBackupPreference};})();
+// Bounded local preview cache. A slot collision evicts only a disposable image.
+async function autoCover(key,data){
+  let slot=0;
+  for(let i=0;i<key.length;i++)slot=(slot*31+key.charCodeAt(i))%257;
+  const name='auto-cover:'+slot;
+  if(data)return access('settings','readwrite',s=>s.put({key,data},name));
+  const hit=await access('settings','readonly',s=>s.get(name));
+  return hit?.key===key&&typeof hit.data==='string'&&hit.data.startsWith('data:image/webp;base64,')?hit.data:null;
+}
+
+return {autoCover,cacheHandle,forgetHandle,loadSettingsReceipts,trackSettingsReceipt,loadLocalSave,writeLocalSave,importLocalSave,acquirePlaySession,validSave,validSaveBackups,loadSaveBackups,backupLocalSave,restoreLocalSaveBackup,saveDeviceId,loadSaveSync,commitSaveSync,loadGameViews,updateGameView,readBackupPreference,saveBackupPreference};})();
 const sharedSaves=(()=>{// Immutable, per-game snapshots: concurrent PCs publish different filenames.
 // Vector clocks detect concurrent progress without trusting wall-clock times.
 const {readWithSignal}=readTasks;
@@ -5967,6 +5977,52 @@ $('#tagMore').onclick=()=>{tagLimit+=120;render().catch(error=>reportError(error
 function showCardImage(cover,src){
   const img=document.createElement('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=src;cover.replaceChildren(img);
 }
+function coverKey(game){
+  return JSON.stringify([localLibrary,game.id,game.path,game.contentRevision,game.entry,game.title]);
+}
+function defaultCover(game,cover){
+  const key=coverKey(game);
+  const hue=Array.from(game.title).reduce((n,c)=>(n*31+c.codePointAt(0))%360,200);
+  cover.style.background='linear-gradient(135deg,hsl('+hue+',55%,32%),#10192c)';
+  const label=document.createElement('span');
+  label.textContent=Array.from(game.title).slice(0,8).join('');
+  label.style.cssText='font:bold clamp(16px,2vw,28px) sans-serif;color:white;text-align:center;overflow-wrap:anywhere';
+  cover.replaceChildren(label);
+  if(game.kind==='exe'||!localLibrary)return;
+  localState.autoCover(key).then(data=>{
+    if(data&&cover.firstChild===label&&coverKey(game)===key)showCardImage(cover,data);
+  }).catch(()=>{});
+}
+async function makeCover(session,game,failed){
+  if(game.thumbnail||!localLibrary)return;
+  const key=coverKey(game);
+  const current=()=>activePlay===session&&stopGame&&!failed()&&!playerRequest&&!closingPlayer&&
+    !session.game.thumbnail&&coverKey(session.game)===key&&document.visibilityState==='visible';
+  try{
+    if(await localState.autoCover(key))return;
+    for(const wait of [3000,5000]){
+      await new Promise(done=>setTimeout(done,wait));
+      if(!current())return;
+      const data=await stopGame.capture();
+      if(!current()||typeof data!=='string'||data.length>2000000||!data.startsWith('data:image/webp;base64,'))return;
+      const img=new Image();img.src=data;await img.decode();
+      const canvas=document.createElement('canvas');canvas.width=384;canvas.height=216;
+      const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0,384,216);
+      const pixels=ctx.getImageData(0,0,384,216).data;
+      let varied=0;
+      for(let i=0;i<pixels.length;i+=16){
+        if(pixels[i+3]>100&&Math.abs(pixels[i]-pixels[0])+Math.abs(pixels[i+1]-pixels[1])+Math.abs(pixels[i+2]-pixels[2])>55)varied++;
+      }
+      if(varied<1200)continue;
+      const src=canvas.toDataURL('image/webp',.78);
+      if(!current()||src.length>120000||!src.startsWith('data:image/webp;base64,'))return;
+      const cached=cardCache.get(game.path);
+      if(cached&&!cached.game.thumbnail&&coverKey(cached.game)===key)showCardImage(cached.cover,src);
+      await localState.autoCover(key,src);
+      return;
+    }
+  }catch{} // A missing canvas or unavailable cache must not interrupt play.
+}
 async function loadCardThumbnails(jobs,folder,controller){
   if (!jobs.length) return;
   // Read visible covers before the rest of a long, scrolled catalogue.
@@ -6065,6 +6121,7 @@ async function render() {
     const cover = document.createElement('div'); cover.className = 'cover'; cover.textContent = '▶\uFE0E';
     if (typeof game.thumbnail === 'string') showCardImage(cover,game.thumbnail);
     else if(game.thumbnail===true)thumbnailJobs.push({game,cover});
+    else defaultCover(game,cover);
     const body = document.createElement('div'); body.className = 'cardbody';
     const title = document.createElement('h2'); title.textContent = game.title;
     const type = document.createElement('p'); type.className = 'type'; type.textContent = game.developmentEnvironment || (game.kind === 'pyxapp' ? 'Pyxel' : game.kind === 'exe' ? 'Windowsゲーム' : 'Webゲーム');
@@ -6657,7 +6714,7 @@ async function loadGame(game,task) {
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
-        $('#loadStage').hidden=true;if(firstReady){session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+        $('#loadStage').hidden=true;if(firstReady){void makeCover(session,game,()=>playerFailed);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=errorTools.describeError(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
