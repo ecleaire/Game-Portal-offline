@@ -1160,7 +1160,7 @@ function defaultCover(game,cover){
   const hue=Array.from(game.title).reduce((n,c)=>(n*31+c.codePointAt(0))%360,200);
   cover.style.background='linear-gradient(135deg,hsl('+hue+',55%,32%),#10192c)';
   const label=document.createElement('span');
-  label.textContent=Array.from(game.title).slice(0,8).join('');
+  label.textContent=Array.from(game.title).length>14?Array.from(game.title).slice(0,13).join('')+'…':game.title;
   label.style.cssText='font:bold clamp(16px,2vw,28px) sans-serif;color:white;text-align:center;overflow-wrap:anywhere';
   cover.replaceChildren(label);
   if(game.kind==='exe'||!localLibrary)return;
