@@ -260,21 +260,23 @@ const status = message => {
   },message==='一覧を更新しました。'?10000:20000);
 };
 function numberedMessage(error, message=error.message, fallback){
- return message+'（エラー番号 '+recordFailure(error,fallback).number+'）';
+ return recordFailure(error,fallback,message).display;
 }
 const recentErrorCodes=[];
 const failureHistory=[];
-function recordFailure(error,fallback){
+function recordFailure(error,fallback,caption){
  const info=errorTools.describeError(error,fallback);
+ if(caption!==undefined)info.display=caption+'（エラー番号 '+info.number+'）';
+ const display=info.display.slice(0,4096);
  const now=Date.now(),previous=failureHistory[0];
  const message=String(info.message).slice(0,1000);
  const details=info.details.slice(0,3000);
- if(previous&&previous.code===info.code&&previous.message===message&&previous.details===details&&now-previous.at<1000)return info;
+ if(previous&&previous.code===info.code&&previous.message===message&&previous.details===details&&previous.display===display&&now-previous.at<1000)return info;
  const item={time:new Date(now).toISOString(),number:info.number,code:info.code};
  // Only these allowlisted fields may appear in exported reports.
  recentErrorCodes.push(item);
  if(recentErrorCodes.length>30)recentErrorCodes.shift();
- failureHistory.unshift({...item,at:now,message,details});
+ failureHistory.unshift({...item,at:now,message,details,display});
  failureHistory.length=Math.min(30,failureHistory.length);
  refreshFailures();
  return info;
@@ -301,6 +303,8 @@ function refreshFailures(){
  const list=$('#failureList');
  if(!failureHistory.length){list.textContent='記録されたエラーはありません。';return;}
  if(!$('#recentFailures').open){list.replaceChildren();return;}
+ // The empty state is a text node, not included in list.children.
+ if(list.firstChild?.nodeType===Node.TEXT_NODE)list.replaceChildren();
  const existing=new Map([...list.children].map(node=>[node.failureItem,node]));
  const nodes=failureHistory.map(item=>{
    if(existing.has(item))return existing.get(item);
@@ -313,6 +317,7 @@ function refreshFailures(){
 $('#recentFailures').ontoggle=refreshFailures;
 $('#clearFailures').onclick=()=>{
  recentErrorCodes.length=failureHistory.length=0;
+ document.querySelectorAll('[data-inline-failure]').forEach(node=>node.remove());
  refreshFailures();
  $('#teacherSummary').textContent=$('#teacherTools').open?teacherReport():'';
  $('#recentFailures summary').focus();
@@ -323,9 +328,11 @@ for(const statusNode of document.querySelectorAll('#playerStatus,#attachmentStat
    inline?.remove();
    const match=/（エラー番号 (GP-\d{4})）$/.exec(statusNode.textContent);
    if(!match||statusNode.hidden)return;
-   const item=failureHistory.find(entry=>entry.number===match[1]);
+   // Observer callbacks run after other controls may have reported the same code.
+   const item=failureHistory.find(entry=>entry.number===match[1]&&entry.display===statusNode.textContent);
    if(!item)return;
    inline=failureDetails(item,'エラーの詳細');
+   inline.dataset.inlineFailure='';
    statusNode.after(inline);
  }).observe(statusNode,{childList:true,attributes:true,attributeFilter:['hidden']});
 }
@@ -1584,7 +1591,7 @@ async function flushSave() {
       try { showLocalSave('saving','未保存：このPCに保存しています…');await localState.writeLocalSave(pending.libraryId, pending.id, pending.data);if(!pendingSave)showLocalSave('saved','このPCに保存済み'); }
       catch (error) {
         void inspectLocalStorage();if (!pendingSave) pendingSave = pending;showLocalSave('failed','未保存：'+errorTools.describeError(error,'LOCAL_SAVE_FAILED').display+' 画面を閉じずに保存を再試行してください。');
-        $('#playerStatus').textContent = 'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + numberedMessage(error,error.message,'LOCAL_SAVE_FAILED');
+        $('#playerStatus').textContent = numberedMessage(error,'このPCへセーブできません。画面を閉じずに保存先の空き容量を確認し、「← ゲーム一覧」を再試行してください：' + error.message,'LOCAL_SAVE_FAILED');
         return false;
       }
     }
@@ -1944,9 +1951,8 @@ async function loadGame(game,task) {
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='webgl-failed' && !playerRequest) {
-        recordFailure('WebGLで描画できません。','WEBGL_FAILED');
         health.playback='failed';
-        $('#playerStatus').textContent='WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。（エラー番号 GP-4003）';
+        $('#playerStatus').textContent=recordFailure('WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。','WEBGL_FAILED').display;
         $('#retryPlaying').hidden=false;
         $('#loadStage').hidden=true;
         if (gameLoading===task) { gameLoading=null;updateGameLoadControls(); }

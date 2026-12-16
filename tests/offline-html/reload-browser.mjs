@@ -33,6 +33,19 @@ try{
   await expect(page.locator('#failureList > details').first()).toContainText('failure-33');
   await page.locator('#clearFailures').click();
   await expect(page.locator('#failureCount')).toHaveText('0件');
+  const diagnostics=await page.evaluate(async()=>{
+    const first=numberedMessage(new Error('first-failure'));
+    document.querySelector('#playerStatus').textContent=first;
+    document.querySelector('#attachmentStatus').textContent=numberedMessage(new Error('second-failure'));
+    await Promise.resolve();
+    return [document.querySelector('#failureList').textContent.includes('記録されたエラーはありません。'),
+      document.querySelector('#playerStatus + .failure-details')?.textContent.includes('second-failure'),
+      document.querySelector('#playerStatus + .failure-details')?.textContent.includes('first-failure')];
+  });
+  assert.deepEqual(diagnostics,[false,false,true]);
+  await page.locator('#clearFailures').click();
+  await expect(page.locator('#settings [data-dialog-status] + .failure-details')).toHaveCount(0);
+  await page.evaluate(()=>{document.querySelector('#playerStatus').textContent='';document.querySelector('#attachmentStatus').textContent='';});
   await page.keyboard.press('Escape');await page.locator('#search').fill('Game');await expect(page.locator('#activeFilters')).toContainText('キーワード：Game');await expect(page.locator('#games article')).toHaveCount(1);if(edition==='player')await page.locator('#filterDetails summary').click();
   await page.locator('#randomGame').click();
   if(edition==='player'){
