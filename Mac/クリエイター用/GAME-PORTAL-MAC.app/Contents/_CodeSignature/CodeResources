@@ -6,11 +6,11 @@
 	<dict>
 		<key>Resources/GAME-PORTAL-DESKTOP.html</key>
 		<data>
-		fD2g8Mf2QfKJRNqeIx4EAwHwFeI=
+		HcUm3ktgXji6sLZFkZdR0sWAXa8=
 		</data>
 		<key>Resources/GAME-PORTAL.html</key>
 		<data>
-		xdI3VXnSGJxSQoR+BvXzA2rxiJo=
+		jH1ZKcL3DWaG/7T2EsnMw2y5h2M=
 		</data>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
 		<data>
@@ -34,15 +34,15 @@
 		</data>
 		<key>Resources/build.json</key>
 		<data>
-		X8gRGMkX9XJd8UwvLrnV17Ryeys=
+		ewa4tErPXo0Imn/DHvOUXWXQZFY=
 		</data>
 		<key>Resources/engine.json</key>
 		<data>
-		jRQtmpHLKocM1yISMPWlkEOYZnA=
+		igSm/uvdXyJkgN2q2GFjIpzJv9A=
 		</data>
 		<key>Resources/engine/arm64/engine.part00</key>
 		<data>
-		vL0Bz1J6Seuu+or4sqnEdlfVEbU=
+		7HtmSGvnPWDKpdlC8cYXfIEJiHs=
 		</data>
 		<key>Resources/engine/arm64/engine.part01</key>
 		<data>
@@ -50,11 +50,11 @@
 		</data>
 		<key>Resources/engine/arm64/engine.part02</key>
 		<data>
-		lhn+WtylrlmwsyQi8DP4Lz8Blu0=
+		lQwq4MZVsX9w6wsZBntzBgIofXk=
 		</data>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<data>
-		8BDQDownQKPhKDaIh6LRaBrPbb0=
+		0a/iVxb/4VeJGJaML2ZTojFLxVM=
 		</data>
 		<key>Resources/engine/x86_64/engine.part01</key>
 		<data>
@@ -62,7 +62,7 @@
 		</data>
 		<key>Resources/engine/x86_64/engine.part02</key>
 		<data>
-		3ENcAWE4UT8JqdjfjB2nsbZ9axo=
+		I40/xi0kTNcsKwie0PWBABbZt0Q=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -188,14 +188,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			lLVgtrYzAGbgD/EspmgjaaFkCK25XEg8omquTryv4ew=
+			r5JWsr3BricqdQLzj/SoCL9pCu79xf6cb9YgMNx54xk=
 			</data>
 		</dict>
 		<key>Resources/GAME-PORTAL.html</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Yw+Zqzrf8lx7f7HhtPB0NQHnxD8tk7+BNoJe4RimENA=
+			we92XhcfHSl13p7Vk1dNbB8qTFbnbGs25q+9KjHU4LQ=
 			</data>
 		</dict>
 		<key>Resources/MAC-DESKTOP-LICENSES.txt</key>
@@ -237,21 +237,21 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			xyJZouGreeE6uk9ime2OmTNd+QnennEYAqI5dFAUxe4=
+			cWpjJQsNmIQD9GzFe1/KKPuVsn0VHkFMLJg7tUdIVWU=
 			</data>
 		</dict>
 		<key>Resources/engine.json</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			aRnxexEGh+N02gHP0JnTtNVdwDYmpsx5dvnR8jUIEF0=
+			F/YQf99oFIddCehK12fWXaV9fErEbnAXL3JaTeq3uZc=
 			</data>
 		</dict>
 		<key>Resources/engine/arm64/engine.part00</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			yh8XT2WltjL31u58/dUQQpoGnxsTbrQFFocphdXXv64=
+			G3GY/yHoD84BRvElu5tecwfquMqIrdyEQ7R4QFGIKDM=
 			</data>
 		</dict>
 		<key>Resources/engine/arm64/engine.part01</key>
@@ -265,14 +265,14 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			SvWrkplErI7WkZxfIVY5BBU2Rej/ZL+rXjRMbLAyX4k=
+			b+BhL4Yfk9uzU5BRn0ZX5mgt/gu6PIfNa2znmpY2Chw=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part00</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			z8sH1UWHda/NaR3hRTtvviGRw6/bANIlEpYeQ7yolBI=
+			O0Ifi+eJuzSVwql+gfq8B5H+wa+azpAdOkSEPOVGWdE=
 			</data>
 		</dict>
 		<key>Resources/engine/x86_64/engine.part01</key>
@@ -286,7 +286,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			PIzx1G/zaB/MqmD+lk9QvFc8yKx4Dbr8c+WCnrwguiE=
+			Ru59g3g131Te7pmykRO3CJfETYcVnWqYHYLcToMil1Q=
 			</data>
 		</dict>
 	</dict>
