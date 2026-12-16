@@ -98,9 +98,15 @@ try{
  await page.waitForFunction(()=>!document.fullscreenElement,null,{timeout:5000});
  await page.locator('#closePlayer').click();
  await page.evaluate(async()=>{
+   await library.writeFile(root,'AutoCover.html','<canvas width="320" height="180"></canvas><script>const c=document.querySelector("canvas").getContext("2d");c.fillStyle="blue";c.fillRect(0,0,320,180);c.fillStyle="red";c.fillRect(160,0,160,180)</script>');
    await library.writeFile(root,'WebGL-test.html','<p>Could not get WebGL context: this browser or environment may not support WebGL.</p>');
    await refresh();
  });
+ const autoCard=page.locator('.card').filter({hasText:'AutoCover'});
+ await autoCard.locator('.game-title-link').click();
+ await expect(autoCard.locator('.cover img')).toHaveAttribute('src',/^data:image\/webp/,{timeout:14000});
+ await page.locator('#closePlayer').click();
+ await page.evaluate(async()=>{await root.removeEntry('AutoCover.html');await refresh();});
  await page.locator('.game-title-link').filter({hasText:'WebGL-test'}).click();
  await expect(page.locator('#playerStatus')).toContainText('GP-4003');
  await expect(page.locator('#retryPlaying')).toBeVisible();

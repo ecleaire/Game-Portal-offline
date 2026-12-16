@@ -329,3 +329,13 @@ export async function updateGameView(libraryId,gameId,change){
   tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(tx.error||Error('このPCに表示設定を保存できませんでした。'));tx.onerror=()=>{};
  });
 }
+
+// Bounded local preview cache. A slot collision evicts only a disposable image.
+export async function autoCover(key,data){
+  let slot=0;
+  for(let i=0;i<key.length;i++)slot=(slot*31+key.charCodeAt(i))%257;
+  const name='auto-cover:'+slot;
+  if(data)return access('settings','readwrite',s=>s.put({key,data},name));
+  const hit=await access('settings','readonly',s=>s.get(name));
+  return hit?.key===key&&typeof hit.data==='string'&&hit.data.startsWith('data:image/webp;base64,')?hit.data:null;
+}
