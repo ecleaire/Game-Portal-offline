@@ -1260,7 +1260,14 @@ async function render() {
     const open=document.createElement('a');open.href='#player';open.className='game-title-link';const titleText=document.createElement('span');titleText.className='game-title-text';titleText.textContent=game.title;open.append(titleText);open.onclick=event=>{event.preventDefault();playCurrent();};title.replaceChildren(open);
     const thumb=document.createElement('a');thumb.href='#player';thumb.className='game-thumb-link';thumb.tabIndex=-1;thumb.setAttribute('aria-label',game.title+'の画面を開く');thumb.onclick=open.onclick;thumb.append(cover);
     const favorite=document.createElement('button');favorite.type='button';favorite.className='secondary favorite-button';favorite.dataset.gameId=game.id||'';favorite.dataset.gamePath=game.path;updateFavoriteButton(favorite,game);favorite.onclick=event=>{event.stopPropagation();toggleFavorite(favorite,game);};
-    body.append(type,title,tags);
+    if (launcherEdition === 'player') body.append(type);
+    else {
+      const formats = document.createElement('div');
+      formats.className = 'game-formats';
+      formats.append(gameFormatBadge(game),type);
+      body.append(formats);
+    }
+    body.append(title,tags);
     if(game.description){const summary=document.createElement('p');summary.className='game-summary';summary.textContent=game.description.slice(0,100)+(game.description.length>100?'…':'');body.append(summary);}
     if(game.settingsError){const warning=document.createElement('p');warning.className='hint';warning.textContent='設定の確認が必要です：'+game.settingsError;body.append(warning);}
     const actions=document.createElement('div');actions.className='card-reactions';
@@ -1297,6 +1304,7 @@ function editGame(game) {
   importedInformationThumbnail=undefined;informationImageRevision=0;$('#gameInformationNotice').textContent='';
   autoEnvironmentTag=game.tags.includes(game.developmentEnvironment)?game.developmentEnvironment:'';
   $('#newTag').value='';$('#newTagStatus').textContent='';
+  showGameFormat($('#editHeading'),game);
   editing = game; $('#editEnvironment').value = game.developmentEnvironment; $('#editSettingsPath').textContent = game.path + '.gameportal.json'; $('#editTitle').value = game.title; $('#editTags').value = game.tags.join(', '); $('#editImage').value = ''; $('#clearImage').checked = false; renderTagChoices(); $('#edit').showModal();
   $('#editAuthor').value=game.author || '';$('#editGroup').value=game.group || '';
   $('#editDescription').value=game.description || '';$('#editInstructions').value=game.instructions || '';
@@ -1310,6 +1318,22 @@ function editGame(game) {
   imageProcessing=false;imageError='';$('#editImage').setCustomValidity('');$('#imageStatus').textContent='';
   if(!busy)writeControls();
 }
+function gameFormatBadge(game) {
+  const badge = document.createElement('span');
+  badge.className = 'game-format';
+  badge.dataset.format = game.kind;
+  badge.textContent = ({exe:'EXE',html:'HTML',zip:'HTML（ZIP）',pyxapp:'PYXAPP'})[game.kind] || '形式不明';
+  badge.title = 'ゲーム形式：' + badge.textContent;
+  return badge;
+}
+
+function showGameFormat(anchor, game) {
+  if (launcherEdition === 'player') return;
+  const previous = anchor.previousElementSibling;
+  if (previous?.classList.contains('game-format')) previous.remove();
+  anchor.before(gameFormatBadge(game));
+}
+
 function updatePlayerInfo(){
   if(!openedGame)return;
   const latest=games.find(g=>g.path===openedGame.path&&g.id===openedGame.id);if(latest)openedGame=latest;
@@ -1318,6 +1342,7 @@ function updatePlayerInfo(){
   $('#nativeReason').hidden=!native;$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'Windowsの別ウィンドウで起動します。信頼できるゲームだけ実行してください。セーブはゲーム自身が管理します。':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
   $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
+  showGameFormat($('#playerEnvironment'),openedGame);
   $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
   const credits = [openedGame.author, openedGame.group].filter(Boolean);
   $('#playerCredits').hidden = !credits.length;

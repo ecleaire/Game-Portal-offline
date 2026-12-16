@@ -30,6 +30,8 @@ try{for(const role of ['creator','player']){
  const parentCapability=await page.evaluate(()=> 'serviceWorker' in navigator);
  await page.evaluate(async()=>{const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('actual-godot',{create:true}),metadata=await folder.getDirectoryHandle('.gameportal',{create:true});for(const [dir,name,bytes]of[[metadata,'library-id.json',JSON.stringify({schema:1,id:'a'.repeat(32)})],[folder,'Godot.zip',await(await fetch('/fixture.zip')).arrayBuffer()]]){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await w.write(bytes);await w.close();}window.showDirectoryPicker=async()=>folder;});
  await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);await expect(page.locator('.card')).toHaveCount(1);
+ if(role==='creator')await expect(page.locator('.card .game-format')).toHaveText('HTML（ZIP）');
+ else await expect(page.locator('.game-format')).toHaveCount(0);
  if (large && role === 'creator') {
   await page.evaluate(async () => {
    const blob = await (await fetch('/fixture.zip')).blob();

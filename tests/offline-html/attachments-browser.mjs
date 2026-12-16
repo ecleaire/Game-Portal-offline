@@ -41,6 +41,8 @@ try{
   await creator.locator('#confirmPost').click();
   await expect(creator.locator('#edit')).toBeVisible();
   await creator.waitForFunction(()=>!busy);
+  await expect(creator.locator('#edit .game-format')).toHaveText('HTML');
+  await expect(creator.locator('.card .game-format')).toHaveText('HTML');
   await creator.locator('#editAttachments').click();
   const dialog=creator.locator('#attachments');
   await expect(dialog.getByText('画像（1 / 10）')).toBeVisible();
@@ -157,6 +159,7 @@ try{
   await expect(materials).toBeFocused();
   await player.locator('.game-title-link').click();
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
+  await expect(player.locator('.game-format')).toHaveCount(0);
   await player.locator('#playAttachments').click();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
   await expect(player.locator('#attachmentTrash')).toBeHidden();
@@ -169,6 +172,7 @@ try{
   assert.deepEqual(await readFile(await download.path()),pdf.buffer);
   await playerFiles.locator('[data-close]').click();
   await expect(player.locator('#frame')).toBeFocused();
+  await expect(player.locator('.game-format')).toHaveCount(0);
   await player.locator('#playAttachments').click();
   await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
   await player.keyboard.press('Escape');

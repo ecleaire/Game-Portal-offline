@@ -84,6 +84,10 @@ try{
  // Returning during an approved save import never reopens the game afterwards.
  await page.evaluate(()=>{window.originalImport=localState.importLocalSave;localState.importLocalSave=async(...args)=>{if(args[2].level==='imported'){await new Promise(r=>window.finishImport=r);}return window.originalImport(...args);};});page.once('dialog',d=>d.accept());await page.locator('#importSave').setInputFiles({name:'good.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,gameId:original.id,data:{level:'imported'}}))});await page.waitForFunction(()=>!!window.finishImport);await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();await page.evaluate(()=>{localState.importLocalSave=window.originalImport;window.finishImport();});await page.waitForFunction(()=>!busy);await expect(page.locator('#player')).toBeHidden();assert(await page.evaluate(()=>activePlay===null&&stopGame===null));await card.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);await expect(page.frameLocator('#frame').locator('body')).toHaveAttribute('data-previous','imported');await page.locator('#closePlayer').click();
  await page.locator('#settingsButton').click();await page.locator('#enableEditing').uncheck();await page.locator('#settings [data-close]').click();await card.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);await expect(page.locator('#editPlaying')).toBeHidden();await expect(page.locator('#captureButton')).toBeHidden();await page.locator('#closePlayer').click();
+ await card.locator('.game-title-link').click();
+ await expect(page.locator('#player .game-format')).toHaveText('HTML');
+ await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
+ await page.locator('#closePlayer').click();
  // A real failed scan uses a provisional path ID. Restore the original
  // sidecar and ensure retry opens the saved identity, not the fallback.
  const savedSettings=await page.evaluate(async()=>{
@@ -140,6 +144,15 @@ try{
  assert.equal(await page.evaluate(()=>activePlay),null);
  await page.locator('#retryPlaying').click();
  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
+ await page.locator('#closePlayer').click();
+ await page.evaluate(async()=>{
+   await library.writeFile(root,'Example.exe','non-executable test fixture');
+   await refresh();
+ });
+ const exeCard=page.locator('.card').filter({hasText:'Example'});
+ await expect(exeCard.locator('.game-format')).toHaveText('EXE');
+ await exeCard.locator('.game-title-link').click();
+ await expect(page.locator('#player .game-format')).toHaveText('EXE');
  await page.locator('#closePlayer').click();
  assert.deepEqual(errors,[]);console.log('Basic flow passed: upload validation races, duplicate submit, copy/save cancellation guards, invalid name/image/JSON prevention, image-loading guard, frozen save snapshot, canceled launch, retry and canceled restart with saves retained.');
 }finally{await browser.close();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});}
