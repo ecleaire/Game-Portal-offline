@@ -1291,3 +1291,22 @@ test('copy container and interrupted library cannot become new roots; valid copi
   await assert.rejects(libraryBackupForTest(),/Game.html.gameportal.json/);
   assert.equal(target.folders.size,1);
 });
+
+test('ZIP playback reuses small assets and stops progress immediately on cancel',async()=>{
+ const files=[new File(['game'],'index.html'),new File(['script'],'game.js'),new File(['image'],'image.png'),new File([new Uint8Array(2*1024*1024)],'level.pck')];
+ const zip=await packageWebFiles(files);
+ const input=new Blob([zip]);
+ const original=input.slice.bind(input);
+ let slices=0;
+ input.slice=(...args)=>{slices++;return original(...args);};
+ const options={fileBacked:true,playback:true};
+ const result=await unpackPrivateZip(input,undefined,options);
+ assert.equal(await result.get('game.js').text(),'script');
+ assert.equal(await result.get('image.png').text(),'image');
+ assert(slices<=4,'unexpected slice count '+slices);
+ const controller=new AbortController();
+ let late=0;
+ await assert.rejects(unpackPrivateZip(input,n=>{if(n===1)controller.abort();},
+  {...options,signal:controller.signal,onBytes(){if(controller.signal.aborted)late++;}}),{name:'AbortError'});
+ assert.equal(late,0);
+});

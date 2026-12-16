@@ -198,13 +198,15 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   }
   // Read nearby local headers together, preserving directory order for playback.
   const physical = ranged ? [...entries].sort((a,b)=>a.local-b.local) : entries;
+  // Reuse small payloads only within this playback, with a fixed copy budget.
+  let reuseBudget = playback && ranged ? 512 * 1024 : 0;
   for(let i=0;i<physical.length;){
     const first=physical[i].local;
     let start=first, endIndex=i+1, bytes;
     if(first>=tailStart){
       start=tailStart;bytes=tail;endIndex=physical.length;
     }else{
-      if(physical.length>=8){
+      if(reuseBudget || physical.length>=8){
         while(endIndex<physical.length && physical[endIndex].local<tailStart &&
           physical[endIndex].local+30-first<=16384)endIndex++;
       }
@@ -222,6 +224,10 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       if(ranged && entry.method===0 && /\.(?:html?|css)$/i.test(entry.name) &&
         entry.start>=start && entry.start+entry.packed<=start+bytes.length){
         entry.textBytes=bytes.slice(entry.start-start,entry.start-start+entry.packed);
+      } else if (reuseBudget && entry.packed <= reuseBudget && entry.size < 1024*1024 &&
+                 entry.start >= start && entry.start+entry.packed <= start+bytes.length) {
+        entry.payload=new Blob([bytes.subarray(entry.start-start,entry.start-start+entry.packed)],{type:mime(entry.name)});
+        reuseBudget-=entry.packed;
       }
     }
   }
@@ -241,6 +247,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   onProgress(0,entries.length);
   let processedBytes = 0;
   function advance(amount) {
+    if (signal?.aborted || failure) return;
     processedBytes += amount;
     onBytes?.(processedBytes,total,completed,entries.length);
   }
@@ -259,7 +266,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
       const index = cursor++, entry = entries[index];
       const backed = fileBacked && archive;
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
-      const raw = backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed);
+      const raw = entry.payload ?? (backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed));
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
@@ -268,6 +275,7 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), expansion.signal, onBytes && advance);
         else contents[index] = await inflate(raw, entry.size, expansion.signal);
         expansion.signal.throwIfAborted();onProgress(++completed,entries.length);
+        expansion.signal.throwIfAborted();
         if (onBytes) advance(asset && entry.method===8 && entry.size>=1024*1024 ? 0 : entry.size);
       } catch(error){failure??=error;expansion.abort(error);}
     }
