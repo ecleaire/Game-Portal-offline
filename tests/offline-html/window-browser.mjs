@@ -154,7 +154,12 @@ try{
     assert(seen);
     if(!accept)await expect(popup.locator('#player')).toBeHidden();
   }
-  await expect(popup.locator('#focusPlay')).toHaveAttribute('aria-pressed','true');
+  const playOnly=file==='GAME-PORTAL-PLAY.html';
+  if(playOnly){
+    await expect(popup.locator('#focusPlay')).toBeHidden();
+    await expect(popup.locator('#fullscreen')).toBeVisible();
+    await expect(popup.locator('#player')).not.toHaveClass(/wide-play/);
+  }else await expect(popup.locator('#focusPlay')).toHaveAttribute('aria-pressed','true');
   const play=popup.frameLocator('#frame').getByRole('button',{name:'Play'});
   await play.click({timeout:5000});
   const result=popup.frameLocator('#frame').getByRole('button',{name:'42'});
@@ -165,9 +170,16 @@ try{
    await expect(popup.locator('#reloadPlaying')).toBeInViewport();
    assert((await popup.locator('#frame').boundingBox()).height>320);
   }
-  await popup.locator('#focusPlay').click();
+  if(playOnly){
+    await popup.locator('#fullscreen').click();
+    await popup.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'),null,{timeout:5000});
+    await popup.evaluate(()=>document.exitFullscreen());
+  }else{
+    await popup.locator('#focusPlay').click();
+    await expect(result).toBeVisible();
+    await popup.locator('#focusPlay').click();
+  }
   await expect(result).toBeVisible();
-  await popup.locator('#focusPlay').click();
   await popup.locator('#reloadPlaying').click();
   await expect(play).toBeVisible();
   await popup.locator('#closePlayer').click();
@@ -179,6 +191,6 @@ try{
   await expect(page.locator('body')).toContainText('別のウィンドウを開けませんでした');
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log(file,'offline launcher, wide play, restart, return, popup fallback passed');
+  console.log(file,'offline launcher, display controls, restart, return, popup fallback passed');
  }
 }finally{await browser.close()}
