@@ -1293,8 +1293,9 @@ test('copy container and interrupted library cannot become new roots; valid copi
 });
 
 test('ZIP playback reuses small assets and stops progress immediately on cancel',async()=>{
- const files=[new File(['game'],'index.html'),new File(['script'],'game.js'),new File(['image'],'image.png'),new File([new Uint8Array(2*1024*1024)],'level.pck')];
+ const files=[new File(['game'],'index.html'),new File(['script'],'game.js'),new File(['image'],'image.png'),new File([(await import('node:crypto')).randomBytes(2*1024*1024)],'level.pck')];
  const zip=await packageWebFiles(files);
+ assert(zip.size>=1024*1024);
  const input=new Blob([zip]);
  const original=input.slice.bind(input);
  let slices=0;
