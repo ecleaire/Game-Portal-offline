@@ -122,7 +122,7 @@ internal sealed class DesktopForm : Form {
             if(op=="openPlaybackFile"){
                 var root=files.Known(DesktopFiles.Text(data,"root"));
                 string path=DesktopFiles.Text(data,"path");
-                if(!new[]{".zip",".wasm",".pck"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase))
+                if(!new[]{".zip",".wasm",".pck",".html",".htm"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase))
                     throw new IOException("ゲーム用ファイルを確認してください。");
                 string full=await Task.Run(()=>files.Full(root,path));
                 if(IsDisposed||view.IsDisposed||view.CoreWebView2==null)return;

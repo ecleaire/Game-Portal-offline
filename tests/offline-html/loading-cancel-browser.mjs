@@ -149,6 +149,8 @@ try{
    await page.evaluate(()=>window.nextBytes());
    await page.clock.fastForward(60000);
    await expect(page.locator('#loadStage')).toContainText('20%');
+   await expect(page.locator('#loadStage .wait-copy')).toBeVisible();
+   await expect(page.locator('#loadStage rt')).toHaveText(['よ','こ','ちゅう','すこ','ま']);
   }
   await page.clock.fastForward(121000);
   await expect(page.locator('#retryPlaying')).toBeVisible();

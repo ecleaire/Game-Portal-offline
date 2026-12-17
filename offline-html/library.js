@@ -281,6 +281,14 @@ export function embeddedPyxel(html) {
   const match = html.match(/base64\s*[:=]\s*(["'])([A-Za-z0-9+/=]+)\1/);
   return match ? match[2] : null;
 }
+// Only recognize packaged exports. Ordinary HTML can depend on sibling pages.
+export function standaloneExport(bytes) {
+  const decoder = new TextDecoder();
+  const tail = decoder.decode(bytes.subarray(-8192));
+  return (tail.includes('engine.startGame(') && tail.includes('GODOT_CONFIG') &&
+    decoder.decode(bytes.subarray(0, 512 * 1024)).includes("const data={'index.wasm':'H4sI")) ||
+    (tail.includes('scaffolding.loadProject(') && tail.includes('getProjectData()'));
+}
 export function embeddedPyxelBytes(bytes) {
   // The required marker is ASCII. Avoid making a full decoded copy of large
   // single-file HTML games just to discover that they are not Pyxel exports.

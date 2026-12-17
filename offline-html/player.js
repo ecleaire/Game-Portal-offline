@@ -283,11 +283,60 @@ function webBootstrap(nonce) {
         getOwnPropertyDescriptor:(target,key)=>Reflect.getOwnPropertyDescriptor(target,key)||(typeof key==='string'&&key!=='length'&&Object.hasOwn(data,key)?{value:data[key],writable:true,enumerable:true,configurable:true}:undefined)
       });
       Object.defineProperty(window, 'localStorage', { value: storage });
-      window.offlineReady = () => port.postMessage({ type: 'ready' });
+      window.offlineReady = () => {
+        const ready = () => port.postMessage({ type: 'ready' });
+        // Godot's document load precedes the asynchronous WebAssembly startup.
+        const progress = document.querySelector('#status > progress#status-progress');
+        const overlay = progress?.parentElement;
+        if (!overlay?.querySelector('#status-notice') || progress.style.display !== 'block') return ready();
+        const observer = new MutationObserver(() => {
+          if (!overlay.isConnected || progress.style.display !== 'block') finish();
+        });
+        function finish() {
+          observer.disconnect();
+          clearTimeout(timer);
+          ready();
+        }
+        const timer = setTimeout(finish, 90000);
+        observer.observe(overlay.parentNode, {childList: true});
+        observer.observe(progress, {attributes: true, attributeFilter: ['style']});
+      };
     };
     try {
       const decoder = new TextDecoder();
       const mime = name => ({html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',webp:'image/webp',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'})[name.split('.').pop().toLowerCase()] || 'application/octet-stream';
+      function unpackGodot(files) {
+        // Keep the export's gzip streams but keep large base64 literals out of
+        // DOMParser, outerHTML, document.write and the JavaScript compiler.
+        const bytes = files.get('index.html');
+        if (!Uint8Array.fromBase64 || !(bytes instanceof Uint8Array) || bytes.length < 1024 * 1024) return;
+        const decoder = new TextDecoder();
+        const prefix = "const data={'index.wasm':'";
+        const middle = "','index.pck':'";
+        const end = "'};\n const orig=window.fetch.bind(window);";
+        const loop = 'const b=atob(data[key]),a=new Uint8Array(b.length);\n for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);';
+        if (!decoder.decode(bytes.subarray(0, 524288)).includes(prefix)) return;
+        const source = decoder.decode(bytes);
+        const start = source.indexOf(prefix);
+        const split = source.indexOf(middle, start + prefix.length);
+        const finish = source.indexOf(end, split + middle.length);
+        const decode = source.indexOf(loop, finish);
+        if (split < 0 || finish < 0 || decode < 0 || decode - finish > 512) return;
+        // Do not move any executable text across script boundaries.
+        const wasm = source.slice(start + prefix.length, split);
+        const pack = source.slice(split + middle.length, finish);
+        if (!wasm.startsWith('H4sI') || !pack.startsWith('H4sI') ||
+            /[^a-zA-Z0-9+/=]/.test(wasm) || /[^a-zA-Z0-9+/=]/.test(pack)) return;
+        try {
+          const compressed = {'index.wasm': Uint8Array.fromBase64(wasm), 'index.pck': Uint8Array.fromBase64(pack)};
+          const compact = source.slice(0, start) + 'const data=window.portalGzip;delete window.portalGzip' +
+            source.slice(finish + 2, decode) + 'const a=data[key];' + source.slice(decode + loop.length);
+          const entry = new TextEncoder().encode(compact);
+          window.portalGzip = compressed;
+          files.set('index.html', entry);
+        } catch { /* Nonstandard exports use the original loader. */ }
+      }
+      unpackGodot(event.data.files);
       const fn = window.offlinePreview;
       const html = fn(event.data.files, (bytes, type) => URL.createObjectURL(bytes instanceof Blob && bytes.type === type ? bytes : new Blob([bytes], { type })), ';window.offlineStorage();window.offlineWatchMedia();window.installGameControls();addEventListener("load",()=>window.offlineReady(),{once:true});', true);
       document.open(); document.write(html); document.close();

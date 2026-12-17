@@ -1221,10 +1221,10 @@ function archiveProgress(report){
 }
 function loadingStage(task,name,active=true){
  if(gameLoading!==task||task.cancelled)return;task.stages||=new Set();active?task.stages.add(name):task.stages.delete(name);
- const stage=$('#loadStage');stage.hidden=!task.stages.size;stage.textContent=[...task.stages].join('・')+(task.zipProgress?'：'+task.zipProgress:'');
+ const stage=$('#loadStage');stage.hidden=!task.stages.size;$('#loadDetail').textContent=[...task.stages].join('・')+(task.zipProgress?'：'+task.zipProgress:'');
  if(task.zipProgress){
    const bar=task.progressBar ||= document.createElement('progress');
-   bar.max=100;bar.value=task.zipPercent;bar.setAttribute('aria-label','ZIPの展開');stage.append(bar);
+   bar.max=100;bar.value=task.zipPercent;bar.setAttribute('aria-label','ZIPの展開');$('#loadDetail').append(bar);
  }
 }
 let catalogueFilterGames=null,catalogueDataGames=null,catalogueFilterKey='',catalogueTags=[],catalogueTagCounts=new Map(),knownTagsGames=null,tagLimit=120;
@@ -1813,7 +1813,7 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
   stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
-  temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='読み込んでいます…';updatePlayerInfo();
+  temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try {
     if (refreshFirst) {
@@ -1941,7 +1941,7 @@ async function loadGame(game,task) {
   const session = { libraryId: localLibrary, game, temporary:temporaryPlay, release: await acquireLaunchLock(localLibrary,game.id,task.controller.signal) };
   if(playRevision!==launch||task.cancelled){session.release();return;}
   activePlay = session;openedGame=game;$('#frame').hidden=false;updatePlayerInfo();
-  $('#playerTitle').textContent = game.title; $('#playerStatus').textContent = '読み込んでいます…'; $('#player').showModal();
+  $('#playerTitle').textContent = game.title; $('#playerStatus').textContent = ''; $('#player').showModal();
   const unlock=session.release,loadController=task.controller;let loading=true,releaseRequested=false;
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
@@ -1949,8 +1949,8 @@ async function loadGame(game,task) {
     const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
     if(entryInfo && entryInfo.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
-    const directZip=game.kind==='zip' && entryInfo?.size>=4*1024*1024 && typeof game.handle.getPlaybackFile==='function';
-    const file = await read(signal=>directZip ? game.handle.getPlaybackFile(signal) :
+    const directEntry=(game.kind==='zip'||game.kind==='html') && entryInfo?.size>=4*1024*1024 && typeof game.handle.getPlaybackFile==='function';
+    const file = await read(signal=>directEntry ? game.handle.getPlaybackFile(signal) :
       game.handle.nativeDesktop?game.handle.getFile({signal}):game.handle.getFile()); let options;
     if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
@@ -1982,11 +1982,12 @@ async function loadGame(game,task) {
             loadingStage(task,'作品フォルダーの素材を確認中');
             // A library root can also contain separate exported games.
             const otherGames = new Set();
+            const standalone = library.standaloneExport(htmlBytes);
             for (const sibling of games) {
               if (game.folder === root && sibling.path.includes('/') && sibling.path.split('/')[0].startsWith('game-') && updateTools.canUpdateGame(sibling)) {
                 otherGames.add(sibling.path.split('/')[0]);
               }
-              if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
+              if (sibling.folder === game.folder && sibling.kind === 'html' && (standalone || sibling.settingsText) &&
                   sibling.entry !== game.entry) otherGames.add(sibling.entry);
             }
             try{return await readLaunchPart(signal,(readSignal,onProgress)=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal:readSignal,onProgress,otherGames,concurrency:lowResourceMode?2:4}));}
@@ -2020,7 +2021,7 @@ async function loadGame(game,task) {
     // Validate the same entry again after sibling assets and saves have loaded.
     const latest = entryInfo ? await read(()=>game.handle.getFileInfo()) :
       typeof FileSystemFileHandle !== 'undefined' && game.handle instanceof FileSystemFileHandle ? await read(()=>game.handle.getFile()) : null;
-    if (latest && ((directZip && latest.modified!==entryInfo.modified) || latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
+    if (latest && ((directEntry && latest.modified!==entryInfo.modified) || latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
         (latest.lastModified !== undefined && latest.lastModified !== file.lastModified))) {
       throw new Error('読み込み中にゲームが変更されました。コピーの完了後に起動を再試行してください。');
     }
@@ -2043,7 +2044,7 @@ async function loadGame(game,task) {
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     loadingStage(task,'ゲームを準備中',false);
     loadingStage(task,'ゲーム画面を起動中');
-    if (file.size) $('#loadStage').append('（'+usageSize(file.size)+'）');
+    if (file.size) $('#loadDetail').append('（'+usageSize(file.size)+'）');
     const warning = document.createElement('p');
     warning.id = 'gameResponse';
     warning.className = 'notice';

@@ -437,3 +437,10 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
  #edit .editor-heading .editor-title{flex-basis:100%}
  #edit .editor-heading #editAttachments{width:100%;min-height:36px;padding:6px}
 }
+
+#loadStage:not([hidden]) { text-align:center; padding:12px 10px; }
+#loadStage .wait-copy { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; gap:6px 1.25rem; line-height:1.45; }
+#loadStage .wait-copy > * { white-space:nowrap; font-size:1.12rem; font-weight:600; }
+#loadStage .wait-copy strong { font-size:1.38rem; }
+#loadStage rt { font-size:.55em; font-weight:500; }
+#loadDetail { display:block; margin-top:5px; font-size:.85rem; }
