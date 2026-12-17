@@ -484,3 +484,13 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 
 html[data-edition="player"] .card-reactions .favorite-button,
 html[data-edition="player"] .card-reactions .card-materials { display:none; }
+
+.card-reactions button.react-open { display:flex; flex:1 1 100%; order:-1; justify-content:space-evenly; flex-wrap:wrap; align-items:center; gap:4px; font-size:.84rem; padding:6px 3px; min-width:0; }
+.react-open span { white-space:nowrap; font-variant-numeric:tabular-nums; }
+#capture { width:min(580px,94vw); max-height:92vh; overflow:auto; }
+.capture-window { margin:0 auto; max-width:min(100%,68vh); overflow:hidden; border-radius:10px; background:#101827; }
+#capturePreview { display:block; border-radius:0; transform-origin:center; }
+.capture-adjust { display:grid; gap:6px; margin:14px 0; }
+.capture-adjust label { display:grid; grid-template-columns:4em minmax(0,1fr) 4em; align-items:center; gap:6px; }
+.capture-adjust input { min-width:0; width:100%; }
+.capture-adjust output { text-align:right; font-variant-numeric:tabular-nums; }

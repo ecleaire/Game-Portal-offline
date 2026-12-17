@@ -104,6 +104,7 @@ await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.g
    await expect(playerPage.locator('#player')).toBeHidden();
   };
   await togglePin(true);
+  await expect(playerPage.locator('.card').filter({hasText:'Beta'}).locator('.react-open span')).toHaveText(['👍 0','✨ 0','😆 0','🎮 0','📣 2']);
   await expect(links).toHaveText(['Beta','Alpha']);
   await openPlayerLibrary();
   await expect(links).toHaveText(['Beta','Alpha']);

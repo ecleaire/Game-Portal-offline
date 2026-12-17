@@ -73,6 +73,14 @@ try{
  await page.locator('#clearFilters').click();await page.locator('#refresh').click();await page.locator('#search').fill('capture-timer');await expect(page.locator('.card')).toHaveCount(1);await page.locator('.game-title-link').click();await page.waitForFunction(()=>!busy);
  await page.locator('#captureButton').click();await expect(page.locator('#capture')).toBeVisible();const capturePixel=await page.locator('#capturePreview').evaluate(async img=>{await img.decode();const c=document.createElement('canvas');c.width=1;c.height=1;const x=c.getContext('2d');x.drawImage(img,0,0,1,1);return [...x.getImageData(0,0,1,1).data];});assert(capturePixel[1]>200&&capturePixel[3]===255);
  const shot=await page.locator('#capturePreview').getAttribute('src');
+ await page.locator('#captureZoom').fill('120');
+ await page.locator('#captureX').fill('10');
+ await page.locator('#captureY').fill('-10');
+ assert.equal(await page.locator('#capturePreview').evaluate(el=>el.style.transform),'translate(10%, -10%) scale(1.2)');
+ await page.locator('#captureReset').click();
+ await expect(page.locator('#captureZoom')).toHaveValue('100');
+ await expect(page.locator('#captureX')).toHaveValue('0');
+ await expect(page.locator('#captureY')).toHaveValue('0');
  await page.locator('#saveCapture').click();await expect(page.locator('#capture')).toBeHidden();await closeGame();
  await page.locator('#refresh').click();await page.waitForFunction(()=>!busy);
  assert.equal(await page.locator('.card img').first().getAttribute('src'),shot);

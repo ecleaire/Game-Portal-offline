@@ -1108,6 +1108,29 @@ async function refreshReactions(view){
     notice.textContent='集計の一部を確認できません。端末と取り込み済みの記録のみ表示します。';
   }finally{clearTimeout(timer);}
 }
+function showReactionStrip(button,game,counts){
+  if(!button)return;
+  if(!counts)try{
+    const raw=localStorage.getItem(reactionPrefix(localLibrary)+game.id);
+    counts=raw?parseReaction(raw,{id:localLibrary,game}):{};
+  }catch{counts=null;}
+  const value=key=>counts?(counts[key]??0):'–';
+  const details=reactionTypes.map(([key,label])=>label+' '+value(key)).join('、');
+  button.title='この端末の回数：'+details;
+  button.setAttribute('aria-label',game.title+'にリアクション。'+button.title);
+  button.replaceChildren(...reactionTypes.map(([key,label])=>{
+    const item=document.createElement('span');
+    item.textContent=label.split(' ')[0]+' '+value(key);
+    return item;
+  }));
+}
+window.addEventListener('storage',event=>{
+  if(!localLibrary||event.key&&!event.key.startsWith(reactionPrefix(localLibrary)))return;
+  for(const {node,game} of cardCache.values()){
+    if(!event.key||event.key===reactionPrefix(localLibrary)+game.id)
+      showReactionStrip(node.querySelector('.react-open'),game);
+  }
+});
 function addReaction(view,type){
   if(localStorage.getItem(view.key)!==view.raw)return false;
   const counts={...view.counts,[type]:view.counts[type]+1};
@@ -1115,6 +1138,7 @@ function addReaction(view,type){
   parseReaction(raw,view);
   localStorage.setItem(view.key,raw);
   view.raw=raw;view.counts=counts;
+  showReactionStrip(cardCache.get(view.game.path)?.node.querySelector('.react-open'),view.game,counts);
   return true;
 }
 
@@ -1514,7 +1538,7 @@ async function render() {
     if(game.settingsError){const warning=document.createElement('p');warning.className='hint';warning.textContent='設定の確認が必要です：'+game.settingsError;body.append(warning);}
     const actions=document.createElement('div');actions.className='card-reactions';
     const react=document.createElement('button');react.type='button';react.className='secondary react-open';
-    react.textContent='😊 反応';react.setAttribute('aria-label',game.title+'にリアクション');
+    showReactionStrip(react,game);
     react.onclick=()=>openReactions(games.find(g=>g.id===game.id&&g.path===game.path));
     const materials=document.createElement('button');
     materials.type='button';materials.className='secondary card-materials';
@@ -3120,18 +3144,44 @@ $('#restoreHistory').onclick=()=>writeAction(async()=>{
   await maintenance.restoreSettingsHistory(root,editing,selectedHistory.name,library);
   $('#history').close();$('#edit').close();selectedHistory=null;return savedResult('設定履歴から復元しました。');
 });
+function captureTransform(){
+  return ['Zoom','X','Y'].map(name=>Number($('#capture'+name).value)/100);
+}
+function previewCapture(){
+  const [scale,x,y]=captureTransform();
+  $('#capturePreview').style.transform='translate('+x*100+'%,'+y*100+'%) scale('+scale+')';
+  for(const name of ['Zoom','X','Y'])$('#capture'+name+'Value').textContent=$('#capture'+name).value+'%';
+}
+function resetCapture(){
+  $('#captureZoom').value=100;$('#captureX').value=0;$('#captureY').value=0;
+  previewCapture();
+}
+for(const name of ['Zoom','X','Y'])$('#capture'+name).oninput=previewCapture;
+$('#captureReset').onclick=resetCapture;
+async function captureData(captured){
+  const [scale,x,y]=captureTransform();
+  if(scale===1&&!x&&!y)return captured.data;
+  const image=new Image();image.src=captured.data;await image.decode();
+  const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#101827';ctx.fillRect(0,0,960,540);
+  ctx.drawImage(image,960*(x+(1-scale)/2),540*(y+(1-scale)/2),960*scale,540*scale);
+  return canvas.toDataURL('image/webp',.9);
+}
 $('#captureButton').onclick=()=>action(async()=>{
   const session=activePlay;if(!editingEnabled || !session || !stopGame)throw new Error('追加・編集を有効にしてからゲームを起動してください。');
   let data;try { data=await stopGame.capture(); } catch(error) { $('#playerStatus').textContent=numberedMessage(error);throw error; }
   if(activePlay!==session)throw new Error('ゲームが切り替わったため撮影を中止しました。');
-  capturedImage={session,data};$('#capturePreview').src=data;$('#capture').showModal();
+  capturedImage={session,data};resetCapture();$('#capturePreview').src=data;$('#capture').showModal();
 });
 $('#saveCapture').onclick=()=>writeAction(async()=>{
   await requireLibraryConnection(true);
   const captured=capturedImage;
   if(!editingEnabled || !captured || activePlay!==captured.session)throw new Error('もう一度ゲーム画面を撮影してください。');
   const game=captured.session.game;
-  await library.saveGameSettings(root,game,{title:game.title,tags:game.tags,developmentEnvironment:game.developmentEnvironment,thumbnail:captured.data},{kind:'capture'});
+  const image=await captureData(captured);
+  if(capturedImage!==captured||activePlay!==captured.session)throw new Error('撮影画面が変わりました。もう一度撮影してください。');
+  await library.saveGameSettings(root,game,{title:game.title,tags:game.tags,developmentEnvironment:game.developmentEnvironment,thumbnail:image},{kind:'capture'});
   $('#capture').close();capturedImage=null;const result=await savedResult('サムネイルを保存しました。');captured.session.game=games.find(g=>g.id===game.id&&g.path===game.path)||game;return result;
 });
 $('#capture').addEventListener('close',()=>{capturedImage=null;$('#capturePreview').removeAttribute('src');});
