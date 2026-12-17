@@ -267,6 +267,34 @@ try{
  await page.evaluate(()=>restoreGodotFixture());
  await page.locator('#closePlayer').click();
  await expect(page.locator('#player')).toBeHidden();
+ // CSS-driven splashes must wait for the wrapper to close, and a
+ // visible error with a stale progress bar must never count as a play.
+ for(const failure of [true,false]){
+   await page.evaluate(()=>{
+     const game=games.find(g=>g.title==='First'),original=game.handle;
+     window.restoreGodotFixture=()=>game.handle=original;
+     game.handle={getFile:async()=>new File(['<style>.loading{display:block}.failed{display:flex}</style><section><div id="status"><progress class="loading" id="status-progress"></progress><div id="status-notice" hidden></div></div></section>'],'First.html')};
+   });
+   await first().click();
+   await notice.waitFor({state:'attached'});
+   await page.clock.fastForward(30001);
+   await expect(page.locator('#playerStatus')).toContainText('起動に時間');
+   assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
+   await notice.evaluate((el,fail)=>{
+     if(!fail){el.closest('section').remove();return;}
+     el.hidden=false;el.className='failed';el.textContent='Missing data';
+   },failure);
+   if(failure){
+     await expect(page.locator('#retryPlaying')).toBeVisible();
+     assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
+   }else{
+     await page.waitForFunction(()=>!!activePlay?.startedAt);
+     await expect(page.locator('#retryPlaying')).toBeHidden();
+   }
+   await page.evaluate(()=>restoreGodotFixture());
+   await page.locator('#closePlayer').click();
+   await expect(page.locator('#player')).toBeHidden();
+ }
  // A delayed ready event must not permanently cover a playable frame.
  await page.evaluate(()=>{
    const start=player.startPlayer;
@@ -300,9 +328,12 @@ try{
  await page.clock.fastForward(11000);
  await page.clock.fastForward(11000);
  await expect(page.locator('#gameResponse')).toBeVisible();
+ await page.evaluate(()=>restorePings());
+ await page.clock.fastForward(11000);
+ await expect(page.locator('#gameResponse')).toBeHidden();
+ await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');
  await page.locator('#closePlayer').click();
  await expect(page.locator('#player')).toBeHidden();
- await page.evaluate(()=>restorePings());
  await expect(page.locator('#gameResponse')).toHaveCount(0);
  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  // Stop unresolved filesystem reads, archive expansion and compatibility checks, then play another game.

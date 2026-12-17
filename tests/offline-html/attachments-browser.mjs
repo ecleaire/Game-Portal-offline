@@ -198,8 +198,13 @@ try{
   await expect(player.locator('.game-format')).toHaveCount(0);
   await expect(player.locator('#guideToggle')).toHaveText('資料を再読み込み');
   await player.evaluate(()=>{
-    const read=attachmentTools.readAttachment;
-    attachmentTools.readAttachment=async()=>{attachmentTools.readAttachment=read;throw Error('temporary read failure');};
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      const files=await list(...args);
+      attachmentTools.listAttachments=list;
+      // The stored key from the first listing disappears before the read.
+      return files.map(f=>f.kind==='image'?{...f,key:'removed'}:f);
+    };
     window.originalGameFrame=document.querySelector('#frame');
   });
   await player.locator('#guideToggle').click();

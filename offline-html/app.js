@@ -2209,6 +2209,7 @@ async function loadGame(game,task) {
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
       if(message?.type==='webgl-failed' && !playerRequest) {
+        warning.hidden=true;
         health.playback='failed';
         $('#playerStatus').textContent=recordFailure('WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。','WEBGL_FAILED').display;
         $('#retryPlaying').hidden=false;
@@ -3364,11 +3365,14 @@ async function startPlayGuide(game,previous=activePlay?.guide){
   files=displayMaterials(files.filter(f=>f.kind!=='project'));
   if(!files.length)return;
   const select=$('#guideSelect'),toggle=$('#guideToggle'),panel=$('#playGuide');
-  select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
   const state={key:previous?.key,closed:previous?.closed===true,pages:previous?.pages??new Map()};
   if(activePlay)activePlay.guide=state;
-  select.selectedIndex=Math.max(0,files.findIndex(file=>file.key===state.key));
-  async function show(){
+  function updateChoices(){
+    select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
+    select.selectedIndex=Math.max(0,files.findIndex(file=>file.key===state.key));
+  }
+  updateChoices();
+  async function show(refresh=false){
     if(list.signal.aborted||panel.hidden||select.selectedIndex<0)return;
     state.key=files[select.selectedIndex].key;
     resetGuideViewer();
@@ -3377,6 +3381,16 @@ async function startPlayGuide(game,previous=activePlay?.guide){
     message.hidden=false;
     message.textContent='資料を読み込み中…';
     try{
+      if(refresh){
+        // A replacement in a shared folder has a new storage key.
+        const latest=await readLaunchPart(read.signal,signal=>attachmentTools.listAttachments(folder,game.id,signal,false));
+        if(read.signal.aborted||list.signal.aborted||root!==folder)return;
+        const materials=displayMaterials(latest.filter(f=>f.kind!=='project'));
+        if(!materials.length)throw new Error('資料が見つかりません。共有先を確認してください。');
+        files=materials;
+        updateChoices();
+        return show();
+      }
       const blob=await readLaunchPart(read.signal,signal=>attachmentTools.readAttachment(folder,game.id,file.key,library.getFile,signal,false));
       if(read.signal.aborted)return;
       if(file.kind==='pdf'){
@@ -3399,10 +3413,10 @@ async function startPlayGuide(game,previous=activePlay?.guide){
       message.hidden=false;
       message.textContent='資料を表示できません。'+numberedMessage(error);
       $('#guideRetry').hidden=false;
-      $('#guideRetry').onclick=show;
+      $('#guideRetry').onclick=()=>show(true);
     }
   }
-  select.onchange=show;
+  select.onchange=()=>show();
   toggle.hidden=false;
   toggle.onclick=()=>{
     const open=panel.hidden;

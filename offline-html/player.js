@@ -307,22 +307,24 @@ function webBootstrap(nonce) {
         const progress = document.querySelector('#status > progress#status-progress');
         const overlay = progress?.parentElement;
         const notice = overlay?.querySelector('#status-notice');
+        if(!notice){port.postMessage({type:'ready'});return;}
+        // Templates can use classes or hidden instead of inline display.
+        // A visible failure notice takes precedence over a stale progress bar.
+        const visible = node => node?.isConnected && !node.hidden &&
+          node.getClientRects().length && getComputedStyle(node).visibility==='visible';
+        const failed = () => {
+          const current=overlay.querySelector('#status-notice');
+          return current?.textContent.trim() && visible(current);
+        };
+        const loading = () => !failed() && visible(overlay.querySelector('progress#status-progress'));
         const ready = () => {
-          // Godot hides progress both when it removes the splash screen
-          // and when it switches to displayFailureNotice().
-          if (notice?.isConnected && notice.style.display==='block' &&
-              progress.style.display==='none' && notice.textContent.trim() &&
-              notice.getClientRects().length && getComputedStyle(notice).visibility!=='hidden') {
+          if(failed()){
             port.postMessage({type:'error',message:'Godotの起動に失敗しました。ゲーム画面のエラーを確認してから再試行してください。'});
             return;
           }
           port.postMessage({type:'ready'});
         };
-        const loading = () => progress.parentElement === overlay && overlay.isConnected &&
-          progress.style.display === 'block' && !progress.hidden && !overlay.hidden &&
-          getComputedStyle(overlay).display !== 'none' && getComputedStyle(progress).display !== 'none' &&
-          getComputedStyle(progress).visibility !== 'hidden';
-        if (!notice || !loading()) return ready();
+        if(!loading())return ready();
         const observer = new MutationObserver(() => {
           if (!loading()) finish();
         });
@@ -337,10 +339,11 @@ function webBootstrap(nonce) {
           if (!loading()) finish();
           else port.postMessage({type:'status',message:'Godotを読み込んでいます。進まない場合は「ゲームを再起動」を押してください。'});
         }, 90000);
-        observer.observe(overlay.parentNode, {childList: true});
+        for(let parent=overlay.parentNode;parent;parent=parent.parentNode){
+          observer.observe(parent,{childList:true,attributes:true,attributeFilter:['style','class','hidden']});
+        }
         const attributes = {attributes:true, attributeFilter:['style','class','hidden']};
-        observer.observe(overlay, {...attributes, childList:true});
-        observer.observe(progress, attributes);
+        observer.observe(overlay, {...attributes,childList:true,subtree:true,characterData:true});
       };
     };
     try {
@@ -375,14 +378,20 @@ function webBootstrap(nonce) {
         const decode=suffix.indexOf(loop);
         if(!suffix.startsWith(end)||decode<0||decode>512)return;
         try {
+          const tail=suffix.slice(decode+loop.length);
+          const blobCall='new Blob([a]).stream()';
+          const useBlob=tail.trimStart().startsWith('return Promise.resolve(new Response('+blobCall+'.pipeThrough(');
           const inflateInput=(from,to)=>{
             const text=decoder.decode(bytes.subarray(from,to));
-            if(!text.startsWith('H4sI') || /[^a-zA-Z0-9+/=]/.test(text))throw Error('Nonstandard export');
-            return Uint8Array.fromBase64(text);
+            if(!text.startsWith('H4sI'))throw Error('Nonstandard export');
+            // Native decoding already validates the alphabet. Keep only the
+            // reusable Blob for standard loaders, including repeated fetches.
+            const compressed=Uint8Array.fromBase64(text);
+            return useBlob ? new Blob([compressed]) : compressed;
           };
           const compressed={'index.wasm':inflateInput(wasmStart,split),'index.pck':inflateInput(packStart,finish)};
           const compact=encoder.encode('const data=window.portalGzip;delete window.portalGzip'+
-            suffix.slice(2,decode)+'const a=data[key];'+suffix.slice(decode+loop.length));
+            suffix.slice(2,decode)+'const a=data[key];'+(useBlob?tail.replace(blobCall,'a.stream()'):tail));
           const entry=new Uint8Array(start+compact.length);
           entry.set(bytes.subarray(0,start));
           entry.set(compact,start);
@@ -490,9 +499,9 @@ export function startPlayer(frame, options, preview, onMessage) {
       waiting = false;
       return;
     }
-    if (waiting) {
-      if (warned) return;
-      if (!warned) onMessage({type:'unresponsive'});
+    // Keep probing so a missed reply cannot leave a permanent warning.
+    if (waiting && !warned) {
+      onMessage({type:'unresponsive'});
       warned = true;
     }
     waiting = true;
