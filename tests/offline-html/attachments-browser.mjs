@@ -157,8 +157,8 @@ try{
   // Exercise the underlying read-only viewer independently of the hidden card control.
   const openViewer=()=>player.evaluate(()=>openAttachments(games[0]));
   await openViewer();
-  await expect(player.locator('#attachments').getByText('追加.PNG')).toBeVisible();
-  await expect(player.locator('#attachments').getByRole('button',{name:'説明.pdfをダウンロード'})).toBeVisible();
+  await expect(player.locator('#attachments').getByText('画像 1',{exact:true})).toBeVisible();
+  await expect(player.locator('#attachments').getByRole('button',{name:'PDF 1をダウンロード'})).toBeVisible();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
   await player.evaluate(()=>{
     const original = attachmentTools.readAttachment;
@@ -167,7 +167,7 @@ try{
       return new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:'image/png'});
     };
   });
-  const view = player.locator('#attachments').getByRole('button',{name:'追加.PNGを見る'});
+  const view = player.locator('#attachments').getByRole('button',{name:'画像 1を見る'});
   await view.click();
   await expect(player.locator('#attachmentStatus')).toContainText('画像を表示できません');
   await expect(player.locator('#attachmentPreview')).toBeHidden();
@@ -180,6 +180,10 @@ try{
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await expect(player.locator('.game-format')).toHaveCount(0);
   await expect(player.locator('#guideImage')).toBeVisible();
+  await expect(player.locator('#guideSelect option')).toHaveText([/画像 1$/,/画像 2$/,/PDF 1$/]);
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 1');
+  await expect(player.locator('#updatePlayingReason')).toBeEmpty();
+  await expect(player.locator('#playSaveStatus')).toBeHidden();
   const box=async id=>player.locator(id).boundingBox();
   const guideButton=player.locator('#guideFullscreen');
   await expect(guideButton).toHaveText('全画面表示');
@@ -211,17 +215,17 @@ try{
   await expect(player.locator('#attachmentEditor')).toBeHidden();
   await expect(player.locator('#attachmentTrash')).toBeHidden();
   const playerFiles=player.locator('#attachments');
-  await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
+  await expect(playerFiles.getByText('画像 1',{exact:true})).toBeVisible();
   await expect(playerFiles.getByRole('button',{name:'別紙.pdfをダウンロード'})).toHaveCount(0);
   await expect(playerFiles.getByRole('button',{name:/を削除/})).toHaveCount(0);
-  const [download]=await Promise.all([player.waitForEvent('download'),playerFiles.getByRole('button',{name:'説明.pdfをダウンロード'}).click()]);
-  assert.equal(download.suggestedFilename(),pdf.name);
+  const [download]=await Promise.all([player.waitForEvent('download'),playerFiles.getByRole('button',{name:'PDF 1をダウンロード'}).click()]);
+  assert.equal(download.suggestedFilename(),'PDF 1.pdf');
   assert.deepEqual(await readFile(await download.path()),pdf.buffer);
   await playerFiles.locator('[data-close]').click();
   await expect(playerFiles).toBeHidden();
   await expect(player.locator('.game-format')).toHaveCount(0);
   await openViewer();
-  await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
+  await expect(playerFiles.getByText('画像 1',{exact:true})).toBeVisible();
   await player.keyboard.press('Escape');
   await expect(playerFiles).toBeHidden();
   console.log('Attachments passed: optional submission, image preview, individual deletion and addition, read-only Player and PDF download.');
