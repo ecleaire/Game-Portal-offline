@@ -4,6 +4,48 @@ const html=await readFile('GAME-PORTAL.html'),playerHtml=await readFile('GAME-PO
 try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';FileSystemDirectoryHandle.prototype.requestPermission=async()=> 'granted';localStorage.setItem('game-portal.remember-folder','false');});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));const url='http://127.0.0.1:'+server.address().port;
  const connect=async()=>{await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});window.showDirectoryPicker=async()=>fixtureRoot;});await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();await page.waitForFunction(()=>!busy);};
  await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(async()=>{const root=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});await library.ensureLibraryId(root);for(const name of ['Alpha','Beta'])await library.writeFile(root,name+'.html','<h1>'+name+'</h1><button onclick="localStorage.score=42">Save</button>');});await connect();
+ // Exercise the player on an existing library, without giving it creator privileges.
+ const playerPage=await context.newPage();
+ try{
+  const openPlayerLibrary=async()=>{
+  await playerPage.goto(url+'/player');
+  await expect(playerPage.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});
+  await playerPage.evaluate(async()=>{const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui');window.showDirectoryPicker=async()=>folder;});
+  await playerPage.locator('#settingsButton').click();
+  await playerPage.locator('#chooseFolder').click();
+  await playerPage.waitForFunction(()=>!busy);
+  };
+  await openPlayerLibrary();
+  const links=playerPage.locator('.game-title-link');
+  await expect(links).toHaveText(['Alpha','Beta']);
+  const togglePin=async pressed=>{
+   await playerPage.getByRole('link',{name:'Beta',exact:true}).click();
+   await expect(playerPage.frameLocator('#frame').locator('h1')).toHaveText('Beta');
+   await playerPage.waitForFunction(()=>!busy);
+   await playerPage.locator('#playerMoreTools summary').click();
+   await playerPage.locator('#pinGame').click();
+   await expect(playerPage.locator('#pinGame')).toHaveAttribute('aria-pressed',String(pressed));
+   await playerPage.locator('#closePlayer').click();
+   await expect(playerPage.locator('#player')).toBeHidden();
+  };
+  await togglePin(true);
+  await expect(links).toHaveText(['Beta','Alpha']);
+  await openPlayerLibrary();
+  await expect(links).toHaveText(['Beta','Alpha']);
+  const view=playerPage.locator('#libraryView'),sort=playerPage.locator('#sortGames');
+  await view.selectOption('recent');
+  await expect(sort).toHaveValue('played');
+  await view.selectOption('all');
+  await expect(sort).toHaveValue('pinned');
+  await togglePin(false);
+  await expect(links).toHaveText(['Alpha','Beta']);
+  await playerPage.locator('#filterDetails summary').click();
+  await sort.selectOption('name-desc');
+  await view.selectOption('recent');
+  await playerPage.locator('#activeFilters .filter-chip').click();
+  await expect(sort).toHaveValue('name-desc');
+  await expect(links).toHaveText(['Beta','Alpha']);
+ }finally{await playerPage.close();}
  await page.evaluate(async()=>{const l='c'.repeat(32),g='d'.repeat(32);await Promise.all([localState.updateGameView(l,g,{favorite:true}),localState.updateGameView(l,g,{played:true})]);const [v]=await localState.loadGameViews(l);if(!v.favorite||!v.lastPlayed)throw Error('Concurrent preference update lost');if((await localState.loadGameViews('e'.repeat(32))).length)throw Error('Library preference leak');});
  await expect(page.locator('.card')).toHaveCount(2);await page.locator('.card').filter({hasText:'Alpha'}).locator('.favorite-button').click();await expect(page.locator('.card').filter({hasText:'Alpha'}).locator('.favorite-button')).toHaveAttribute('aria-pressed','true');await page.locator('#libraryView').selectOption('favorites');await expect(page.locator('.card')).toHaveCount(1);
  await page.locator('#activeFilters').getByRole('button',{name:'表示：お気に入りを解除',exact:true}).click();await expect(page.locator('.card')).toHaveCount(2);await page.locator('#cardSize').selectOption('compact');await expect(page.locator('#games')).toHaveAttribute('data-size','compact');

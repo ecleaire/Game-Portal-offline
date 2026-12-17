@@ -778,6 +778,7 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   syncPaused=false;$('#reconnect').hidden = true;
   showLibraryCompatibility(info);
   $('#sharedFolderPath').value=portableConnection?.path||'';try{$('#sharedFolderPath').value=localStorage.getItem('game-portal.folder-path.'+localLibrary)||$('#sharedFolderPath').value;}catch{}
+  if(!preserveSearch)sortLibrary=null;
   metadata = next; games = nextGames; reconcileSharedSaveIssues(); $('#folderName').textContent = handle.name; $('#settingFolder').textContent = handle.name;
   $('#folderSelectionError').hidden=true;$('#folderSelectionErrorText').textContent='';
   await render(); if(!signal)$('#settings').close();syncStatus(('ゲーム一覧を定期的に自動確認します。セーブの確認はホームで3分操作がないときに行います。')+cacheError);
@@ -843,6 +844,14 @@ let cardTagWidth=-1;
 new ResizeObserver(entries=>{const width=entries[0]?.contentRect.width;if(width===cardTagWidth)return;cardTagWidth=width;requestAnimationFrame(fitCardTags);}).observe($('#games'));
 let gameViews=new Map(),viewsLibrary=null,viewPreferencesReady=false,viewPreferenceNoticeRevision=0;
 const favoriteWrites=new Set();
+let sortBeforeRecent='name-asc',sortLibrary=null;
+function syncViewSort(){
+ const sort=$('#sortGames');
+ if(viewPreferencesReady && $('#libraryView').value==='recent'){
+  if(sort.value!=='played')sortBeforeRecent=sort.value;
+  sort.value='played';
+ }else if(sort.value==='played')sort.value=sortBeforeRecent;
+}
 function viewPreferenceError(error,loading=false){viewPreferenceNoticeRevision++;$('#viewPreferenceNotice').hidden=false;$('#viewPreferenceMessage').textContent=(loading?'このPCのお気に入り・履歴を確認できませんでした。確認できるまで全ゲームを表示します。':'表示設定を保存できませんでした。表示設定を再読込してから再試行してください。')+'元の情報は変更していません：'+error.message;}
 $('#retryGameViews').onclick=()=>{viewsLibrary=null;void render().catch(viewPreferenceError);};
 async function changeGameView(game,change,id=localLibrary){
@@ -852,6 +861,11 @@ async function changeGameView(game,change,id=localLibrary){
  let value;try{value=await localState.updateGameView(id,game.id,change);}catch(error){if(localLibrary!==id)return;throw error;}
  if(localLibrary!==id)return;
  gameViews.set(game.id,value);
+ // Apply only a successful explicit pin, never a delayed play-history write.
+ if(change.pinned===true && value.pinned){
+  if($('#sortGames').value==='played')sortBeforeRecent='pinned';
+  else $('#sortGames').value='pinned';
+ }
  if (openedGame?.id === game.id) renderPlayerPreferences(openedGame);
  if(viewPreferencesReady&&noticeRevision===viewPreferenceNoticeRevision)$('#viewPreferenceNotice').hidden=true;await render();
 }
@@ -1186,7 +1200,7 @@ if(launcherEdition==='player'){
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
 $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset.size=size;requestAnimationFrame(fitCardTags);try{localStorage.setItem('game-portal.card-size',size);}catch{status('表示サイズはこの画面に適用しました。このPCへの記憶はできませんでした。');}};
-$('#libraryView').onchange=()=>{if($('#libraryView').value==='recent')$('#sortGames').value='played';else if($('#sortGames').value==='played')$('#sortGames').value='name-asc';renderLimit=cardBatch;render().catch(e=>reportError(e));};
+$('#libraryView').onchange=()=>{syncViewSort();renderLimit=cardBatch;render().catch(e=>reportError(e));};
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';$('#forceClosePlayer').hidden=state!=='failed';}
 $('#retryLocalSave').onclick = () => action(async () => {
@@ -1371,7 +1385,11 @@ async function render() {
     gameViews=new Map(values.map(v=>[v.id,v]));viewsLibrary=localLibrary;
   }
   $('#libraryViewTools').hidden=!root;$('#games').dataset.size=$('#cardSize').value;
-  if($('#libraryView').value!=='recent'&&$('#sortGames').value==='played')$('#sortGames').value='name-asc';
+  if(viewPreferencesReady && sortLibrary!==localLibrary){
+    sortLibrary=localLibrary;
+    if($('#sortGames').value==='name-asc' && games.some(game=>gameViews.get(game.id)?.pinned))$('#sortGames').value='pinned';
+  }
+  syncViewSort();
   renderCatalogueFilters();
   const keyword = $('#search').value.trim().toLocaleLowerCase();
   let matches;
