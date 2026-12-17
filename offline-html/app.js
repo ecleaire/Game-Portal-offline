@@ -1689,6 +1689,7 @@ async function saveBeforeLeavingPlayer() {
 }
 let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
+  clearPlayGuide();
   fullscreenGame = null;
   $('#gameResponse')?.remove();
   if (document.pointerLockElement) document.exitPointerLock?.();
@@ -2074,7 +2075,7 @@ async function loadGame(game,task) {
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
-        $('#loadStage').hidden=true;if(firstReady){void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+        $('#loadStage').hidden=true;if(firstReady){void startPlayGuide(game);void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=recordFailure(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
@@ -3079,6 +3080,87 @@ $('#saveCapture').onclick=()=>writeAction(async()=>{
 });
 $('#capture').addEventListener('close',()=>{capturedImage=null;$('#capturePreview').removeAttribute('src');});
 
+// A guide has its own lifetime. Closing it must never cancel game reads.
+let guideList, guideRead, guideUrl;
+function resetGuideViewer(){
+  guideRead?.abort();
+  guideRead=null;
+  $('#guidePdf').hidden=true;
+  $('#guidePdf').removeAttribute('srcdoc');
+  $('#guideImage').hidden=true;
+  $('#guideImage').removeAttribute('src');
+  if(guideUrl)URL.revokeObjectURL(guideUrl);
+  guideUrl=null;
+  $('#guideMessage').hidden=true;
+}
+function clearPlayGuide(){
+  guideList?.abort();
+  guideList=null;
+  resetGuideViewer();
+  $('#guideSelect').replaceChildren();
+  $('#guideSelect').onchange=null;
+  $('#guideClose').onclick=null;
+  $('#guideToggle').onclick=null;
+  $('#guideToggle').hidden=true;
+  $('#guideToggle').setAttribute('aria-expanded','false');
+  $('#playGuide').hidden=true;
+  $('#playLayout').classList.remove('with-guide');
+}
+async function startPlayGuide(game){
+  clearPlayGuide();
+  if(game.identityConflict||!game.id)return;
+  const folder=root,list=new AbortController();
+  guideList=list;
+  let files;
+  try{
+    files=await readLaunchPart(list.signal,signal=>attachmentTools.listAttachments(folder,game.id,signal,false));
+  }catch{return;} // The existing attachment dialog remains available for retry.
+  if(list.signal.aborted||root!==folder)return;
+  files=[...files.filter(f=>f.kind==='image'),...files.filter(f=>f.kind==='pdf')];
+  if(!files.length)return;
+  const select=$('#guideSelect'),toggle=$('#guideToggle'),panel=$('#playGuide');
+  select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
+  async function show(){
+    resetGuideViewer();
+    const file=files[select.selectedIndex],read=new AbortController(),message=$('#guideMessage');
+    guideRead=read;
+    message.hidden=false;
+    message.textContent='資料を読み込み中…';
+    try{
+      const blob=await readLaunchPart(read.signal,signal=>attachmentTools.readAttachment(folder,game.id,file.key,library.getFile,signal,false));
+      if(read.signal.aborted)return;
+      if(file.kind==='pdf'){
+        $('#guidePdf').hidden=false;
+        await pdfPreview.showPDFInFrame($('#guidePdf'),blob,read.signal);
+      }else{
+        const image=$('#guideImage');
+        image.alt=file.name;
+        image.src=guideUrl=URL.createObjectURL(blob);
+        await image.decode();
+        if(!read.signal.aborted)image.hidden=false;
+      }
+      if(!read.signal.aborted)message.hidden=true;
+    }catch(error){
+      if(read.signal.aborted)return;
+      resetGuideViewer();
+      message.hidden=false;
+      message.textContent='資料を表示できません。'+numberedMessage(error);
+    }
+  }
+  select.onchange=show;
+  toggle.hidden=false;
+  toggle.onclick=()=>{
+    const open=panel.hidden;
+    panel.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+    $('#playLayout').classList.toggle('with-guide',open);
+    if(open)void show();
+    else{resetGuideViewer();$('#frame').focus({preventScroll:true});}
+  };
+  $('#guideClose').onclick=()=>toggle.click();
+  toggle.onclick();
+}
+
 let attachmentTarget, attachmentRead, attachmentImageUrl;
 
 // Only bound display reads. Never interrupt a write or its verification.
@@ -3100,6 +3182,7 @@ function attachmentReadFailed(target, read, error) {
 }
 
 async function afterAttachmentChange(target, message) {
+  if(activePlay?.game.id===target.game.id && target.folder===root && stopGame)void startPlayGuide(target.game);
   const {read, stop} = startAttachmentRead();
   $('#attachmentList').replaceChildren();
   $('#attachmentStatus').textContent = message + ' 一覧を更新しています…';

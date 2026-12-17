@@ -74,6 +74,7 @@ try {
   await page.locator('#playAttachments').click();
   await page.locator('#attachmentFiles').setInputFiles({name:'Handout.pdf',mimeType:'application/pdf',buffer:examplePDF()});
   await page.locator('#addAttachments').click();
+  await expect(page.frameLocator('#guidePdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
   await page.getByRole('button',{name:'Handout.pdfをPDF表示'}).click();
   await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
   assert.deepEqual(await page.frameLocator('#attachmentPdf').locator('canvas').evaluate(canvas=>{
