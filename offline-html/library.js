@@ -439,14 +439,15 @@ export async function setGameDeleted(root, game, deleted) {
   };
   await saveGameSettings(root, game, {...values, deletedAt: deleted ? new Date().toISOString() : null});
 }
-export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4,otherGames} = {}) {
+export async function readTree(folder, preloaded = new Map(), {fileBacked = false,signal,concurrency=4,otherGames,onProgress} = {}) {
   signal?.throwIfAborted();
-  const read=operation=>readWithSignal(operation,signal);
+  const read=async operation=>{const result=await readWithSignal(operation,signal);onProgress?.();return result;};
   const entries = []; let bytes = 0, visited = 0;
   async function walk(dir, prefix = '', depth = 0) {
     if(depth>20)throw new Error('ゲームのフォルダー階層が深すぎます。書き出したゲームだけを選んでください。');
     for await (const entry of dir.values()) {
       signal?.throwIfAborted();
+      onProgress?.();
       if(++visited>10000)throw new Error('フォルダー内の項目が多すぎます。書き出したゲームだけを選んでください。');
       if (entry.name.startsWith('.') || entry.name === '__MACOSX') continue;
       const path = prefix + entry.name;

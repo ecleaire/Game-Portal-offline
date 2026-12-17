@@ -42,6 +42,68 @@ try{
  await page.clock.fastForward(500);
  await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
+ // A stalled read must release the lock without a user click. A slow ZIP
+ // that still reports progress must get a fresh idle interval.
+ for(const stage of ['entry','tree','zip']){
+  await page.evaluate(stage=>{
+   const game=games.find(g=>g.path==='First.html');
+   window.resumeRead=null;
+   const stall=()=>new Promise(resolve=>{window.resumeRead=resolve;});
+   if(stage==='entry'){
+    const handle=game.handle;
+    game.handle={getFile:async()=>{await stall();return handle.getFile();}};
+    window.restoreRead=()=>game.handle=handle;
+   }else if(stage==='tree'){
+    const original=library.readTree;
+    library.readTree=async()=>{await stall();throw Error('late read');};
+    window.restoreRead=()=>library.readTree=original;
+   }else{
+    const original=preview.unpackPrivateZip,kind=game.kind;
+    game.kind='zip';
+    preview.unpackPrivateZip=async(_,progress,options)=>{
+     window.nextBytes=()=>options.onBytes(200,1000,0,1);
+     await stall();window.nextBytes();throw Error('late ZIP');
+    };
+    window.restoreRead=()=>{preview.unpackPrivateZip=original;game.kind=kind;};
+   }
+  },stage);
+  await first().click();
+  await page.waitForFunction(()=>!!window.resumeRead);
+  if(stage==='zip'){
+   await page.clock.fastForward(90000);
+   await page.evaluate(()=>window.nextBytes());
+   await page.clock.fastForward(60000);
+   await expect(page.locator('#loadStage')).toContainText('20%');
+  }
+  await page.clock.fastForward(121000);
+  await expect(page.locator('#retryPlaying')).toBeVisible();
+  await expect(page.locator('#playerStatus')).toContainText('GP-1007');
+  await page.waitForFunction(()=>!busy&&!activePlay&&!gameLoading);
+  await page.evaluate(()=>restoreRead());
+  if(stage==='entry'){
+   await page.evaluate(()=>{
+    const scan=library.scan;
+    library.scan=()=>new Promise(resolve=>{window.endScan=resolve;});
+    window.resetScan=()=>{library.scan=scan;endScan([]);};
+   });
+   await page.locator('#retryPlaying').click();
+   await page.waitForFunction(()=>!!window.endScan);
+   await page.clock.fastForward(121000);
+   await page.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+   await expect(page.locator('#playerStatus')).toContainText('GP-1007');
+   await page.evaluate(()=>resetScan());
+   await expect(page.locator('.game-title-link')).toHaveCount(2);
+  }
+  await page.locator('#retryPlaying').click();
+  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');
+  await page.evaluate(()=>resumeRead());
+  await page.waitForFunction(()=>!gameLoading&&!busy);
+  await expect(page.locator('#retryPlaying')).toBeHidden();
+  await page.locator('#closePlayer').click();
+  await page.waitForFunction(()=>!closingPlayer&&!busy);
+  await page.evaluate(()=>{window.firstGame=games.find(g=>g.path==='First.html');});
+  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
+ }
  // Check the real game frame, including held input and the normal save barrier.
  await first().click();
  const body=page.frameLocator('#frame').locator('body');

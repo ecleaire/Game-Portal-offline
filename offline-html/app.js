@@ -517,7 +517,7 @@ function writeAction(fn){
     writePermissionRestricted=false;return fn();
   });
 }
-async function refresh({signal,restarting}={}) {
+async function refresh({signal,restarting,onProgress}={}) {
   if (!root) return;
   const folder=root,id=localLibrary;await checkLibraryCompatibility(folder,signal);signal?.throwIfAborted();
   const nextLibrary=await library.loadLibraryId(folder);
@@ -546,7 +546,7 @@ async function refresh({signal,restarting}={}) {
       return;
     }
   }
-  const nextMetadata=await library.loadMetadata(folder),nextGames=await library.scan(folder,nextMetadata,{signal});
+  const nextMetadata=await library.loadMetadata(folder),nextGames=await library.scan(folder,nextMetadata,{signal,onProgress});
   signal?.throwIfAborted();
   const verifiedLibrary=await library.loadLibraryId(folder);
   signal?.throwIfAborted();if(root!==folder||localLibrary!==id)throw uiError('保存先が変わりました。','AbortError');
@@ -1812,7 +1812,7 @@ async function playGame(game,{refreshFirst=false,temporary=false}={}){
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try {
     if (refreshFirst) {
-      await readTasks.readWithSignal(()=>refresh({signal:task.controller.signal,restarting:game}),task.controller.signal);
+      await readLaunchPart(task.controller.signal,(signal,onProgress)=>refresh({signal,restarting:game,onProgress}));
       task.controller.signal.throwIfAborted();
       // A failed settings read gives the card a path-derived placeholder.
       // Only an unambiguous, repaired entry may replace that placeholder.
@@ -1862,10 +1862,27 @@ async function checkLaunchSettings(game) {
   if (current.data?.deletedAt) throw new Error('この作品は削除されています。一覧を更新してください。');
 }
 
+// Bound only read-only operations. Shared save commits and play locks must
+// drain normally, even when a parallel asset read times out.
+async function readLaunchPart(parent,operation){
+  parent.throwIfAborted();
+  const controller=new AbortController();
+  const cancel=()=>controller.abort(parent.reason);
+  parent.addEventListener('abort',cancel,{once:true});
+  const idle=readTasks.readIdleDeadline(120000,()=>controller.abort(
+    uiError('ゲームの読み込みが応答しません。接続を確認して再試行してください。','TimeoutError')));
+  try{
+    return await readTasks.readWithSignal(()=>operation(controller.signal,idle.pulse),controller.signal);
+  }finally{
+    idle.stop();
+    parent.removeEventListener('abort',cancel);
+  }
+}
+
 async function loadGame(game,task) {
   $("#playerMoreTools").open=false;
-  const read=operation=>readTasks.readWithSignal(operation,task.controller.signal);
-  const requested=playRevision;await read(()=>requireLibraryConnection(false,task.controller.signal));if(playRevision!==requested)return;loadingStage(task,'フォルダーを確認中',false);loadingStage(task,'ゲームを準備中');
+  const read=operation=>readLaunchPart(task.controller.signal,operation);
+  const requested=playRevision;await read(signal=>requireLibraryConnection(false,signal));if(playRevision!==requested)return;loadingStage(task,'フォルダーを確認中',false);loadingStage(task,'ゲームを準備中');
   $('#retryPlaying').hidden=true;
   $('#player').scrollTop=0;
   if(!localLibrary&&!game.settingsError){
@@ -1904,7 +1921,7 @@ async function loadGame(game,task) {
     const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
     if(entryInfo && entryInfo.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
-    const file = await read(()=>game.handle.nativeDesktop?game.handle.getFile({signal:loadController.signal}):game.handle.getFile()); let options;
+    const file = await read(signal=>game.handle.nativeDesktop?game.handle.getFile({signal}):game.handle.getFile()); let options;
     if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
     loadingStage(task,'起動ファイルを取得中',false);
@@ -1942,12 +1959,20 @@ async function loadGame(game,task) {
               if (sibling.folder === game.folder && sibling.kind === 'html' && sibling.settingsText &&
                   sibling.entry !== game.entry) otherGames.add(sibling.entry);
             }
-            try{return await readTasks.readWithSignal(()=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal,otherGames,concurrency:lowResourceMode?2:4}),signal);}
+            try{return await readLaunchPart(signal,(readSignal,onProgress)=>library.readTree(game.folder,new Map([[game.entry,htmlBytes]]),{fileBacked:true,signal:readSignal,onProgress,otherGames,concurrency:lowResourceMode?2:4}));}
             finally{loadingStage(task,'作品フォルダーの素材を確認中',false);}
           }
           loadingStage(task,'ZIPを展開中');
-          const onBytes=archiveProgress((detail,percent)=>{task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');});
-          try{return await readTasks.readWithSignal(()=>preview.unpackPrivateZip(file,undefined,{signal,onBytes,playback:true,concurrency:lowResourceMode?2:4,fileBacked:true}),signal);}
+
+          try{return await readLaunchPart(signal,(readSignal,pulse)=>{
+            const onBytes=archiveProgress((detail,percent)=>{
+              if(readSignal.aborted)return;
+              pulse();task.zipProgress=detail;task.zipPercent=percent;loadingStage(task,'ZIPを展開中');
+            });
+            return preview.unpackPrivateZip(file,pulse,{
+              signal:readSignal,onBytes,
+              playback:true,concurrency:lowResourceMode?2:4,fileBacked:true});
+          });}
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
