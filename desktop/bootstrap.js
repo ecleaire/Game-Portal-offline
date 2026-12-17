@@ -4,11 +4,11 @@ const desktopHost=(()=>{
   let serial=0;const requests=new Map(),handles=new Map(),reads=new Set();
   const notify=()=>{if(typeof nativeReadControls==='function')nativeReadControls(reads.size);};
   function error(info){const result=new Error(info.message||'保存先を確認してください。');result.name=info.name||'NotReadableError';result.userMessage=result.message;return result;}
-  chrome.webview.addEventListener('message',event=>{const message=event.data,job=requests.get(message.id);if(!job)return;requests.delete(message.id);clearTimeout(job.timer);reads.delete(job);notify();message.ok?job.resolve(message.value):job.reject(error(message.error||{}));});
+  chrome.webview.addEventListener('message',event=>{const message=event.data,job=requests.get(message.id);if(!job)return;requests.delete(message.id);clearTimeout(job.timer);reads.delete(job);notify();message.ok?job.resolve(job.playback?event.additionalObjects?.[0]:message.value):job.reject(error(message.error||{}));});
   function rpc(op,args={},objects=null,signal=null){
     return new Promise((resolve,reject)=>{
       if(signal?.aborted){reject(signal.reason);return;}
-      const id=++serial,readonly=['restore','stat','list','selectPath','dropFolder','sharedConnection','backupDestination','availableBytes'].includes(op)||op==='readPart'||(['file','directory'].includes(op)&&!args.create),job={id};
+      const id=++serial,readonly=op==='openPlaybackFile'||['restore','stat','list','selectPath','dropFolder','sharedConnection','backupDestination','availableBytes'].includes(op)||op==='readPart'||(['file','directory'].includes(op)&&!args.create),job={id,playback:op==='openPlaybackFile'};
       const abort=()=>{requests.delete(id);clearTimeout(job.timer);reads.delete(job);notify();job.reject(signal.reason);};
       job.resolve=value=>{signal?.removeEventListener('abort',abort);resolve(value);};
       job.reject=cause=>{signal?.removeEventListener('abort',abort);reject(cause);};
@@ -71,6 +71,20 @@ const desktopHost=(()=>{
             }
           }
         }finally{clearTimeout(timer);options.signal?.removeEventListener('abort',relay);reads.delete(job);notify();}
+      },
+      async getPlaybackFile(signal){
+        // Leave ZIP ranges file-backed. Copying a large archive through WebView2
+        // before reading its directory needlessly transfers every unused asset.
+        try{
+          const source=await rpc('openPlaybackFile',{root:root.token,path},null,signal);
+          signal?.throwIfAborted();
+          if(source?.kind==='file' && source.name===name){
+            const file=await source.getFile();
+            signal?.throwIfAborted();
+            if(file instanceof File && file.name===name)return file;
+          }
+        }catch{signal?.throwIfAborted();}
+        return h.getFile({signal});
       },
       createWritable:async()=>{
         const lease=await rpc('beginWrite',{root:root.token,path});

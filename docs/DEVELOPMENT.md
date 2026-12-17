@@ -1,6 +1,6 @@
 # 開発・配布の手順
 
-使うだけの場合は、[Code → Download ZIP](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.94.zip)を展開し、`HTML/プレイ用/GAME-PORTAL-PLAY.html` を開きます。配布ZIPから開発コード・テスト・Git用設定を除外しています。開発するときは `git clone https://github.com/ecleaire/Game-Portal-offline.git` で取得してください。以下はソースを変更する人向けの手順です。
+使うだけの場合は、[Code → Download ZIP](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.95.zip)を展開し、`HTML/プレイ用/GAME-PORTAL-PLAY.html` を開きます。配布ZIPから開発コード・テスト・Git用設定を除外しています。開発するときは `git clone https://github.com/ecleaire/Game-Portal-offline.git` で取得してください。以下はソースを変更する人向けの手順です。
 
 ## 準備・検証
 
@@ -114,7 +114,7 @@ pwsh -File scripts/windows-sign.ps1 -Mode Sign -Thumbprint $publisher
 pwsh -File scripts/windows-sign.ps1 -Mode Verify -Thumbprint $publisher
 ~~~
 
-引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.94 の既存配布物は未署名です。
+引数なしの Check は現在の配布ツリーの署名とタイムスタンプを検査します。証明書のローカル検証だけでは Smart App Control での許可は保証できません。v0.27.95 の既存配布物は未署名です。
 
 ### Windows の起動失敗を調べる
 
@@ -165,3 +165,9 @@ foreach ($version in '4.4.1','4.5.1','4.6.2','4.7.2','4.8') {
 ```
 
 クリエイター用とプレイ用のHTMLをChromiumで開き、初回起動、再読み込み、一覧に戻って再プレイの各回で描画後のシーン通知、canvas、セーブの引き継ぎ、親画面からの隔離、外部通信の有無を検査します。セーブはテスト用の localStorage 値で確認します。ソフトウェア描画による機能確認であり、各PCのGPU性能や個々のゲーム固有の機能は別途検証が必要です。
+
+### WindowsでのGodot 3D起動
+
+WebView2で再生用のZIP（4 MiB以上）と展開済みのWASM・PCK（1 MiB以上）を読み取り専用で開きます。[WebView2のファイルハンドル](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/winrt/microsoft_web_webview2_core/corewebview2environment#createwebfilesystemfilehandle) は保管先とパスを検証した後、ランチャー本体だけに渡します。ゲームにはハンドルを渡しません。毎回新しいスナップショットを取得し、取得できない環境では既存の転送方法を使用します。ZIPの展開制限、保存処理、HTML単体版とMac版の読み取り方法は維持します。
+
+Windowsでテスト用Godot.zipを用意して node tests/desktop-godot.mjs --direct を実行します。WebView2が読み取りを許可する作業フォルダーを使います。直接参照で全体転送が発生しないことと、拒否時の代替経路を確認します。速度比較では同じPCと保存先でゲーム選択からシーンの起動通知までを測ります。未使用素材の量や圧縮方式で効果は変わります。

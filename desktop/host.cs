@@ -119,6 +119,20 @@ internal sealed class DesktopForm : Form {
                 closeTimer.Stop();closePending=false;
                 if(!files.HasWriters&&nativeGames==0&&DesktopFiles.Flag(data,"allowed")){closing=true;Close();}else MessageBox.Show(ActiveHost,"処理中または未保存の内容があります。保存を完了してから閉じてください。","GAME PORTAL");return;}
             if(op=="closeWindow"){BeginInvoke(new Action(()=>Close()));return;}
+            if(op=="openPlaybackFile"){
+                var root=files.Known(DesktopFiles.Text(data,"root"));
+                string path=DesktopFiles.Text(data,"path");
+                if(!new[]{".zip",".wasm",".pck"}.Contains(Path.GetExtension(path),StringComparer.OrdinalIgnoreCase))
+                    throw new IOException("ゲーム用ファイルを確認してください。");
+                string full=await Task.Run(()=>files.Full(root,path));
+                if(IsDisposed||view.IsDisposed||view.CoreWebView2==null)return;
+                var core=view.CoreWebView2;
+                if(core.Source.Split('#')[0]!=DesktopProgram.AppUrl)return;
+                // Only the trusted top-level launcher receives a handle, never a game.
+                var handle=core.Environment.CreateWebFileSystemFileHandle(full,CoreWebView2FileSystemHandlePermission.ReadOnly);
+                core.PostWebMessageAsJson(files.Serialize(new {id=id,ok=true}),new System.Collections.Generic.List<object>{handle});
+                return;
+            }
             if(op=="playerWindow"){SetPlayerWindow(DesktopFiles.Flag(data,"open"),DesktopFiles.Text(data,"title"));value=PlayerWindowState();}
             else if(op=="playerWindowState")value=PlayerWindowState();
             else if(op=="closePlayerWindow"){if(playerHost!=null)playerHost.Close();value=PlayerWindowState();}

@@ -1342,3 +1342,18 @@ test('ZIP playback reuses small assets and stops progress immediately on cancel'
   {...options,signal:controller.signal,onBytes(){if(controller.signal.aborted)late++;}}),{name:'AbortError'});
  assert.equal(late,0);
 });
+
+test('Godot file-backed playback only takes direct snapshots for large WASM/PCK files and detects changed sizes',async()=>{
+ const calls=[];
+ const items=['game.wasm','game.pck','icon.png','extra.js'].map(name=>({
+  name,kind:'file',nativeDesktop:true,getFileInfo:async()=>({size:2**20}),
+  getPlaybackFile:async()=>{calls.push(name);return new File([new Uint8Array(2**20)],name);},
+  getFile:async()=>new File(['data'],name)
+ }));
+ const folder={async *values(){yield* items;}};
+ const tree=await readTree(folder,new Map(),{fileBacked:true});
+ assert.deepEqual(calls.sort(),['game.pck','game.wasm']);
+ assert.equal(tree.get('game.wasm').size,2**20);
+ items[0].getPlaybackFile=async()=>new File(['changed'],'game.wasm');
+ await assert.rejects(readTree(folder,new Map(),{fileBacked:true}),/変更/);
+});

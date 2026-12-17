@@ -1949,7 +1949,9 @@ async function loadGame(game,task) {
     const entryInfo = typeof game.handle.getFileInfo==='function' ? await read(()=>game.handle.getFileInfo()) : null;
     if(entryInfo && entryInfo.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     loadingStage(task,'起動ファイルを取得中');
-    const file = await read(signal=>game.handle.nativeDesktop?game.handle.getFile({signal}):game.handle.getFile()); let options;
+    const directZip=game.kind==='zip' && entryInfo?.size>=4*1024*1024 && typeof game.handle.getPlaybackFile==='function';
+    const file = await read(signal=>directZip ? game.handle.getPlaybackFile(signal) :
+      game.handle.nativeDesktop?game.handle.getFile({signal}):game.handle.getFile()); let options;
     if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
     loadingStage(task,'起動ファイルを取得中',false);
@@ -2018,7 +2020,7 @@ async function loadGame(game,task) {
     // Validate the same entry again after sibling assets and saves have loaded.
     const latest = entryInfo ? await read(()=>game.handle.getFileInfo()) :
       typeof FileSystemFileHandle !== 'undefined' && game.handle instanceof FileSystemFileHandle ? await read(()=>game.handle.getFile()) : null;
-    if (latest && (latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
+    if (latest && ((directZip && latest.modified!==entryInfo.modified) || latest.size !== file.size || (entryInfo && entryInfo.size !== file.size) ||
         (latest.lastModified !== undefined && latest.lastModified !== file.lastModified))) {
       throw new Error('読み込み中にゲームが変更されました。コピーの完了後に起動を再試行してください。');
     }

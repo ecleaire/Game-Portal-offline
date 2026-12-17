@@ -468,6 +468,7 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
   await walk(folder);
   const limit=Number.isInteger(concurrency)?Math.min(4,Math.max(1,concurrency)):4;
   let largeNativeFiles=0;
+  const directSizes=new Map();
   // Native reads copy data over the bridge. Reserve the whole game before any
   // resource bodies are fetched; ordinary browser File snapshots remain lazy.
   if(entries.some(({entry})=>typeof entry.getFileInfo==='function')){
@@ -477,6 +478,8 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
         const {path,entry}=entries[index++];
         try{const ready=preloaded.get(path),size=ready?ready.byteLength:typeof entry.getFileInfo==='function'?(await read(()=>entry.getFileInfo())).size:0;
           if(!Number.isSafeInteger(size)||size<0)throw new Error('ファイルのサイズを確認できません。');
+          if(fileBacked && !ready && size>=1024*1024 && /\.(wasm|pck)$/i.test(path) && typeof entry.getPlaybackFile==='function')
+            directSizes.set(path,size);
           if(!ready && size>=16*1024*1024)largeNativeFiles++;
           if(size>0x7fffffff)throw new Error('起動補助で扱えるサイズは1ファイル2GB未満です。');
         }catch(error){failed ||= error;}
@@ -491,7 +494,9 @@ export async function readTree(folder, preloaded = new Map(), {fileBacked = fals
     while (!failure && !signal?.aborted && next < entries.length) {
       const index = next++, {path, entry} = entries[index];
       try {
-        const ready = preloaded.get(path), file = ready ? null : await read(()=>entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
+        const ready = preloaded.get(path), file = ready ? null : await read(()=>directSizes.has(path)
+          ? entry.getPlaybackFile(signal) : entry.nativeDesktop?entry.getFile({signal}):entry.getFile());
+        if(directSizes.has(path) && file.size!==directSizes.get(path))throw new Error('読み込み中に素材が変更されました。コピー完了後に再試行してください。');
         bytes += ready ? ready.byteLength : file.size;
         if (!fileBacked && bytes > MAX_BYTES) throw new Error('メモリ内のプレビューは200MB以内にしてください。');
         // Keep large assets file-backed. Only HTML/CSS need rewriting as text.
