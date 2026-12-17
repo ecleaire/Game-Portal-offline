@@ -1879,6 +1879,17 @@ async function readLaunchPart(parent,operation){
   }
 }
 
+async function acquireLaunchLock(libraryId,gameId,signal){
+  // Web Locks may grant the request after the player has already moved on.
+  let pending;
+  try{
+    return await readLaunchPart(signal,()=>pending=localState.acquirePlaySession(libraryId,gameId));
+  }catch(error){
+    if(pending)void Promise.resolve(pending).then(release=>release(),()=>{});
+    throw error;
+  }
+}
+
 async function loadGame(game,task) {
   $("#playerMoreTools").open=false;
   const read=operation=>readLaunchPart(task.controller.signal,operation);
@@ -1910,8 +1921,8 @@ async function loadGame(game,task) {
     openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;$('#playerStatus').textContent='';
     if(!$('#player').open)$('#player').showModal();updatePlayerInfo();return;
   }
-  const session = { libraryId: localLibrary, game, temporary:temporaryPlay, release: await localState.acquirePlaySession(localLibrary, game.id) };
-  if(playRevision!==launch){session.release();return;}
+  const session = { libraryId: localLibrary, game, temporary:temporaryPlay, release: await acquireLaunchLock(localLibrary,game.id,task.controller.signal) };
+  if(playRevision!==launch||task.cancelled){session.release();return;}
   activePlay = session;openedGame=game;$('#frame').hidden=false;updatePlayerInfo();
   $('#playerTitle').textContent = game.title; $('#playerStatus').textContent = '読み込んでいます…'; $('#player').showModal();
   const unlock=session.release,loadController=task.controller;let loading=true,releaseRequested=false;

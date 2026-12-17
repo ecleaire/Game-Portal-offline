@@ -42,6 +42,43 @@ try{
  await page.clock.fastForward(500);
  await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
+ // A delayed browser lock grant must never resurrect an abandoned launch.
+ for(const intent of ['list','reload','reload-list','timeout']){
+  const heading=page.frameLocator('#frame').locator('h1');
+  if(intent==='reload-list'){
+   await first().click();
+   await expect(heading).toHaveText('First');
+  }
+  await page.evaluate(()=>{
+   const original=localState.acquirePlaySession;
+   window.grantDelayed=null;window.releasedDelayed=0;
+   localState.acquirePlaySession=()=>{
+    localState.acquirePlaySession=original;
+    return new Promise(resolve=>{window.grantDelayed=()=>resolve(()=>{window.releasedDelayed++;});});
+   };
+  });
+  await (intent==='reload-list'?page.locator('#reloadPlaying'):first()).click();
+  await page.waitForFunction(()=>!!window.grantDelayed);
+  const back=intent.endsWith('list');
+  if(back){
+   await page.locator('#closePlayer').click();
+   await expect(page.locator('#player')).toBeHidden();
+   await page.waitForFunction(()=>!busy&&!closingPlayer,null,{timeout:4000});
+   await page.locator('.game-title-link').filter({hasText:'Second'}).click();
+  }else if(intent==='timeout'){
+   await page.clock.fastForward(121000);
+   await expect(page.locator('#playerStatus')).toContainText('GP-1007');
+   await page.locator('#retryPlaying').click();
+  }else await page.locator('#reloadPlaying').click();
+  await expect(heading).toHaveText(back?'Second':'First');
+  await page.evaluate(()=>window.grantDelayed());
+  await page.waitForFunction(()=>window.releasedDelayed===1&&!busy&&!playerRequest);
+  await expect(heading).toHaveText(back?'Second':'First');
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  await page.evaluate(()=>{window.firstGame=games.find(g=>g.path==='First.html');});
+  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
+ }
  // A stalled read must release the lock without a user click. A slow ZIP
  // that still reports progress must get a fresh idle interval.
  for(const stage of ['entry','tree','zip','shared','syncState','localSave']){
