@@ -29,7 +29,7 @@ export function webArchiveLayout(names) {
 
 // Match the declared comment extent before accepting a signature. Some ZIP
 // writers append padding, so retain a bounded fallback for those archives.
-function zipEnd(view, base=0) {
+function zipEnd(view, base=0, allowPadding=true) {
   let padded=-1;
   for(let at=view.byteLength-22; at>=Math.max(0,view.byteLength-65557); at--){
     if(view.getUint32(at,true)!==0x06054b50)continue;
@@ -39,7 +39,7 @@ function zipEnd(view, base=0) {
     if(limit===view.byteLength && directoryEnd===base+at)return at;
     if(padded<0)padded=at;
   }
-  return padded;
+  return allowPadding ? padded : -1;
 }
 
 // Validate the Web export before creating a database submission.
@@ -195,7 +195,9 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   let tail=data || new Uint8Array(await archive.slice(tailStart).arrayBuffer());
   signal?.throwIfAborted();
   let view=new DataView(tail.buffer,tail.byteOffset,tail.byteLength);
-  let end=zipEnd(view,tailStart);
+  // A comment can contain a signature inside the short playback tail.
+  // Only accept a padded candidate after searching the entire comment range.
+  let end=zipEnd(view,tailStart,tailStart===fullTailStart);
   if(end<0 && tailStart>fullTailStart){
     const prefix=new Uint8Array(await archive.slice(fullTailStart,tailStart).arrayBuffer());
     signal?.throwIfAborted();

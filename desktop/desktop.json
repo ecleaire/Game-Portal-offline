@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-beta.118",
-  "launcherVersion": "0.27.84",
+  "version": "0.3.0-beta.119",
+  "launcherVersion": "0.27.85",
   "webview2": {
     "version": "1.0.4258.31",
     "url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4258.31/microsoft.web.webview2.1.0.4258.31.nupkg",

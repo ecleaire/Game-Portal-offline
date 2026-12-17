@@ -1114,6 +1114,24 @@ test('playback reads a short ZIP tail, skips platform metadata, and falls back f
  }
 });
 
+test('playback resolves a false end signature in a long ZIP comment just like submission',async()=>{
+ const data=(await import('node:crypto')).randomBytes(1100000);
+ const zip=await packageWebFiles([new File(['ready'],'index.html'),new File([data],'art.png')]);
+ const end=Buffer.from(await zip.slice(-22).arrayBuffer());
+ const comment=Buffer.alloc(6000);
+ comment.writeUInt32LE(0x06054b50,5900);
+ end.writeUInt16LE(comment.length,20);
+ const archive=new Blob([zip.slice(0,-22),end,comment]);
+ for(const playback of [false,true]){
+  const files=await unpackPrivateZip(archive,undefined,{fileBacked:true,playback});
+  assert.equal(new TextDecoder().decode(files.get('index.html')),'ready');
+  assert.deepEqual(Buffer.from(await files.get('art.png').arrayBuffer()),data);
+ }
+ // Keep support for writers leaving padding after the real end record.
+ const padded=await unpackPrivateZip(new Blob([zip,new Uint8Array(8)]),undefined,{fileBacked:true,playback:true});
+ assert.equal(padded.get('art.png').size,data.length);
+});
+
 test('large native folder assets use a bounded number of simultaneous transfers',async()=>{
  for(const [concurrency,expected] of [[2,1],[4,2]]){
   let active=0,peak=0;const controller=new AbortController();
