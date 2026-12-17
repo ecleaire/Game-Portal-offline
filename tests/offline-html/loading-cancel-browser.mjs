@@ -12,8 +12,10 @@ try{
  await page.clock.install();await page.goto('http://127.0.0.1:'+server.address().port);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});
  await page.evaluate(async()=>{
   const folder=await(await navigator.storage.getDirectory()).getDirectoryHandle('Library',{create:true});
+  await library.writeFile(folder,'helper.js',"document.body.dataset.extra='loaded'");
+  const customShell='<script src="helper.js"></script><!-- const buffer = projectDecodeBuffer; Scaffolding.JSZip.loadAsync(data); findFileInZip(\'project.json\'); getProjectData(); scaffolding.loadProject(data); -->';
   for(const title of ['First','Second']){
-   await library.writeFile(folder,title+'.html','<h1>'+title+'</h1><button onclick="this.textContent=\'Played\'">Start</button>');
+   await library.writeFile(folder,title+'.html','<h1>'+title+'</h1><button onclick="this.textContent=\'Played\'">Start</button>'+(title==='Second'?customShell:''));
   }
   window.showDirectoryPicker=async()=>folder;
  });await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
@@ -51,6 +53,7 @@ try{
   await visibleTitles.press('Enter');
   const game=page.frameLocator('#frame');
   await expect(game.locator('h1')).toHaveText(title);
+  if(title==='Second')await expect(game.locator('body')).toHaveAttribute('data-extra','loaded');
   const start=game.getByRole('button',{name:'Start'});
   await start.click();
   await expect(game.getByRole('button',{name:'Played'})).toBeVisible();
@@ -224,6 +227,66 @@ try{
  await page.keyboard.press('Control+Shift+l');
  await expect(page.locator('#player')).toBeHidden();
  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
+ // Desktop stat can change even when a small replacement has the same byte count.
+ await page.evaluate(async()=>{
+   const game=games.find(g=>g.title==='First'),original=game.handle;
+   const file=await original.getFile();
+   let version=0;
+   game.handle={getFile:async()=>file,getFileInfo:async()=>({size:file.size,modified:String(++version)})};
+   window.restoreSmallEntry=()=>game.handle=original;
+ });
+ await first().click();
+ await expect(page.locator('#playerStatus')).toContainText('読み込み中にゲームが変更されました');
+ await expect(page.locator('#retryPlaying')).toBeVisible();
+ await page.evaluate(()=>restoreSmallEntry());
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('#player')).toBeHidden();
+ // Godot's failure notice must never mark a game as successfully started.
+ await page.evaluate(()=>{
+   const game=games.find(g=>g.title==='First'),original=game.handle;
+   window.restoreGodotFixture=()=>game.handle=original;
+   game.handle={getFile:async()=>new File(['<div id="status"><progress id="status-progress" style="display:block"></progress><div id="status-notice" style="display:none"></div></div><script>const timer=window.setTimeout.bind(window);window.setTimeout=(fn,ms,...args)=>ms===90000?(window.slowGodot=fn,0):timer(fn,ms,...args);</script>'],'First.html')};
+ });
+ await first().click();
+ const notice=page.frameLocator('#frame').locator('#status-notice');
+ await notice.waitFor({state:'attached'});
+ // The opaque game frame has its own clock. Trigger its deadline after
+ // advancing the launcher, rather than relying on cross-frame timer order.
+ await page.clock.fastForward(30001);
+ await expect.poll(()=>notice.evaluate(()=>typeof window.slowGodot)).toBe('function');
+ await notice.evaluate(()=>window.slowGodot());
+ await expect(page.locator('#playerStatus')).toContainText('Godotを読み込んでいます');
+ assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
+ await notice.evaluate(el=>{
+   document.querySelector('#status-progress').style.display='none';
+   el.textContent='Missing game data';el.style.display='block';
+ });
+ await expect(page.locator('#retryPlaying')).toBeVisible();
+ await expect(page.locator('#playerStatus')).toContainText('Godotの起動に失敗');
+ assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
+ await page.evaluate(()=>restoreGodotFixture());
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('#player')).toBeHidden();
+ // A delayed ready event must not permanently cover a playable frame.
+ await page.evaluate(()=>{
+   const start=player.startPlayer;
+   player.startPlayer=(frame,options,preview,notify)=>{
+     player.startPlayer=start;
+     return start(frame,options,preview,msg=>{
+       if(msg.type==='ready')window.finishStartup=()=>notify(msg);
+       else notify(msg);
+     });
+   };
+ });
+ await first().click();
+ await page.waitForFunction(()=>!!window.finishStartup);
+ await page.clock.fastForward(30001);
+ await expect(page.locator('#loadStage')).toBeHidden();
+ await expect(page.locator('#playerStatus')).toContainText('起動に時間');
+ await page.evaluate(()=>finishStartup());
+ await expect(page.locator('#playerStatus')).not.toContainText('起動に時間');
+ await page.locator('#closePlayer').click();
+ await expect(page.locator('#player')).toBeHidden();
  // An unresponsive game must not be discarded or overwrite the saved progress.
  await page.evaluate(()=>{
   const send = MessagePort.prototype.postMessage;

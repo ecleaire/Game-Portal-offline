@@ -281,10 +281,44 @@ export function embeddedPyxel(html) {
   const match = html.match(/base64\s*[:=]\s*(["'])([A-Za-z0-9+/=]+)\1/);
   return match ? match[2] : null;
 }
+// Packaged games may still have a custom shell using local assets. Inspect
+// bounded chunks, skipping base64-only blocks without allocating strings.
+function referencesLocalFiles(bytes) {
+  const decoder = new TextDecoder();
+  const reference = /(?:<(?:script|img|link|audio|video|source|iframe|embed)\b[^<>]{0,4096}?\s(?:src|href|poster)\s*=\s*["']?|<object\b[^<>]{0,4096}?\sdata\s*=\s*["']?|\bfetch\s*\(\s*["']|:\s*url\(\s*["']?)(?![+]|data:|blob:|https?:|#|\/\/)[^"'\s<>)]/i;
+  const size=128*1024;
+  for(let offset=0;offset<bytes.length;offset+=size){
+    const block=bytes.subarray(offset,offset+size+4608);
+    if((block.includes(60)||block.includes(40)) && reference.test(decoder.decode(block)))return true;
+  }
+  return false;
+}
 // Only recognize packaged exports. Ordinary HTML can depend on sibling pages.
-export function standaloneExport(bytes) {
+export function standaloneExport(bytes, requireEmbeddedAssets = false) {
   const decoder = new TextDecoder();
   const tail = decoder.decode(bytes.subarray(-8192));
+  // Only known all-in-one templates can omit the asset directory walk.
+  // A plain Web export or a loader referencing an external project needs it.
+  if (requireEmbeddedAssets) {
+    if (tail.includes('scaffolding.loadProject(') && tail.includes('getProjectData()')) {
+      return tail.includes('const buffer = projectDecodeBuffer;') &&
+        tail.includes('Scaffolding.JSZip.loadAsync(data)') && tail.includes("findFileInZip('project.json')") &&
+        !referencesLocalFiles(bytes);
+    }
+    if (!tail.includes('engine.startGame(') || !tail.includes('GODOT_CONFIG')) return false;
+    const prefix = decoder.decode(bytes.subarray(0, 512 * 1024));
+    if (!prefix.includes("const data={'index.wasm':'H4sI")) return false;
+    const loader = decoder.decode(bytes.subarray(-512 * 1024));
+    if (!loader.includes('const orig=window.fetch.bind(window);') ||
+        !loader.includes("new DecompressionStream('gzip')")) return false;
+    // Base64 contains no apostrophes. Look for the PCK without decoding
+    // the entire WASM and project into another large string.
+    const marker = "','index.pck':'H4sI";
+    for (let i=bytes.indexOf(39); i!==-1; i=bytes.indexOf(39,i+1)) {
+      if (bytes[i+1]===44 && bytes[i+2]===39 && decoder.decode(bytes.subarray(i,i+marker.length))===marker) return !referencesLocalFiles(bytes);
+    }
+    return false;
+  }
   return (tail.includes('engine.startGame(') && tail.includes('GODOT_CONFIG') &&
     decoder.decode(bytes.subarray(0, 512 * 1024)).includes("const data={'index.wasm':'H4sI")) ||
     (tail.includes('scaffolding.loadProject(') && tail.includes('getProjectData()'));

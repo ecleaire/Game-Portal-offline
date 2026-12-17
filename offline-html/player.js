@@ -302,15 +302,27 @@ function webBootstrap(nonce) {
       });
       Object.defineProperty(window, 'localStorage', { value: storage });
       window.offlineReady = () => {
-        const ready = () => port.postMessage({ type: 'ready' });
+
         // Godot's document load precedes the asynchronous WebAssembly startup.
         const progress = document.querySelector('#status > progress#status-progress');
         const overlay = progress?.parentElement;
+        const notice = overlay?.querySelector('#status-notice');
+        const ready = () => {
+          // Godot hides progress both when it removes the splash screen
+          // and when it switches to displayFailureNotice().
+          if (notice?.isConnected && notice.style.display==='block' &&
+              progress.style.display==='none' && notice.textContent.trim() &&
+              notice.getClientRects().length && getComputedStyle(notice).visibility!=='hidden') {
+            port.postMessage({type:'error',message:'Godotの起動に失敗しました。ゲーム画面のエラーを確認してから再試行してください。'});
+            return;
+          }
+          port.postMessage({type:'ready'});
+        };
         const loading = () => progress.parentElement === overlay && overlay.isConnected &&
           progress.style.display === 'block' && !progress.hidden && !overlay.hidden &&
           getComputedStyle(overlay).display !== 'none' && getComputedStyle(progress).display !== 'none' &&
           getComputedStyle(progress).visibility !== 'hidden';
-        if (!overlay?.querySelector('#status-notice') || !loading()) return ready();
+        if (!notice || !loading()) return ready();
         const observer = new MutationObserver(() => {
           if (!loading()) finish();
         });
@@ -319,7 +331,12 @@ function webBootstrap(nonce) {
           clearTimeout(timer);
           ready();
         }
-        const timer = setTimeout(finish, 90000);
+        // A slow download is not a successful launch. Keep observing it
+        // until it finishes, fails, or the iframe is discarded.
+        const timer = setTimeout(()=>{
+          if (!loading()) finish();
+          else port.postMessage({type:'status',message:'Godotを読み込んでいます。進まない場合は「ゲームを再起動」を押してください。'});
+        }, 90000);
         observer.observe(overlay.parentNode, {childList: true});
         const attributes = {attributes:true, attributeFilter:['style','class','hidden']};
         observer.observe(overlay, {...attributes, childList:true});
@@ -339,23 +356,36 @@ function webBootstrap(nonce) {
         const middle = "','index.pck':'";
         const end = "'};\n const orig=window.fetch.bind(window);";
         const loop = 'const b=atob(data[key]),a=new Uint8Array(b.length);\n for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);';
-        if (!decoder.decode(bytes.subarray(0, 524288)).includes(prefix)) return;
-        const source = decoder.decode(bytes);
-        const start = source.indexOf(prefix);
-        const split = source.indexOf(middle, start + prefix.length);
-        const finish = source.indexOf(end, split + middle.length);
-        const decode = source.indexOf(loop, finish);
-        if (split < 0 || finish < 0 || decode < 0 || decode - finish > 512) return;
-        // Do not move any executable text across script boundaries.
-        const wasm = source.slice(start + prefix.length, split);
-        const pack = source.slice(split + middle.length, finish);
-        if (!wasm.startsWith('H4sI') || !pack.startsWith('H4sI') ||
-            /[^a-zA-Z0-9+/=]/.test(wasm) || /[^a-zA-Z0-9+/=]/.test(pack)) return;
+        // Locate ASCII delimiters in bytes. Decoding the entire file first
+        // would promote large base64 strings to UTF-16 for Japanese titles.
+        const encoder = new TextEncoder();
+        const head = bytes.subarray(0,524288);
+        const marker = encoder.encode(prefix);
+        let start = head.indexOf(marker[0]);
+        while(start!==-1 && !marker.every((value,i)=>head[start+i]===value))
+          start=head.indexOf(marker[0],start+1);
+        if(start===-1)return;
+        const wasmStart=start+prefix.length;
+        const split=bytes.indexOf(39,wasmStart);
+        if(split<0 || decoder.decode(bytes.subarray(split,split+middle.length))!==middle)return;
+        const packStart=split+middle.length;
+        const finish=bytes.indexOf(39,packStart);
+        if(finish<0)return;
+        const suffix=decoder.decode(bytes.subarray(finish));
+        const decode=suffix.indexOf(loop);
+        if(!suffix.startsWith(end)||decode<0||decode>512)return;
         try {
-          const compressed = {'index.wasm': Uint8Array.fromBase64(wasm), 'index.pck': Uint8Array.fromBase64(pack)};
-          const compact = source.slice(0, start) + 'const data=window.portalGzip;delete window.portalGzip' +
-            source.slice(finish + 2, decode) + 'const a=data[key];' + source.slice(decode + loop.length);
-          const entry = new TextEncoder().encode(compact);
+          const inflateInput=(from,to)=>{
+            const text=decoder.decode(bytes.subarray(from,to));
+            if(!text.startsWith('H4sI') || /[^a-zA-Z0-9+/=]/.test(text))throw Error('Nonstandard export');
+            return Uint8Array.fromBase64(text);
+          };
+          const compressed={'index.wasm':inflateInput(wasmStart,split),'index.pck':inflateInput(packStart,finish)};
+          const compact=encoder.encode('const data=window.portalGzip;delete window.portalGzip'+
+            suffix.slice(2,decode)+'const a=data[key];'+suffix.slice(decode+loop.length));
+          const entry=new Uint8Array(start+compact.length);
+          entry.set(bytes.subarray(0,start));
+          entry.set(compact,start);
           window.portalGzip = compressed;
           files.set('index.html', entry);
         } catch { /* Nonstandard exports use the original loader. */ }

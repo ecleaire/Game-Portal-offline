@@ -15,7 +15,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const profile=await mkdtemp(join(tmpdir(),'portal-attachments-'));
 const browser=await chromium.launchPersistentContext(profile,{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined,headless:true});
 const image={name:'操作.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jwS8AAAAASUVORK5CYII=','base64')};
-const pdf={name:'説明.pdf',mimeType:'application/pdf',buffer:examplePDF()};
+const pdf={name:'説明.pdf',mimeType:'application/pdf',buffer:examplePDF(true)};
 async function connect(role){
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:'+server.address().port+'/'+role);
@@ -183,9 +183,30 @@ try{
   await expect(player.locator('#player')).toBeHidden();
   await player.keyboard.press('Escape');
   await expect(player.locator('#attachments')).toBeHidden();
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      if(args[3]===false && activePlay){
+        attachmentTools.listAttachments=list;
+        throw Error('temporary listing failure');
+      }
+      return list(...args);
+    };
+  });
   await player.locator('.game-title-link').click();
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await expect(player.locator('.game-format')).toHaveCount(0);
+  await expect(player.locator('#guideToggle')).toHaveText('資料を再読み込み');
+  await player.evaluate(()=>{
+    const read=attachmentTools.readAttachment;
+    attachmentTools.readAttachment=async()=>{attachmentTools.readAttachment=read;throw Error('temporary read failure');};
+    window.originalGameFrame=document.querySelector('#frame');
+  });
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideRetry')).toBeVisible();
+  await player.locator('#guideRetry').click();
+  await expect(player.locator('#guideRetry')).toBeHidden();
+  assert.ok(await player.evaluate(()=>window.originalGameFrame===document.querySelector('#frame')));
   await expect(player.locator('#guideImage')).toBeVisible();
   await expect(player.locator('#guideSelect option')).toHaveText([/画像 1$/,/PDF 1$/,/画像 2$/]);
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 1');
@@ -194,6 +215,25 @@ try{
   const box=async id=>player.locator(id).boundingBox();
   const guideButton=player.locator('#guideFullscreen');
   await expect(guideButton).toHaveText('全画面表示');
+  expect(await guideButton.evaluate(async button=>{
+    const panel=document.querySelector('#playGuide');
+    let current=null,release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    Object.defineProperty(document,'fullscreenElement',{configurable:true,get:()=>current});
+    panel.requestFullscreen=async()=>{await gate;current=panel;document.dispatchEvent(new Event('fullscreenchange'));};
+    document.exitFullscreen=async()=>{current=null;document.dispatchEvent(new Event('fullscreenchange'));};
+    try{
+      const entering=button.onclick();
+      await button.onclick();
+      release();
+      await entering;
+      return !current&&!panel.classList.contains('guide-expanded');
+    }finally{
+      delete panel.requestFullscreen;
+      delete document.exitFullscreen;
+      delete document.fullscreenElement;
+    }
+  })).toBe(true);
   await guideButton.click();
   await expect(guideButton).toHaveText('全画面解除');
   await expect.poll(async()=> (await box('#playGuide')).width).toBeGreaterThan(player.viewportSize().width*.95);
@@ -216,22 +256,82 @@ try{
   assert.ok((await box('#frame')).width>frameBox.width);
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideImage')).toBeVisible();
+  // A late PDF failure cannot replace a newly selected image.
+  await player.evaluate(()=>{
+    const original=pdfPreview.showPDFInFrame;
+    pdfPreview.showPDFInFrame=async()=>{
+      pdfPreview.showPDFInFrame=original;
+      await new Promise(resolve=>window.releasePdf=resolve);
+      throw Error('late PDF failure');
+    };
+  });
+  await player.locator('#guideSelect').selectOption({index:1});
+  await player.waitForFunction(()=>!!window.releasePdf);
+  await player.locator('#guideSelect').selectOption({index:0});
+  await expect(player.locator('#guideImage')).toBeVisible();
+  await player.evaluate(()=>releasePdf());
+  await expect(player.locator('#guideRetry')).toBeHidden();
+  await expect(player.locator('#guidePdf')).toBeHidden();
+  await expect(player.locator('#guideImage')).toBeVisible();
   await player.locator('#guideSelect').selectOption({index:1});
   const pdfView=player.frameLocator('#guidePdf');
-  await expect(pdfView.locator('#page')).toHaveText('1 / 2',{timeout:20000});
+  await expect(pdfView.locator('#page')).toHaveText('1 / 3',{timeout:20000});
   await pdfView.locator('#forward').click();
-  await expect(pdfView.locator('#page')).toHaveText('2 / 2');
+  await expect(pdfView.locator('#page')).toHaveText('2 / 3');
   for(const expanded of [false,true,false]){
     if(expanded!==await player.locator('#playGuide').evaluate(el=>el.classList.contains('guide-expanded')))await guideButton.click();
-    await expect(pdfView.locator('#page')).toHaveText('2 / 2');
+    await expect(pdfView.locator('#page')).toHaveText('2 / 3');
     const sheet=pdfView.locator('section').nth(1).locator('canvas');
     await expect(sheet).toBeVisible();
     assert.ok(await sheet.evaluate(c=>c.clientWidth<=document.querySelector('main').clientWidth+1 && c.getContext('2d').getImageData(5,5,1,1).data[0]===255));
   }
-  await player.locator('#guideSelect').selectOption({index:2});
-  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  await player.locator('#guideSelect').selectOption({index:0});
+  await expect(player.locator('#guideImage')).toBeVisible();
+  await player.locator('#guideSelect').selectOption({index:1});
+  await expect(pdfView.locator('#page')).toHaveText('2 / 3',{timeout:20000});
+  await player.locator('#guideToggle').click();
+  await player.locator('#guideToggle').click();
+  await expect(pdfView.locator('#page')).toHaveText('2 / 3',{timeout:20000});
+  await pdfView.locator('#forward').click();
+  await expect(pdfView.locator('#page')).toHaveText('3 / 3');
+  await expect(pdfView.locator('section').nth(2).locator('canvas')).toBeVisible();
+  await pdfView.locator('main').evaluate(el=>el.scrollTop=el.children[2].offsetTop+el.children[2].offsetHeight*.25);
+  const fraction=()=>pdfView.locator('main').evaluate(el=>(el.scrollTop-el.children[2].offsetTop)/el.children[2].offsetHeight);
+  await expect.poll(fraction).toBeGreaterThan(.20);
+  await player.locator('#guideToggle').click();
+  await player.locator('#guideToggle').click();
+  await expect(pdfView.locator('#page')).toHaveText('3 / 3',{timeout:20000});
+  await expect(pdfView.locator('section').nth(2).locator('canvas')).toBeVisible();
+  await expect.poll(fraction).toBeCloseTo(.25,1);
+  for(const label of ['全画面解除','全画面表示']){
+    await guideButton.click();
+    await expect(guideButton).toHaveText(label);
+    await expect(pdfView.locator('#page')).toHaveText('3 / 3');
+    await expect.poll(fraction).toBeCloseTo(.25,1);
+  }
   await player.locator('#reloadPlaying').click();
   await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await expect(pdfView.locator('#page')).toHaveText('3 / 3',{timeout:20000});
+  await expect.poll(fraction).toBeCloseTo(.25,1);
+  await player.locator('#guideSelect').selectOption({index:2});
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  // Restart again while the previous session is still waiting for the guide list.
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      if(args[3]===false&&activePlay){
+        attachmentTools.listAttachments=list;
+        await new Promise(resolve=>{window.releaseGuideList=resolve;});
+        return [];
+      }
+      return list(...args);
+    };
+  });
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>window.releaseGuideList&&!busy&&!playerRequest&&!gameLoading);
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await player.evaluate(()=>window.releaseGuideList());
   await expect(player.locator('#guideSelect')).toHaveValue('2');
   await expect(player.locator('#guideImage')).toBeVisible();
   await player.locator('#guideToggle').click();

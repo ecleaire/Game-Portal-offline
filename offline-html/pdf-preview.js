@@ -19,7 +19,13 @@ function pdfFrame(nonce) {
       canvas.width = Math.max(1, Math.ceil(viewport.width));
       canvas.height = Math.max(1, Math.ceil(viewport.height));
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
+      // When a placeholder above the viewport changes from portrait to
+      // landscape (or vice versa), keep the same point on the current page.
+      const anchor=pages.children[pageNumber-1];
+      const above=anchor && Number(sheet.dataset.number)<pageNumber;
+      const offset=above ? pages.scrollTop-anchor.offsetTop : 0;
       sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
+      if(above)pages.scrollTop=anchor.offsetTop+offset;
       if (nearby.has(sheet)) sheet.replaceChildren(canvas);
     } finally {
       page?.cleanup();
@@ -48,15 +54,19 @@ function pdfFrame(nonce) {
       if (pages.children[mid].offsetTop <= point) lo = mid;
       else hi = mid;
     }
-    pageNumber = lo + 1;
     const current = pages.children[lo];
-    pageFraction = Math.max(0,pages.scrollTop-current.offsetTop)/Math.max(1,current.offsetHeight);
+    const fraction = Math.min(1,Math.max(0,pages.scrollTop-current.offsetTop)/Math.max(1,current.offsetHeight));
+    if(pageNumber!==lo+1 || pageFraction!==fraction){
+      pageNumber=lo+1;
+      pageFraction=fraction;
+      parent.postMessage({type:'pdf-page',nonce,page:pageNumber,fraction},'*');
+    }
     pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
     previous.disabled = pageNumber === 1;
     next.disabled = pageNumber === pdf.numPages;
   }
 
-  async function startPages() {
+  async function startPages(initialPage, initialFraction) {
     const first = document.createElement('section');
     first.dataset.number = '1';
     pages.append(first);
@@ -73,15 +83,24 @@ function pdfFrame(nonce) {
       update();
       void fill();
     }, {root:pages, rootMargin:'400px 0px'});
-    observer.observe(first);
+
     const fragment = document.createDocumentFragment();
     for (let i=2; i<=pdf.numPages; i++) {
       const sheet = first.cloneNode(false);
       sheet.dataset.number = String(i);
       fragment.append(sheet);
-      observer.observe(sheet);
+
     }
     pages.append(fragment);
+    if(Number.isInteger(initialPage) && initialPage>=1 && initialPage<=pdf.numPages){
+      const target=pages.children[initialPage-1];
+      if(target!==first){
+        nearby.add(target);
+        try{await render(target);}catch{target.textContent='このページを表示できません。';}
+      }
+      pages.scrollTop=target.offsetTop+(initialFraction||0)*target.offsetHeight;
+    }
+    for(const sheet of pages.children)observer.observe(sheet);
     pages.onscroll = update;
     previous.onclick = () => { if(pageNumber<=1)return; pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
     next.onclick = () => { if(pageNumber>=pdf.numPages)return; pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
@@ -115,7 +134,7 @@ function pdfFrame(nonce) {
         useSystemFonts:true, maxImageSize:16000000,
       }).promise;
       pageLabel.textContent = 'PDFを描画しています…';
-      await startPages();
+      await startPages(event.data.page,event.data.fraction);
       parent.postMessage({type:'pdf-frame-rendered',nonce}, '*');
     } catch {
       pageLabel.textContent = 'この環境またはPDFでは表示できません。ダウンロードして開いてください。';
@@ -125,7 +144,7 @@ function pdfFrame(nonce) {
   parent.postMessage({type:'pdf-frame-ready',nonce}, '*');
 }
 
-export async function showPDFInFrame(frame, blob, signal) {
+export async function showPDFInFrame(frame, blob, signal, position) {
   const bytes = await blob.arrayBuffer();
   signal?.throwIfAborted();
   const runtime = JSON.parse(document.getElementById('pdfRuntime').textContent);
@@ -133,6 +152,16 @@ export async function showPDFInFrame(frame, blob, signal) {
   const main = decoder.decode(player.decodeBase64(runtime.main));
   const worker = decoder.decode(player.decodeBase64(runtime.worker));
   const nonce = crypto.randomUUID();
+  if(position && !position.lifetime.aborted){
+    const remember=event=>{
+      const data=event.data;
+      if(event.source===frame.contentWindow && data?.nonce===nonce && data.type==='pdf-page' &&
+          Number.isSafeInteger(data.page) && data.page>0 && Number.isFinite(data.fraction) &&
+          data.fraction>=0 && data.fraction<=1)position.onPage({page:data.page,fraction:data.fraction});
+    };
+    window.addEventListener('message',remember);
+    position.lifetime.addEventListener('abort',()=>window.removeEventListener('message',remember),{once:true});
+  }
   const rendered = new Promise((resolve, reject) => {
     let sent = false;
     function finish(done, value) {
@@ -146,7 +175,7 @@ export async function showPDFInFrame(frame, blob, signal) {
       if (event.data.type === 'pdf-frame-ready' && !sent) {
         sent = true;
         try {
-          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker}, '*', [bytes]);
+          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker,page:position?.page,fraction:position?.fraction}, '*', [bytes]);
         } catch (error) {
           finish(reject, error);
         }
@@ -162,7 +191,7 @@ export async function showPDFInFrame(frame, blob, signal) {
   });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
-    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
+    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;overflow-anchor:none;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><main tabindex="0" aria-label="PDF資料"></main>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
   return rendered;
