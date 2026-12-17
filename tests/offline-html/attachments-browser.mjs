@@ -201,6 +201,7 @@ try{
   await expect(guideButton).toHaveText('全画面表示');
   await expect(player.locator('#guideImage')).toBeVisible();
   assert.ok((await box('#guideImage')).height>200);
+  assert.deepEqual(await player.locator('#playReactions').evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el).paddingBottom]),['30px','30px']);
   const oldSize=player.viewportSize();
   await player.setViewportSize({width:1900,height:1168});
   await expect.poll(async()=> (await box('#playGuide')).height).toBeGreaterThan(890);
