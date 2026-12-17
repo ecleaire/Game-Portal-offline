@@ -1446,12 +1446,20 @@ async function loadCardThumbnails(jobs,folder,controller){
     finally{clearTimeout(timeout);}
   }
 }
-let recordedVersions=[];
+let recordedVersions=[], versionNoticeKey, versionNoticeTimer;
 function updateVersionNotice(){
   recordedVersions=[...new Set(games.map(game=>game.savedWithVersion).filter(Boolean))].sort();
   const different=recordedVersions.filter(v=>v!==compatibilityTools.LAUNCHER_VERSION);
   const notice=$('#versionNotice');
+  const key=JSON.stringify([localLibrary,different]);
+  if(key===versionNoticeKey)return;
+  versionNoticeKey=key;
+  clearTimeout(versionNoticeTimer);
   notice.hidden=!different.length;
+  if(different.length)versionNoticeTimer=setTimeout(()=>{
+    notice.hidden=true;
+    notice.textContent='';
+  },10000);
   notice.textContent=different.length?'別の版で保存された作品があります（v'+different.slice(0,4).join('、v')+'）。この端末は v'+compatibilityTools.LAUNCHER_VERSION+' です。共有先を使う全PCの版を確認してください。':'';
 }
 async function render() {
@@ -1860,7 +1868,8 @@ function interruptPlayerReads(){
 }
 function requestPlayerOperation(kind,temporary=temporaryPlay){
   if (!gameLoading && playerRequest?.kind === kind && playerRequest.temporary === temporary) return playerRequest;
-  playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary};
+  const guide=activePlay?.guide ?? playerRequest?.guide;
+  playerRequest={kind,game:openedGame,folder:root,libraryId:localLibrary,temporary,guide};
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
 }
@@ -1878,7 +1887,7 @@ function runPlayerReloads(){
       await actionCompletion;
       if(playerRequest!==request)continue;
       if(!$('#player').open||root!==request.folder||localLibrary!==request.libraryId){playerRequest=null;return;}
-      await action(async()=>{if(playerRequest===request)await playGame(request.game,{refreshFirst:true,temporary:request.temporary});},false,true);
+      await action(async()=>{if(playerRequest===request)await playGame(request.game,{refreshFirst:true,temporary:request.temporary,guide:request.guide});},false,true);
       if(playerRequest===request)playerRequest=null;
     }
   })().finally(()=>{playerReloadWorker=null;updateGameLoadControls();if(playerRequest?.kind==='reload')return runPlayerReloads();});
@@ -1888,11 +1897,11 @@ function reloadPlayer(){
   if(!openedGame||openedGame.kind==='exe' && $('#retryPlaying').hidden)return;
   requestPlayerOperation('reload');return runPlayerReloads();
 }
-async function playGame(game,{refreshFirst=false,temporary=false}={}){
+async function playGame(game,{refreshFirst=false,temporary=false,guide}={}){
   const focusRevision=interactionRevision;
   if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
-  stopPlayer();const task={focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
+  stopPlayer();const task={guide,focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try {
@@ -2162,7 +2171,7 @@ async function loadGame(game,task) {
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
       if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
-        $('#loadStage').hidden=true;if(firstReady){void startPlayGuide(game);void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+        $('#loadStage').hidden=true;if(firstReady){void startPlayGuide(game,task.guide);void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
       if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=recordFailure(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
@@ -3253,7 +3262,7 @@ function displayMaterials(files){
     return {...file,name:label+' '+(++numbers[file.kind])};
   });
 }
-async function startPlayGuide(game){
+async function startPlayGuide(game,previous=activePlay?.guide){
   clearPlayGuide();
   if(game.identityConflict||!game.id)return;
   const folder=root,list=new AbortController();
@@ -3267,7 +3276,12 @@ async function startPlayGuide(game){
   if(!files.length)return;
   const select=$('#guideSelect'),toggle=$('#guideToggle'),panel=$('#playGuide');
   select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
+  const state={key:previous?.key,closed:previous?.closed===true};
+  if(activePlay)activePlay.guide=state;
+  select.selectedIndex=Math.max(0,files.findIndex(file=>file.key===state.key));
   async function show(){
+    if(list.signal.aborted||panel.hidden||select.selectedIndex<0)return;
+    state.key=files[select.selectedIndex].key;
     resetGuideViewer();
     const file=files[select.selectedIndex],read=new AbortController(),message=$('#guideMessage');
     guideRead=read;
@@ -3298,6 +3312,7 @@ async function startPlayGuide(game){
   toggle.hidden=false;
   toggle.onclick=()=>{
     const open=panel.hidden;
+    state.closed=!open;
     panel.hidden=!open;
     toggle.textContent=open?'資料を閉じる':'資料を開く';
     toggle.setAttribute('aria-expanded',String(open));
@@ -3306,7 +3321,7 @@ async function startPlayGuide(game){
     else{resetGuideViewer();$('#frame').focus({preventScroll:true});}
   };
 
-  toggle.onclick();
+  if(!state.closed)toggle.onclick();
 }
 
 let pendingMaterials=[];

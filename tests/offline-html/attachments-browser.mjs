@@ -1,3 +1,4 @@
+import {examplePDF} from './example-pdf.mjs';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
@@ -14,7 +15,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const profile=await mkdtemp(join(tmpdir(),'portal-attachments-'));
 const browser=await chromium.launchPersistentContext(profile,{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined,headless:true});
 const image={name:'操作.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jwS8AAAAASUVORK5CYII=','base64')};
-const pdf={name:'説明.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF\n')};
+const pdf={name:'説明.pdf',mimeType:'application/pdf',buffer:examplePDF()};
 async function connect(role){
   const page=await browser.newPage();
   await page.goto('http://127.0.0.1:'+server.address().port+'/'+role);
@@ -129,6 +130,7 @@ try{
   await expect(dialog.getByText('別紙.pdf')).toBeVisible();
   await dialog.getByRole('button',{name:'説明.pdfを上へ'}).click();
   await expect(dialog.locator('#attachmentStatus')).toContainText('表示順を保存');
+  await creator.waitForFunction(()=>!busy);
   await dialog.locator('[data-close]').click();
   await creator.locator('#editAttachments').click();
   await expect(dialog.locator('.attachment-row span').nth(1)).toHaveText('説明.pdf');
@@ -213,6 +215,31 @@ try{
   assert.ok((await box('#frame')).width>frameBox.width);
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideImage')).toBeVisible();
+  await player.locator('#guideSelect').selectOption({index:1});
+  const pdfView=player.frameLocator('#guidePdf');
+  await expect(pdfView.locator('#page')).toHaveText('1 / 2',{timeout:20000});
+  await pdfView.locator('#forward').click();
+  await expect(pdfView.locator('#page')).toHaveText('2 / 2');
+  for(const expanded of [false,true,false]){
+    if(expanded!==await player.locator('#playGuide').evaluate(el=>el.classList.contains('guide-expanded')))await guideButton.click();
+    await expect(pdfView.locator('#page')).toHaveText('2 / 2');
+    const sheet=pdfView.locator('section').nth(1).locator('canvas');
+    await expect(sheet).toBeVisible();
+    assert.ok(await sheet.evaluate(c=>c.clientWidth<=document.querySelector('main').clientWidth+1 && c.getContext('2d').getImageData(5,5,1,1).data[0]===255));
+  }
+  await player.locator('#guideSelect').selectOption({index:2});
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await expect(player.locator('#guideSelect')).toHaveValue('2');
+  await expect(player.locator('#guideImage')).toBeVisible();
+  await player.locator('#guideToggle').click();
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await expect(player.locator('#guideToggle')).toBeVisible();
+  await expect(player.locator('#playGuide')).toBeHidden();
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
   const size=player.viewportSize();
   await player.setViewportSize({width:390,height:800});
   assert.ok((await box('#playGuide')).y>=(await box('#frame')).y+(await box('#frame')).height-1);

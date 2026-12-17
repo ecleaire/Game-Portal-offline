@@ -1,6 +1,6 @@
 function pdfFrame(nonce) {
   let pdf;
-  let pageNumber = 1;
+  let pageNumber = 1, pageFraction = 0;
   const pageLabel = document.querySelector('#page');
   const previous = document.querySelector('#back');
   const next = document.querySelector('#forward');
@@ -49,6 +49,8 @@ function pdfFrame(nonce) {
       else hi = mid;
     }
     pageNumber = lo + 1;
+    const current = pages.children[lo];
+    pageFraction = Math.max(0,pages.scrollTop-current.offsetTop)/Math.max(1,current.offsetHeight);
     pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
     previous.disabled = pageNumber === 1;
     next.disabled = pageNumber === pdf.numPages;
@@ -81,9 +83,13 @@ function pdfFrame(nonce) {
     }
     pages.append(fragment);
     pages.onscroll = update;
-    previous.onclick = () => { pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
-    next.onclick = () => { pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
-    window.onresize = () => { pages.scrollTop = pages.children[pageNumber-1].offsetTop; update(); };
+    previous.onclick = () => { if(pageNumber<=1)return; pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
+    next.onclick = () => { if(pageNumber>=pdf.numPages)return; pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
+    window.onresize = () => {
+      const current = pages.children[pageNumber-1];
+      pages.scrollTop = current.offsetTop + pageFraction*current.offsetHeight;
+      update();
+    };
     update();
   }
 
@@ -156,7 +162,7 @@ export async function showPDFInFrame(frame, blob, signal) {
   });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
-    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;flex:1;overflow:auto;overscroll-behavior:contain}section{background:white;margin:0 auto 10px;max-width:1750px}section:last-child{min-height:100%}canvas{display:block;width:100%}</style>' +
+    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><main tabindex="0" aria-label="PDF資料"></main>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
   return rendered;

@@ -3,28 +3,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {chromium,expect} from '@playwright/test';
 
-function examplePDF() {
-  const commands = '0 0.5 1 rg 20 20 160 160 re f';
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>',
-    '<< /Length ' + commands.length + ' >>\nstream\n' + commands + '\nendstream',
-  ];
-  objects.push(objects[2].replace('200 200','200 80'));
-  let body = '%PDF-1.7\n';
-  const offsets = [0];
-  objects.forEach((object,i) => {
-    offsets.push(body.length);
-    body += (i+1) + ' 0 obj\n' + object + '\nendobj\n';
-  });
-  const start = body.length;
-  body += 'xref\n0 5\n0000000000 65535 f \n' +
-    offsets.slice(1).map(offset => String(offset).padStart(10,'0') + ' 00000 n \n').join('') +
-    'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + start + '\n%%EOF\n';
-  return Buffer.from(body);
-}
-
+import {examplePDF} from './example-pdf.mjs';
 const launcher = await readFile('HTML/クリエイター用/GAME-PORTAL.html');
 const server = createServer((_request,response) => {
   response.setHeader('Content-Type','text/html; charset=utf-8');
@@ -123,13 +102,19 @@ try {
     await viewer.locator('main').evaluate(el=>el.scrollTop=el.children[1].offsetTop);
     await expect(guidePage).toHaveText('2 / 2');
     await expect(viewer.locator('section').nth(1).locator('canvas')).toBeVisible();
+    const second=viewer.locator('section').nth(1).locator('canvas');
+    assert.deepEqual(await second.evaluate(c=>[...c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data]),[255,0,0,255]);
+    assert.ok(await second.evaluate(c=>c.getBoundingClientRect().width<=document.querySelector('main').clientWidth+1));
     await viewer.locator('#back').click();
     await expect(guidePage).toHaveText('1 / 2');
   };
   await scrollToSecond();
+  await viewer.locator('#forward').click();
+  await expect(guidePage).toHaveText('2 / 2');
   const pdfHandle=await guidePage.elementHandle();
   await page.locator('#guideFullscreen').click();
   await expect(page.locator('#guideFullscreen')).toHaveText('全画面解除');
+  await expect(guidePage).toHaveText('2 / 2');
   await scrollToSecond();
   await page.locator('#guideFullscreen').click();
   await expect(page.locator('#guideFullscreen')).toHaveText('全画面表示');
