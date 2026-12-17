@@ -28,17 +28,35 @@ export function encodeBase64(bytes) {
 // localStorage snapshot cross the message port; directory handles never do.
 async function captureGameCanvas(auto=false) {
   const canvases = [...document.querySelectorAll('canvas')].filter(c => c.width && c.height && c.getBoundingClientRect().width && c.getBoundingClientRect().height);
-  const canvas = canvases.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
+  // A Scratch export may also have larger overlay or pen canvases.
+  const renderer = typeof vm !== 'undefined' ? (vm?.runtime?.renderer ?? vm?.renderer) : null;
+  const stage = renderer?.canvas || renderer?._gl?.canvas;
+  const canvas = canvases.includes(stage) ? stage : canvases.sort((a,b)=>b.width*b.height-a.width*a.height)[0];
   if (!canvas) throw new Error('撮影できるゲーム画面がありません。「編集」から画像を選択してください。');
   return new Promise((resolve,reject)=>requestAnimationFrame(()=>{
     try {
       // Scratch/TurboWarp can render on a timer instead of this animation frame.
       // Redraw its own canvas immediately before copying a WebGL framebuffer.
-      const renderer=typeof vm!=='undefined'?vm.runtime?.renderer:null;
-      if(renderer && (renderer.canvas||renderer._gl?.canvas)===canvas && typeof renderer.draw==='function')renderer.draw();
+      if (stage === canvas && typeof renderer.draw === 'function') {
+        // TurboWarp skips draw() on a clean frame. Its WebGL back buffer
+        // may already have been cleared after the last presentation.
+        if (renderer.dirty === false) renderer.dirty = true;
+        renderer.draw();
+      }
       const image = document.createElement('canvas'); const w=image.width=auto?384:960, h=image.height=auto?216:540;
       const ctx=image.getContext('2d'), scale=Math.max(w/canvas.width,h/canvas.height);
       ctx.drawImage(canvas,(w-canvas.width*scale)/2,(h-canvas.height*scale)/2,canvas.width*scale,canvas.height*scale);
+      if (stage === canvas) {
+        const pixels = ctx.getImageData(0,0,w,h).data;
+        let visible = false;
+        for (let i=3; i<pixels.length; i+=4) {
+          if (pixels[i]) { visible=true; break; }
+        }
+        if (!visible) {
+          reject(new Error('画面がまだ映っていません。ゲームを開始してから、もう一度撮影してください。'));
+          return;
+        }
+      }
       resolve(image.toDataURL('image/webp',auto ? .78 : .85));
     } catch(error) { reject(new Error('画面を撮影できません。外部画像を使用する作品は「編集」から画像を選択してください。')); }
   }));

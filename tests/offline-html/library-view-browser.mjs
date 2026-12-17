@@ -2,7 +2,10 @@ import {chromium,expect} from '@playwright/test';
 import {readFile,mkdtemp,rm,mkdir} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createServer} from 'node:http';import assert from 'node:assert/strict';
 const html=await readFile('GAME-PORTAL.html'),playerHtml=await readFile('GAME-PORTAL-PLAY.html'),server=createServer((q,r)=>r.end(q.url==='/player'?playerHtml:html));await new Promise(r=>server.listen(0,'127.0.0.1',r));const dir=await mkdtemp(join(tmpdir(),'library-view-')),context=await chromium.launchPersistentContext(dir,{headless:true,executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined});
 try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';FileSystemDirectoryHandle.prototype.requestPermission=async()=> 'granted';localStorage.setItem('game-portal.remember-folder','false');});const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));const url='http://127.0.0.1:'+server.address().port;
- const connect=async()=>{await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});window.showDirectoryPicker=async()=>fixtureRoot;});await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();await page.waitForFunction(()=>!busy);};
+ // Retain keyboard and concurrent preference-write tests for the hidden legacy control.
+ const connect=async()=>{
+   if(page.url().endsWith('/player'))await page.addStyleTag({content:'.card .favorite-button{display:block!important}'});
+await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});window.showDirectoryPicker=async()=>fixtureRoot;});await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();await page.waitForFunction(()=>!busy);};
  await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(async()=>{const root=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});await library.ensureLibraryId(root);for(const name of ['Alpha','Beta'])await library.writeFile(root,name+'.html','<h1>'+name+'</h1><button onclick="localStorage.score=42">Save</button>');});await connect();
  // Exercise the player on an existing library, without giving it creator privileges.
  const playerPage=await context.newPage();
@@ -21,6 +24,8 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
   await openPlayerLibrary();
   const links=playerPage.locator('.game-title-link');
   await expect(links).toHaveText(['Alpha','Beta']);
+  await expect(playerPage.locator('.card .favorite-button:visible,.card .card-materials:visible')).toHaveCount(0);
+  await expect(playerPage.locator('.card .react-open:visible')).toHaveCount(2);
   const togglePin=async pressed=>{
    await playerPage.getByRole('link',{name:'Beta',exact:true}).click();
    await expect(playerPage.frameLocator('#frame').locator('h1')).toHaveText('Beta');
@@ -59,8 +64,14 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
      window.commands=[];
      window.addEventListener('keydown',event=>commands.push(event.code));
     });
+    await expect(playerPage.locator('#playReactions button')).toHaveCount(5);
+    const cheer=playerPage.locator('#playReactions [data-key=support]');
+    await cheer.click();await cheer.click();
+    await expect(cheer.locator('strong')).toHaveText('2');
+    await expect(playerPage.locator('#frame')).toBeFocused();
+    await expect(playerPage.locator('#reactions')).toBeHidden();
     for(const [button,dialog,close] of [
-     ['#playerReact','#reactions','#reactionClose'],
+
      ['#saveBackupsButton','#saveBackups','#saveBackups [data-close]']
     ]){
      if(dialog==='#saveBackups')await playerPage.locator('#playerMoreTools summary').click();

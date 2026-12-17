@@ -7,6 +7,7 @@ for(const type of ['pointerdown','keydown'])document.addEventListener(type,()=>{
 const editionLabel=$('#homeLink .app-edition')||document.createElement('span');editionLabel.className='app-edition';editionLabel.textContent=launcherEdition==='player'?'プレイ専用':'クリエイター';$('#homeLink').append(editionLabel);
 for(const duplicate of document.querySelectorAll('#homeLink .app-edition'))if(duplicate!==editionLabel)duplicate.remove();
 if(launcherEdition==='player'){
+  $('#playAttachments').hidden=true;
   const deny=()=>{throw uiError('ゲームの追加・変更はクリエイター版で行ってください。','NotAllowedError');};
   const writeSave=library.writeFile;
   library.writeFile=async(directory,name,value)=>{
@@ -164,7 +165,10 @@ async function requireLibraryConnection(forWrite=false,signal=null){
   if(id&&found!==id){const error=libraryIdentityError();pauseForLibraryIdentityChange(error);throw error;}
 }
 
-try{localStorage.setItem('game-portal.remember-folder','true');localStorage.setItem('game-portal.auto-sync','true');}catch{}
+// Do not overwrite preferences left by an earlier release on startup.
+for(const key of ['game-portal.remember-folder','game-portal.auto-sync']){
+  try{if(localStorage.getItem(key)===null)localStorage.setItem(key,'true');}catch{}
+}
 const pendingSettings=path=>settingsReceipts.some(a=>a.libraryId===localLibrary&&a.gamePath===path);
 let retrySettingsReceipt=null;
 library.setSettingsSaveObserver(async(stage,attempt)=>{
@@ -878,8 +882,8 @@ function renderPlayerPreferences(game) {
   $('#setFavoriteFolder').textContent = view?.favorite && view.folder ? 'お気に入り：' + view.folder : 'お気に入りフォルダー';
   const stats = $('#playerUsage');
   const minutes = Math.floor((view?.playSeconds || 0) / 60);
-  stats.hidden = !view?.playCount;
-  stats.textContent = view?.playCount ? 'このPCでの起動 ' + view.playCount + '回 ／ ' + minutes + '分' : '';
+  stats.hidden = launcherEdition==='player' || !view?.playCount;
+  stats.textContent = !stats.hidden ? 'このPCでの起動 ' + view.playCount + '回 ／ ' + minutes + '分' : '';
 }
 
 $('#pinGame').onclick = () => {
@@ -908,7 +912,10 @@ function renderFavoriteFolders() {
   select.value = [...select.options].some(option => option.value === selected) ? selected : 'all';
 }
 // Reactions are local first. Only the explicit share gesture writes to a library.
-const reactionTypes=[['like','👍 いいね'],['wow','✨ すごい'],['fun','😆 楽しい'],['cute','🥰 かわいい'],['cool','😎 かっこいい'],['again','🎮 また遊びたい']];
+const reactionTypes=[['like','👍 いいね'],['wow','✨ すごい'],['fun','😆 たのしい'],['again','🎮 また遊びたい'],['support','📣 おうえん']];
+// Retain old votes in records without counting them as a different reaction.
+const legacyReactionKeys=['like','wow','fun','cute','cool','again'];
+const storedReactionKeys=[...legacyReactionKeys,'support'];
 const reactionId=/^[0-9a-f]{32}$/;
 let reactionView=null;
 const reactionWrites=new Set();
@@ -1027,14 +1034,16 @@ function applyTotals(view,records){
   view.totals=totals;drawReactions(view);
 }
 function reactionCounts(record){
-  if(record.schema===1&&Array.isArray(record.picks)&&record.picks.length<=reactionTypes.length&&
-     new Set(record.picks).size===record.picks.length&&record.picks.every(key=>reactionTypes.some(([type])=>type===key)))
-    return Object.fromEntries(reactionTypes.map(([key])=>[key,Number(record.picks.includes(key))]));
+  if(record.schema===1&&Array.isArray(record.picks)&&record.picks.length<=legacyReactionKeys.length&&
+     new Set(record.picks).size===record.picks.length&&record.picks.every(key=>legacyReactionKeys.includes(key)))
+    return Object.fromEntries(storedReactionKeys.map(key=>[key,Number(record.picks.includes(key))]));
   const values=record.counts;
-  // Bound each contribution so sums over all imported and shared records stay exact.
-  if(record.schema===2&&values&&Object.keys(values).length===reactionTypes.length&&
-     reactionTypes.every(([key])=>Number.isSafeInteger(values[key])&&values[key]>=0&&values[key]<=1e12))
-    return Object.fromEntries(reactionTypes.map(([key])=>[key,values[key]]));
+  if(record.schema===2&&values&&!Array.isArray(values)){
+    const keys=Object.hasOwn(values,'support')?storedReactionKeys:legacyReactionKeys;
+    if(Object.keys(values).length===keys.length&&keys.every(key=>Object.hasOwn(values,key)&&
+       Number.isSafeInteger(values[key])&&values[key]>=0&&values[key]<=1e12))
+      return Object.fromEntries(storedReactionKeys.map(key=>[key,values[key]??0]));
+  }
   throw Error('リアクションの回数を確認してください。');
 }
 function parseReaction(raw,view){
@@ -1099,6 +1108,49 @@ async function refreshReactions(view){
     notice.textContent='集計の一部を確認できません。端末と取り込み済みの記録のみ表示します。';
   }finally{clearTimeout(timer);}
 }
+function addReaction(view,type){
+  if(localStorage.getItem(view.key)!==view.raw)return false;
+  const counts={...view.counts,[type]:view.counts[type]+1};
+  const raw=reactionText(view,counts,view.raw?JSON.parse(view.raw).rev+1:1);
+  parseReaction(raw,view);
+  localStorage.setItem(view.key,raw);
+  view.raw=raw;view.counts=counts;
+  return true;
+}
+
+function showPlayReactions(game){
+  const row=$('#playReactions'), notice=$('#playReactionNotice');
+  const id=localLibrary, key=reactionPrefix(id)+game.id;
+  row.hidden=!reactionId.test(id)||!reactionId.test(game.id);
+  notice.hidden=true;
+  if(row.hidden)return;
+  const view={game,id,key};
+  function read(){
+    view.raw=localStorage.getItem(key);
+    view.counts=view.raw===null?reactionCounts({schema:1,picks:[]}):parseReaction(view.raw,view);
+  }
+  function failed(){
+    notice.hidden=false;
+    notice.textContent='リアクションを保存できません。端末の記録と空き容量を確認してください。';
+  }
+  try{read();}catch{row.replaceChildren();failed();return;}
+  row.replaceChildren(...reactionTypes.map(([type,label])=>{
+    const button=document.createElement('button'),count=document.createElement('strong');
+    button.type='button';button.className='secondary';button.dataset.key=type;
+    count.textContent=String(view.counts[type]);button.append(label+' ',count);
+    button.onclick=event=>{
+      if(openedGame?.id!==game.id||localLibrary!==id||!row.contains(button))return;
+      try{
+        read();
+        if(!addReaction(view,type))throw Error('changed');
+        for(const item of row.children)item.lastChild.textContent=String(view.counts[item.dataset.key]);
+        notice.hidden=true;
+      }catch{failed();}
+      if(event.detail && activePlay && !$('#frame').hidden)$('#frame').focus({preventScroll:true});
+    };
+    return button;
+  }));
+}
 function openReactions(game){
   if(!game||busy||!root)return;
   const id=localLibrary,key=reactionPrefix(id)+game.id;
@@ -1118,15 +1170,11 @@ function openReactions(game){
     button.append(document.createElement('span'),document.createElement('strong'));
     button.onclick=()=>{
       if(view.blocked||view!==reactionView)return;
-      const counts={...view.counts,[type]:view.counts[type]+1};
       try{
-        if(localStorage.getItem(key)!==view.raw){notice.textContent='別の画面で変更されました。開き直してください。';return;}
-        const raw=reactionText(view,counts,view.raw?JSON.parse(view.raw).rev+1:1);parseReaction(raw,view);
-        localStorage.setItem(key,raw);
-        view.raw=raw;view.counts=counts;
+        if(!addReaction(view,type)){notice.textContent='別の画面で変更されました。開き直してください。';return;}
         if(view.totals)view.totals[type]++;
         drawReactions(view);
-        notice.textContent=label+' ＋1（この端末で'+counts[type]+'回）。共有には「共有にも保存」を押してください。';
+        notice.textContent=label+' ＋1（この端末で'+view.counts[type]+'回）。共有には「共有にも保存」を押してください。';
       }catch{notice.textContent='端末に保存できませんでした。空き容量を確認してください。';}
     };
     return button;
@@ -1135,7 +1183,7 @@ function openReactions(game){
   $('#reactions').showModal();
   if(!view.blocked)void refreshReactions(view);
 }
-$('#playerReact').onclick=()=>openReactions(openedGame);
+
 $('#reactionClose').onclick=()=>$('#reactions').close();
 $('#reactions').onclose=()=>{if(!$('#reactions').open)reactionView=null;};
 $('#reactionRefresh').onclick=()=>{if(reactionView&&!reactionView.blocked)void refreshReactions(reactionView);};
@@ -1466,7 +1514,7 @@ async function render() {
     if(game.settingsError){const warning=document.createElement('p');warning.className='hint';warning.textContent='設定の確認が必要です：'+game.settingsError;body.append(warning);}
     const actions=document.createElement('div');actions.className='card-reactions';
     const react=document.createElement('button');react.type='button';react.className='secondary react-open';
-    react.textContent='♡ 反応';react.setAttribute('aria-label',game.title+'にリアクション');
+    react.textContent='😊 反応';react.setAttribute('aria-label',game.title+'にリアクション');
     react.onclick=()=>openReactions(games.find(g=>g.id===game.id&&g.path===game.path));
     const materials=document.createElement('button');
     materials.type='button';materials.className='secondary card-materials';
@@ -1544,6 +1592,7 @@ function updatePlayerInfo(){
   $('#playerCredits').hidden = !credits.length;
   $('#playerCredits').textContent = credits.join(' ／ ');
   renderPlayerPreferences(openedGame);
+  showPlayReactions(openedGame);
   $('#playerDescription').textContent=openedGame.description||'';$('#playerInstructions').textContent=openedGame.instructions||'';
   $('#playerDescription').closest('section').hidden=!openedGame.description;$('#playerInstructions').closest('section').hidden=!openedGame.instructions;
   $('#playerTags').replaceChildren(...openedGame.tags.map(gameTagButton));
@@ -1758,7 +1807,7 @@ $('#focusPlay').onclick=()=>{
 function updateGameLoadControls(){
   setPlayLayout();
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
-  const runningWithSaves = !!activePlay?.supportsSave && !!stopGame;
+  const runningWithSaves = launcherEdition==='creator' && !!activePlay?.supportsSave && !!stopGame;
   const temporary = runningWithSaves && activePlay.temporary;
   const noSaveButton = $('#restartWithoutSave');
   $('#restartOptions').hidden = !runningWithSaves;
@@ -2012,7 +2061,7 @@ async function loadGame(game,task) {
           const launchRead=operation=>readLaunchPart(signal,operation);
           const shared=root.nativeReadOnly?{state:'local'}:await sharedSaves.syncSave(root,session.libraryId,game.id,library,localState,{pullOnly:true,signal,launchRead});
           if(shared.state==='conflict'){sharedSaveIssues.set(game.id,{game,result:shared});saveSyncRows();throw Error('セーブが別々のPCで進んでいます。ホームに戻り「設定」→「セーブの共有」で使うセーブを選んでください。');}
-          const saved=await launchRead(()=>localState.loadLocalSave(session.libraryId,game.id));loadingStage(task,'セーブを確認中',false);if(activePlay===session&&!task.cancelled)showLocalSave('ready','自動保存できます');return saved;
+          const saved=await launchRead(()=>localState.loadLocalSave(session.libraryId,game.id));loadingStage(task,'セーブを確認中',false);if(launcherEdition==='creator'&&activePlay===session&&!task.cancelled)showLocalSave('ready','自動保存できます');return saved;
         }
       ],loadController.signal);
       if (game.kind === 'html') files.set('index.html', files.get(game.entry));
@@ -2051,7 +2100,7 @@ async function loadGame(game,task) {
     warning.setAttribute('role','status');
     warning.hidden = true;
     warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
-    $('#loadStage').after(warning);
+    $('#playLayout').before(warning);
     markPlaying(session);
     stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
       if (activePlay !== session) return;
@@ -2857,7 +2906,7 @@ document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
 // when the modal disappears, only if focus returned to its player button.
 for (const [dialog, opener] of [
   [$('#playerMoreTools'), $('#playerMoreTools summary')],
-  [$('#reactions'), $('#playerReact')], [$('#saveBackups'), $('#saveBackupsButton')],
+  [$('#saveBackups'), $('#saveBackupsButton')],
   [$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')],
   [$('#edit'), $('#editPlaying')], [$('#updateContent'), $('#updatePlaying')]
 ]) {
@@ -3132,7 +3181,7 @@ function clearPlayGuide(){
   resetGuideViewer();
   $('#guideSelect').replaceChildren();
   $('#guideSelect').onchange=null;
-  $('#guideClose').onclick=null;
+  $('#guideToggle').textContent='資料を開く';
   $('#guideToggle').onclick=null;
   $('#guideToggle').hidden=true;
   $('#guideToggle').setAttribute('aria-expanded','false');
@@ -3185,12 +3234,13 @@ async function startPlayGuide(game){
   toggle.onclick=()=>{
     const open=panel.hidden;
     panel.hidden=!open;
+    toggle.textContent=open?'資料を閉じる':'資料を開く';
     toggle.setAttribute('aria-expanded',String(open));
     $('#playLayout').classList.toggle('with-guide',open);
     if(open)void show();
     else{resetGuideViewer();$('#frame').focus({preventScroll:true});}
   };
-  $('#guideClose').onclick=()=>toggle.click();
+
   toggle.onclick();
 }
 

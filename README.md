@@ -1,12 +1,12 @@
 # GAME PORTAL
 
-バージョン：**0.27.96**
+バージョン：**0.27.97**
 
 ゲーム一覧の「📄 資料」で、ゲームを起動せずに画像やPDFを確認できます。
 
 ## ゲームに反応する・後で集計する
 
-1. カードの「♡ 反応」かゲーム詳細の「♡ リアクション」で選びます。何度でも押せます。押すたびに1件増え、取り消しはありません。回数はその端末のアプリまたはブラウザープロファイルに保存されます。
+1. カードの「😊 反応」またはゲーム画面の上から「👍 いいね」「✨ すごい」「😆 たのしい」「🎮 また遊びたい」「📣 おうえん」を選びます。何度でも押せます。押すたびに1件増え、取り消しはありません。回数はその端末のアプリまたはブラウザープロファイルに保存されます。
 2. 接続できるときは「共有にも保存」で同じゲーム保管先に反映できます。さらに押した後は再度押してください。共有先への書き込み権限が必要です。失敗しても端末の記録は残ります。
 3. 後で集める場合は「あとでまとめて集計する」から各端末の全作品分をJSONで書き出し、USBや教室専用のクラウド同期フォルダーで集計PCに渡します。サイトへの自動送信はありません。
 4. 同じライブラリで複数のJSONを取り込みます。端末別に最新の累計を採用し、同じファイルを再度取り込んでも重複しません。旧版の選択済みの反応は各1回として読み込みます。集計用も含め全端末をv0.27.65以降に更新してください。ゲームの画面は共有分も合算します。「作品名と合計を書き出す」はこの端末と取り込み分のみです。
@@ -29,11 +29,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.96のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.96.zip)**
+**[v0.27.97のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.97.zip)**
 
-展開すると **`Game-Portal-offline-0.27.96`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.97`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.96`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.97`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -173,7 +173,7 @@ GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LIC
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.96 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.97 の EXE は未署名です。
 
 ## Privacy policy
 

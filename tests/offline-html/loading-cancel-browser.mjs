@@ -150,6 +150,10 @@ try{
    await page.clock.fastForward(60000);
    await expect(page.locator('#loadStage')).toContainText('20%');
    await expect(page.locator('#loadStage .wait-copy')).toBeVisible();
+   const loadingBox=await page.locator('#loadStage').boundingBox();
+   const frameBox=await page.locator('#frame').boundingBox();
+   assert.deepEqual(loadingBox,frameBox);
+   assert.ok((await page.locator('#closePlayer').boundingBox()).y < loadingBox.y);
    await expect(page.locator('#loadStage rt')).toHaveText(['よ','こ','ちゅう','すこ','ま']);
   }
   await page.clock.fastForward(121000);

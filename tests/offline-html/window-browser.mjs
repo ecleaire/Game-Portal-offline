@@ -75,6 +75,12 @@ try{
   const like=popup.locator('#reactionChoices [data-key=like]');
   const share=popup.locator('#reactionSend');
   await popup.locator('.react-open').first().click();
+  await expect(popup.locator('#reactionChoices button span')).toHaveText(['👍 いいね','✨ すごい','😆 たのしい','🎮 また遊びたい','📣 おうえん']);
+  const support=popup.locator('#reactionChoices [data-key=support]');
+  await support.click();
+  await expect(support.locator('strong')).toHaveText('1');
+  assert.deepEqual(await popup.evaluate(()=>reactionCounts({schema:2,counts:{like:2,wow:3,fun:4,cute:5,cool:6,again:7}})),
+    {like:2,wow:3,fun:4,cute:5,cool:6,again:7,support:0});
   await expect(like.locator('strong')).toHaveText('0');
   await like.click();
   await popup.locator('#reactionChoices [data-key=wow]').click();
@@ -93,6 +99,7 @@ try{
     await library.writeFile(dir,'1'.repeat(32)+'.json',reactionText(reactionView,reactionCounts({schema:1,picks:['like']})));
   });
   await share.click();
+  await expect(support.locator('strong')).toHaveText('1');
   await expect(like.locator('strong')).toHaveText('2');
   await like.click();
   await expect(like.locator('strong')).toHaveText('3');
@@ -120,6 +127,7 @@ try{
   const totals=JSON.parse(await (await import('node:fs/promises')).readFile(await (await summary).path(),'utf8'));
   assert.equal(totals.作品[0].集計['👍 いいね'],52);
   assert.equal(totals.作品[0].集計['✨ すごい'],1);
+  assert.equal(totals.作品[0].集計['📣 おうえん'],1);
   await popup.locator('#reactionImport').setInputFiles(sample(3,['invalid']));
   await expect(popup.locator('#reactionStatus')).toContainText('取り込めません');
   await popup.locator('#reactionClose').click();

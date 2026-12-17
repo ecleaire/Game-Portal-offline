@@ -438,9 +438,49 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
  #edit .editor-heading #editAttachments{width:100%;min-height:36px;padding:6px}
 }
 
-#loadStage:not([hidden]) { text-align:center; padding:12px 10px; }
-#loadStage .wait-copy { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; gap:6px 1.25rem; line-height:1.45; }
-#loadStage .wait-copy > * { white-space:nowrap; font-size:1.12rem; font-weight:600; }
-#loadStage .wait-copy strong { font-size:1.38rem; }
-#loadStage rt { font-size:.55em; font-weight:500; }
-#loadDetail { display:block; margin-top:5px; font-size:.85rem; }
+/* The loading notice shares the game cell, leaving the toolbar and guide usable. */
+#player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
+  min-width:0; height:65vh; min-height:320px;
+}
+#player.wide-play #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+  flex:1 0 160px; height:auto; min-height:160px;
+}
+#playLayout > #loadStage:not([hidden]) + #frame {
+  grid-area:1/1; min-width:0; min-height:0; height:100%; box-sizing:border-box;
+}
+#player #loadStage:not([hidden]) {
+  grid-area:1/1; z-index:1; pointer-events:none; user-select:none;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:0; margin:0; padding:10px; box-sizing:border-box;
+  border:1px solid #456365; border-radius:16px; text-align:center;
+  background:radial-gradient(ellipse at 50% 45%,rgba(15,60,65,.91),rgba(6,14,25,.87));
+  color:#f5fbff; text-shadow:0 2px 12px #031019;
+}
+#loadStage .wait-copy { display:flex; flex-direction:column; align-items:center; gap:clamp(10px,2.4vh,24px); line-height:1.25; }
+#loadStage .wait-copy > * { white-space:nowrap; font-size:clamp(22px,min(6vw,5vh),44px); font-weight:600; }
+#loadStage .wait-copy strong { font-size:clamp(30px,min(9vw,8vh),76px); color:#85f5df; letter-spacing:.04em; }
+#loadStage rt { font-size:.45em; font-weight:500; letter-spacing:0; }
+#loadDetail { display:block; width:min(92%,420px); margin-top:clamp(12px,3vh,32px); color:#d2e3eb; font-size:clamp(13px,1.6vw,17px); line-height:1.45; }
+@media(max-width:700px) {
+  #player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) { height:55vh; min-height:280px; }
+}
+@media(max-height:480px) {
+  #loadStage .wait-copy { gap:5px; }
+  #loadStage .wait-copy strong { font-size:26px; }
+  #loadStage .wait-copy span { font-size:19px; }
+  #loadDetail { margin-top:6px; font-size:12px; }
+}
+
+#player .playerbar #playerTitle { font-size:clamp(1.4rem,2.3vw,1.9rem); line-height:1.25; min-width:0; overflow-wrap:anywhere; flex:1 1 12rem; }
+#playReactions:not([hidden]) { display:flex; gap:6px; padding:4px 0 8px; overflow-x:auto; min-width:0; }
+#playReactions button { flex:1 0 auto; font-size:.94rem; min-height:42px; padding:6px 10px; white-space:nowrap; }
+#playReactions strong { margin-left:4px; font-variant-numeric:tabular-nums; }
+#playReactions button:active { background:#74e6d3; color:#102536; }
+@media(max-width:760px) {
+  #player:not(.wide-play) #playReactions { flex-wrap:wrap; }
+  #playReactions button { font-size:.87rem; padding:5px 7px; }
+}
+
+html[data-edition="player"] .card-reactions .favorite-button,
+html[data-edition="player"] .card-reactions .card-materials { display:none; }

@@ -120,6 +120,16 @@ try{
   await page.locator('#closePlayer').click();await expect(page.locator('#player')).toBeHidden();assert.equal(await page.evaluate(()=>busy),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSharedSave;finishSharedCommit();});await page.waitForFunction(()=>!busy&&!playerReloadWorker&&!closingPlayer);await expect(page.locator('#player')).toBeHidden();
   await page.locator('.game-title-link').filter({hasText:'Game'}).click();await expect(body.locator('output')).toHaveText('last-close');
   await expect(page.locator('#playerMoreTools')).not.toHaveAttribute('open','');
+  if(edition==='player'){
+    await expect(page.locator('#restartOptions')).toBeHidden();
+    await expect(page.locator('#playSaveStatus')).toBeHidden();
+    await expect(page.locator('#playerUsage')).toBeHidden();
+    await expect(page.locator('#playAttachments')).toBeHidden();
+    await expect(reload).not.toHaveAttribute('aria-describedby','restartSaveHint');
+    await reload.click();await page.waitForFunction(()=>!playerReloadWorker);
+    await expect(body.locator('output')).toHaveText('last-close');
+    await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
+  }else{
   await expect(page.locator('#restartSaveHint')).toBeVisible();
   await page.getByRole('button',{name:'セーブなしで最初から',exact:true}).click();
   await expect(body.locator('output')).toHaveText('none');await expect(page.locator('#temporaryPlayNotice')).toBeVisible();
@@ -128,6 +138,7 @@ try{
   await expect(page.locator('#restartSaveHint')).toBeHidden();
   await page.getByRole('button',{name:'保存済みの進行に戻る',exact:true}).click();
   await expect(body.locator('output')).toHaveText('last-close');await expect(page.locator('#temporaryPlayNotice')).toBeHidden();await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer);
+  }
   // Hold a save in the frame until its checkpoint response. Teardown without
   // confirmation would discard a save while the parent has nothing queued.
   await page.locator('.game-title-link').filter({hasText:'Game'}).click();

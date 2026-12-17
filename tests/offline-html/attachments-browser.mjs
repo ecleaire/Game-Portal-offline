@@ -153,7 +153,10 @@ try{
   await creator.locator('#cancelEdit').click();
   const player=await connect('player');
   const materials=player.locator('.card-materials');
-  await materials.click();
+  await expect(materials).toBeHidden();
+  // Exercise the underlying read-only viewer independently of the hidden card control.
+  const openViewer=()=>player.evaluate(()=>openAttachments(games[0]));
+  await openViewer();
   await expect(player.locator('#attachments').getByText('追加.PNG')).toBeVisible();
   await expect(player.locator('#attachments').getByRole('button',{name:'説明.pdfをダウンロード'})).toBeVisible();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
@@ -172,7 +175,7 @@ try{
   await expect(player.locator('#attachmentPreview')).toBeVisible();
   await expect(player.locator('#player')).toBeHidden();
   await player.keyboard.press('Escape');
-  await expect(materials).toBeFocused();
+  await expect(player.locator('#attachments')).toBeHidden();
   await player.locator('.game-title-link').click();
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await expect(player.locator('.game-format')).toHaveCount(0);
@@ -189,7 +192,10 @@ try{
   assert.ok((await box('#guideImage')).height>200);
   const frameBox=await box('#frame');
   assert.ok((await box('#playGuide')).x>=frameBox.x+frameBox.width-1);
-  await player.locator('#guideClose').click();
+  await expect(player.locator('#guideClose')).toHaveCount(0);
+  await expect(player.locator('#guideToggle')).toHaveText('資料を閉じる');
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideToggle')).toHaveText('資料を開く');
   await expect(player.locator('#playGuide')).toBeHidden();
   assert.ok((await box('#frame')).width>frameBox.width);
   await player.locator('#guideToggle').click();
@@ -198,7 +204,10 @@ try{
   await player.setViewportSize({width:390,height:800});
   assert.ok((await box('#playGuide')).y>=(await box('#frame')).y+(await box('#frame')).height-1);
   await player.setViewportSize(size);
-  await player.locator('#playAttachments').click();
+  await expect(player.locator('#playAttachments')).toBeHidden();
+  await player.locator('#closePlayer').click();
+  await player.waitForFunction(()=>!busy&&!closingPlayer);
+  await openViewer();
   await expect(player.locator('#attachmentEditor')).toBeHidden();
   await expect(player.locator('#attachmentTrash')).toBeHidden();
   const playerFiles=player.locator('#attachments');
@@ -209,12 +218,12 @@ try{
   assert.equal(download.suggestedFilename(),pdf.name);
   assert.deepEqual(await readFile(await download.path()),pdf.buffer);
   await playerFiles.locator('[data-close]').click();
-  await expect(player.locator('#frame')).toBeFocused();
+  await expect(playerFiles).toBeHidden();
   await expect(player.locator('.game-format')).toHaveCount(0);
-  await player.locator('#playAttachments').click();
+  await openViewer();
   await expect(playerFiles.getByText('追加.PNG')).toBeVisible();
   await player.keyboard.press('Escape');
-  await expect(player.locator('#frame')).toBeFocused();
+  await expect(playerFiles).toBeHidden();
   console.log('Attachments passed: optional submission, image preview, individual deletion and addition, read-only Player and PDF download.');
 }finally{
   await browser.close();
