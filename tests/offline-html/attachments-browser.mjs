@@ -36,7 +36,7 @@ try{
   const creator=await connect('creator');
   await creator.locator('#postButton').click();
   await creator.locator('#postFiles').setInputFiles({name:'Test.html',mimeType:'text/html',buffer:Buffer.from('<h1>Game body</h1>')});
-  await creator.locator('#post summary').filter({hasText:'添付ファイル（任意）'}).click();
+  await creator.locator('#post summary').filter({hasText:'ゲーム資料を追加（任意）'}).click();
   await creator.locator('#postAttachments').setInputFiles([image,pdf]);
   await creator.locator('#confirmPost').click();
   await expect(creator.locator('#edit')).toBeVisible();
@@ -47,6 +47,21 @@ try{
   const dialog=creator.locator('#attachments');
   await expect(dialog.getByText('画像（1 / 10）')).toBeVisible();
   await expect(dialog.getByText('PDF（1 / 10）')).toBeVisible();
+  await expect(creator.locator('#pendingMaterials')).toBeHidden();
+  await creator.locator('#materialsDrop').evaluate(el=>{
+    const dataTransfer=new DataTransfer();
+    dataTransfer.items.add(new File(['sample'],'demo.jpg'));
+    dataTransfer.items.add(new File(['sample'],'manual.pdf'));
+    el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer}));
+  });
+  await expect(dialog.locator('#pendingCount')).toContainText('2件');
+  await dialog.getByRole('button',{name:'demo.jpgを選択から外す'}).click();
+  await expect(dialog.locator('#pendingCount')).toContainText('1件');
+  creator.once('dialog',prompt=>prompt.dismiss());
+  await dialog.locator('[data-close]').click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'manual.pdfを選択から外す'}).click();
+  await expect(dialog.locator('#pendingMaterials')).toBeHidden();
   await dialog.getByRole('button',{name:'操作.pngを見る'}).click();
   await expect.poll(()=>creator.locator('#attachmentImage').evaluate(img=>img.naturalWidth)).toBe(1);
   // A reopen in the same turn must not inherit the previous preview.
@@ -93,9 +108,9 @@ try{
   await creator.waitForFunction(()=>!!window.releaseList);
   await creator.locator('#attachmentFiles').setInputFiles({...image,name:'追加.PNG'});
   await creator.locator('#addAttachments').click();
-  await expect(dialog.getByText('追加.PNG')).toBeVisible();
+  await expect(dialog.locator('#attachmentList').getByText('追加.PNG')).toBeVisible();
   await creator.evaluate(async()=>{releaseList();await new Promise(resolve=>setTimeout(resolve,0));});
-  await expect(dialog.getByText('追加.PNG')).toBeVisible();
+  await expect(dialog.locator('#attachmentList').getByText('追加.PNG')).toBeVisible();
   await creator.evaluate(()=>{
     const list=attachmentTools.listAttachments;
     attachmentTools.listAttachments=async()=>{
@@ -103,6 +118,7 @@ try{
       throw new DOMException('offline','NetworkError');
     };
   });
+  await creator.waitForFunction(()=>!busy);
   await creator.locator('#attachmentFiles').setInputFiles({...pdf,name:'別紙.pdf'});
   await creator.locator('#addAttachments').click();
   await expect(creator.locator('#attachmentStatus')).toContainText('追加しました');

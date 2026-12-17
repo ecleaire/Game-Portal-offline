@@ -2610,8 +2610,8 @@ $('#postButton').onclick = () => {
   $('#post').showModal();
   status('');
 };
-document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments','distribution','libraryBackup'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;dialog.close();});
-document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information,#attachments').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose()))event.preventDefault();}));
+document.querySelectorAll('[data-close]').forEach(button => button.onclick = () => {const dialog=button.closest('dialog');if(busy&&['post','edit','capture','history','saveVerification','updateContent','saveBackups','information','attachments','distribution','libraryBackup'].includes(dialog.id)){status('処理中です。完了するまでお待ちください。');return;}if(dialog.id==='edit'&&!confirmEditClose())return;if(dialog.id==='attachments'&&!confirmPendingMaterials())return;dialog.close();});
+document.querySelectorAll('#post,#edit,#capture,#history,#saveVerification,#updateContent,#saveBackups,#information,#attachments').forEach(dialog=>dialog.addEventListener('cancel',event=>{if(busy||(dialog.id==='edit'&&!confirmEditClose())||(dialog.id==='attachments'&&!confirmPendingMaterials()))event.preventDefault();}));
 for (const id of ['postFiles', 'postDirectory']) $( '#' + id).onchange = event => {
   if(busy||!$('#post').open)return;
   const selected=[...event.target.files];
@@ -2731,7 +2731,7 @@ $('#confirmPost').onclick=()=>writeAction(async()=>{
   announceCatalogChange();
   $('#post').close();
   try {await refresh();}catch(error){throw new Error('ゲームの追加は完了しましたが一覧を更新できません。再投稿せず、接続を確認して「再読み込み」を押してください：'+error.message);}
-  const posted=games.find(game=>game.path===path);if(posted){editGame(posted);$('#postEditNotice').hidden=false;$('#editHeading').textContent='名前や画像を決める';$('#cancelEdit').textContent='あとで設定';}
+  const posted=games.find(game=>game.path===path);if(posted){editGame(posted);$('#postEditNotice').hidden=false;$('#editHeading').textContent='ゲーム情報を設定';$('#cancelEdit').textContent='あとで設定';}
   if (attachments.length) {
     if (!posted) throw Error('ゲームは追加済みです。一覧を更新し、作品情報から添付ファイルを追加してください。');
     try {
@@ -3193,6 +3193,65 @@ async function startPlayGuide(game){
   toggle.onclick();
 }
 
+let pendingMaterials=[];
+function confirmPendingMaterials(){
+  return !pendingMaterials.length||confirm('まだ追加していないファイルが'+pendingMaterials.length+'件あります。選択を破棄して閉じますか？');
+}
+function renderPendingMaterials(){
+  const list=$('#pendingFiles');
+  list.replaceChildren();
+  $('#pendingMaterials').hidden=!pendingMaterials.length;
+  $('#pendingCount').textContent='追加予定（'+pendingMaterials.length+'件）';
+  $('#addAttachments').textContent=pendingMaterials.length+'件を追加して保存';
+  for(const [index,file] of pendingMaterials.entries()){
+    const row=document.createElement('li'),name=document.createElement('span'),remove=document.createElement('button');
+    name.textContent=file.name+' ・ '+usageSize(file.size);
+    remove.type='button';
+    remove.className='secondary';
+    remove.textContent='外す';
+    remove.setAttribute('aria-label',file.name+'を選択から外す');
+    remove.onclick=()=>{
+      if(busy)return;
+      pendingMaterials.splice(index,1);
+      renderPendingMaterials();
+      (list.querySelector('button')||$('#attachmentFiles')).focus();
+    };
+    row.append(name,remove);list.append(row);
+  }
+}
+function queueMaterials(files){
+  if(!attachmentTarget||!attachmentEditingAllowed(attachmentTarget)||$('#attachmentEditor').hidden)return;
+  if(busy){$('#attachmentStatus').textContent='処理中です。完了後にもう一度ファイルを選んでください。';return;}
+  const skipped=[];
+  for(const file of files){
+    if(!/\.(png|jpe?g|pdf|zip|sb3)$/i.test(file.name)||!file.size||file.size>(/\.(zip|sb3)$/i.test(file.name)?200:20)*1024*1024){
+      skipped.push(file.name+'（形式・サイズを確認）');continue;
+    }
+    if(pendingMaterials.some(item=>item.name===file.name&&item.lastModified===file.lastModified&&item.size===file.size)){
+      skipped.push(file.name+'（選択済み）');continue;
+    }
+    pendingMaterials.push(file);
+  }
+  renderPendingMaterials();
+  $('#attachmentStatus').textContent=skipped.length?'追加予定から除外しました。'+skipped.join('、'):'';
+}
+$('#attachmentFiles').onchange=event=>{
+  const files=[...event.target.files];
+  event.target.value='';
+  queueMaterials(files);
+};
+const materialDrop=$('#materialsDrop');
+materialDrop.ondragover=event=>{
+  event.preventDefault();event.stopPropagation();
+  if(!busy)materialDrop.classList.add('dragging');
+};
+materialDrop.ondragleave=()=>materialDrop.classList.remove('dragging');
+materialDrop.ondrop=event=>{
+  event.preventDefault();event.stopPropagation();
+  materialDrop.classList.remove('dragging');
+  queueMaterials([...event.dataTransfer.files]);
+};
+
 let attachmentTarget, attachmentRead, attachmentImageUrl;
 
 // Only bound display reads. Never interrupt a write or its verification.
@@ -3317,7 +3376,7 @@ async function refreshAttachments(target, signal) {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'secondary';
-        remove.textContent = '削除';
+        remove.classList.add('remove-material');remove.textContent = '削除';
         remove.setAttribute('aria-label', labelText + 'を削除');
         remove.onclick = () => {
           if (busy || playerRequest || !confirm('「' + labelText + '」を削除して、復元用の保管先に残しますか？')) return;
@@ -3427,15 +3486,21 @@ function openAttachments(game) {
   const {read, stop} = startAttachmentRead();
   clearAttachmentPreview();
   $('#attachmentGame').textContent = game.title;
-  $('#attachmentEditor').hidden = !attachmentEditingAllowed(target);
+  const editable=attachmentEditingAllowed(target);
+  $('#attachmentEditor').hidden = !editable;
+  $('#attachmentTrash').hidden=!editable;
+  $('#attachmentHeading').textContent=editable?'資料・制作ファイルの管理':'ゲーム資料';
+  $('#materialLibraryTitle').textContent=editable?'登録済み':'画像・PDF';
+  $('#attachments').classList.toggle('editing-materials',editable);
+  pendingMaterials=[];renderPendingMaterials();
   $('#attachmentTrash').setAttribute('aria-pressed', 'false');
-  $('#attachmentTrash').textContent = '削除した添付を見る';
+  $('#attachmentTrash').textContent = '削除済み';
   $('#attachmentFiles').parentElement.hidden = false;
   $('#addAttachments').hidden = false;
   $('#attachmentFiles').value = '';
   $('#attachmentList').replaceChildren();
   $('#attachmentStatus').textContent = '添付ファイルを確認しています…';
-  $('#attachments').showModal();
+  $('#attachments').showModal();$('#attachments').scrollTop=0;
   refreshAttachments(target, read.signal).then(() => {
     if (!read.signal.aborted && attachmentTarget === target) $('#attachmentStatus').textContent = '';
   }).catch(error => {
@@ -3447,7 +3512,7 @@ $('#attachments').addEventListener('close', () => {
   if ($('#attachments').open) return;
   attachmentRead?.abort();
   attachmentRead = null;
-  attachmentTarget = null;
+  attachmentTarget = null;pendingMaterials=[];renderPendingMaterials();
   clearAttachmentPreview();
 });
 $('#playAttachments').onclick = () => openAttachments(openedGame);
@@ -3457,7 +3522,10 @@ $('#attachmentTrash').onclick = () => {
   if (busy || !target || !attachmentEditingAllowed(target)) return;
   const button = $('#attachmentTrash'), trash = button.getAttribute('aria-pressed') !== 'true';
   button.setAttribute('aria-pressed', String(trash));
-  button.textContent = trash ? '添付一覧に戻る' : '削除した添付を見る';
+  button.textContent = trash ? '登録済みに戻る' : '削除済み';
+  $('#materialLibraryTitle').textContent=trash?'削除済み・復元':'登録済み';
+  $('#attachmentEditor').hidden=trash;
+  $('#attachments').classList.toggle('editing-materials',!trash);
   $('#attachmentFiles').parentElement.hidden = trash;
   $('#addAttachments').hidden = trash;
   clearAttachmentPreview();
@@ -3471,7 +3539,7 @@ $('#attachmentTrash').onclick = () => {
 $('#addAttachments').onclick = () => {
   if (busy || playerRequest) return;
   const target = attachmentTarget;
-  const files = [...$('#attachmentFiles').files];
+  const files = [...pendingMaterials];
   if (!target || !files.length) {
     $('#attachmentStatus').textContent = '追加する画像・PDF・制作ファイルを選んでください。';
     return;
@@ -3481,7 +3549,9 @@ $('#addAttachments').onclick = () => {
   input.disabled = true;
   return writeAction(async () => {
     await checkAttachmentTarget(target);
+    $('#attachmentStatus').textContent=files.length+'件を保存しています…';
     await attachmentTools.addAttachments(target.folder, target.game.id, files, library.writeFile);
+    pendingMaterials=[];renderPendingMaterials();
     input.value = '';
     clearAttachmentPreview();
     return afterAttachmentChange(target, '添付ファイルを追加しました。');

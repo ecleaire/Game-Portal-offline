@@ -378,3 +378,62 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 #playGuide.guide-expanded{position:fixed;inset:0;z-index:1000;width:100%;height:100%;box-sizing:border-box;border:0;border-radius:0}
 #playGuide.guide-expanded #guideClose{display:none}
 #playGuide.guide-expanded #guideSelect{max-width:680px;align-self:center}
+
+/* Materials are saved independently of the game information form. */
+#editAttachments{border:1px solid var(--accent);padding:9px 14px;white-space:nowrap}
+#noSaveField span{display:flex;align-items:center;gap:8px}
+#noSaveField small{color:var(--muted);font-weight:400;line-height:1.55}
+#attachments{width:min(960px,96vw);max-width:96vw;max-height:92vh;padding:0 24px 24px;overflow:auto}
+.materials-heading{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:3;background:var(--panel);padding:20px 0 16px;border-bottom:1px solid var(--line)}
+.materials-heading>div{flex:1;min-width:0}
+#attachmentHeading{font-size:1.22rem;margin:0;line-height:1.4}
+#attachmentGame{margin:4px 0 0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#attachmentStatus{overflow-wrap:anywhere;max-height:8em;overflow:auto}
+#attachmentStatus:empty{display:none}
+.materials-layout{margin-top:18px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr);align-items:start}
+.editing-materials .materials-layout{grid-template-columns:minmax(260px,36%) minmax(0,1fr)}
+.materials-layout h3{font-size:1.05rem;margin:0 0 12px}
+#materialsDrop{display:flex;position:relative;align-items:center;justify-content:center;flex-direction:column;gap:7px;text-align:center;min-height:142px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;color:var(--text);background:var(--bg);padding:14px}
+#materialsDrop svg,#materialsDrop strong{color:var(--accent)}
+#materialsDrop:hover,#materialsDrop:focus-within,#materialsDrop.dragging{border-color:var(--accent)}
+#materialsDrop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+#materialsDrop span,.material-help p{font-size:.85rem;color:var(--muted);font-weight:400;line-height:1.6}
+.material-help{margin-top:18px;font-size:.88rem}
+.material-help p{margin:3px 0 12px}
+#pendingCount{margin:14px 0 6px}
+#pendingFiles{list-style:none;padding:0;margin:0 0 12px;max-height:175px;overflow:auto}
+#pendingFiles li{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.85rem}
+#pendingFiles span{flex:1;min-width:0;overflow-wrap:anywhere}
+#addAttachments{width:100%}
+#attachmentList section{border:1px solid var(--line);border-radius:14px;margin:0 0 12px;padding:14px 16px;min-width:0}
+#attachmentList h3{font-size:.94rem;color:var(--accent);margin:0 0 8px}
+#attachmentList .attachment-row{margin:0;gap:6px;padding:6px 0}
+#attachmentList .attachment-row+.attachment-row{border-top:1px solid var(--line)}
+#attachments button{min-height:38px;font-size:.87rem;padding:7px 12px}
+#attachments .attachment-row span{font-size:.9rem;flex:1 1 120px}
+#attachments .remove-material{color:var(--danger,#ff978f)}
+#attachmentList .hint{margin:0}
+#attachmentPreview,#attachmentPdf{scroll-margin-top:104px}
+@media(max-width:760px){
+ #attachments{padding:0 14px 16px}
+ .editing-materials .materials-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+ .materials-heading{flex-wrap:wrap;gap:8px;padding:12px 0}
+ .materials-heading>div{flex:1 0 100%}
+ #attachmentHeading{font-size:1rem}
+ #attachments .attachment-row span{flex-basis:100%}
+ #attachments button{min-height:42px}
+ #materialsDrop{min-height:108px}
+ #attachmentPreview,#attachmentPdf{scroll-margin-top:150px}
+}
+
+#edit .form-columns:has(#noSaveField){align-items:start;row-gap:12px}
+#edit #noSaveField{grid-column:1/-1;padding:12px 14px;background:var(--bg);border-radius:10px}
+#edit .editor-title{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+#edit .editor-target{width:100%;margin:0}
+#edit .editor-heading .game-format{margin:0}
+#edit .editor-heading .editor-mode{display:none}
+#edit .editor-heading #editAttachments{min-height:42px}
+@media(max-width:520px){
+ #edit .editor-heading .editor-title{flex-basis:100%}
+ #edit .editor-heading #editAttachments{width:100%;min-height:36px;padding:6px}
+}
