@@ -44,12 +44,23 @@ try{
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
  // A stalled read must release the lock without a user click. A slow ZIP
  // that still reports progress must get a fresh idle interval.
- for(const stage of ['entry','tree','zip']){
+ for(const stage of ['entry','tree','zip','shared','syncState','localSave']){
   await page.evaluate(stage=>{
    const game=games.find(g=>g.path==='First.html');
    window.resumeRead=null;
    const stall=()=>new Promise(resolve=>{window.resumeRead=resolve;});
-   if(stage==='entry'){
+   if(stage==='shared'){
+    const proto=FileSystemDirectoryHandle.prototype,original=proto.getDirectoryHandle;
+    proto.getDirectoryHandle=async function(name,...args){
+     if(name==='shared-saves')await stall();
+     return original.call(this,name,...args);
+    };
+    window.restoreRead=()=>proto.getDirectoryHandle=original;
+   }else if(stage==='syncState'||stage==='localSave'){
+    const key=stage==='syncState'?'loadSaveSync':'loadLocalSave',original=localState[key];
+    localState[key]=async()=>{await stall();throw Error('late save read');};
+    window.restoreRead=()=>localState[key]=original;
+   }else if(stage==='entry'){
     const handle=game.handle;
     game.handle={getFile:async()=>{await stall();return handle.getFile();}};
     window.restoreRead=()=>game.handle=handle;
@@ -230,7 +241,7 @@ try{
   assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  }
  // Save synchronization may already be committing: keep the play lock until it finishes.
- await page.evaluate(()=>{window.normalSync=sharedSaves.syncSave;sharedSaves.syncSave=async()=>{await new Promise(resolve=>window.finishSaveCommit=resolve);return {state:'local'};};});await first().click();await page.waitForFunction(()=>!!window.finishSaveCommit);await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return false;}catch{return true;}}),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSync;finishSaveCommit();});await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(async()=>{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return true;}),true);
+ await page.evaluate(()=>{window.normalSync=sharedSaves.syncSave;sharedSaves.syncSave=async()=>{await new Promise(resolve=>window.finishSaveCommit=resolve);return {state:'local'};};});await first().click();await page.waitForFunction(()=>!!window.finishSaveCommit);await page.clock.fastForward(121000);await expect(page.locator('#retryPlaying')).toBeHidden();await page.locator('#closePlayer').click();assert.equal(await page.evaluate(()=>busy),true);assert.equal(await page.evaluate(async()=>{try{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return false;}catch{return true;}}),true);await page.evaluate(()=>{sharedSaves.syncSave=normalSync;finishSaveCommit();});await page.waitForFunction(()=>!busy);assert.equal(await page.evaluate(async()=>{const release=await localState.acquirePlaySession(localLibrary,firstGame.id);release();return true;}),true);
  await first().click();await expect(page.frameLocator('#frame').locator('h1')).toHaveText('First');await page.waitForFunction(()=>!busy);await page.locator('#closePlayer').click();await page.waitForFunction(()=>!closingPlayer&&!folderWatchPromise);
  // Unresponsive folder identity queries cannot hold the watcher forever.
  await page.evaluate(()=>{window.normalSame=FileSystemDirectoryHandle.prototype.isSameEntry;FileSystemDirectoryHandle.prototype.isSameEntry=()=>new Promise(resolve=>window.releaseSame=resolve);lastFolderRevision='force-query';void checkSharedFolder();});await page.waitForFunction(()=>!!window.releaseSame);await page.clock.fastForward(13000);await page.waitForFunction(()=>!folderWatchPromise);await expect(page.locator('#status')).toContainText('応答しません');await expect(page.locator('#settingsButton')).toBeEnabled();await page.evaluate(()=>{FileSystemDirectoryHandle.prototype.isSameEntry=normalSame;releaseSame(false);});

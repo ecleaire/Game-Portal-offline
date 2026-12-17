@@ -1932,7 +1932,7 @@ async function loadGame(game,task) {
     $('#saveTools').hidden=!supportsSave||session.temporary;
     if(supportsSave&&!session.temporary&&previousSession(session)){
       recoveryStatus='前回の終了を確認できません';
-      const last=await readTasks.readWithSignal(()=>localState.loadLocalSave(session.libraryId,game.id),loadController.signal);
+      const last=await read(()=>localState.loadLocalSave(session.libraryId,game.id));
       if(activePlay!==session||task.cancelled)return;
       const summary=Object.keys(last).length?'このPCの保存済みデータを読み取れました。':'このPCにセーブはありません。';
       if(!confirm('前回は正常な終了を確認できませんでした。\n'+summary+'\n未保存の進行は復元できません。通常のセーブ同期と起動を続けますか？\nキャンセルすると一覧に戻ります。')){
@@ -1978,9 +1978,10 @@ async function loadGame(game,task) {
         async signal=>{
           if(session.temporary)return undefined;
           loadingStage(task,'セーブを確認中');
-          const shared=root.nativeReadOnly?{state:'local'}:await sharedSaves.syncSave(root,session.libraryId,game.id,library,localState,{pullOnly:true,signal});
+          const launchRead=operation=>readLaunchPart(signal,operation);
+          const shared=root.nativeReadOnly?{state:'local'}:await sharedSaves.syncSave(root,session.libraryId,game.id,library,localState,{pullOnly:true,signal,launchRead});
           if(shared.state==='conflict'){sharedSaveIssues.set(game.id,{game,result:shared});saveSyncRows();throw Error('セーブが別々のPCで進んでいます。ホームに戻り「設定」→「セーブの共有」で使うセーブを選んでください。');}
-          const saved=await readTasks.readWithSignal(()=>localState.loadLocalSave(session.libraryId,game.id),signal);loadingStage(task,'セーブを確認中',false);if(activePlay===session&&!task.cancelled)showLocalSave('ready','自動保存できます');return saved;
+          const saved=await launchRead(()=>localState.loadLocalSave(session.libraryId,game.id));loadingStage(task,'セーブを確認中',false);if(activePlay===session&&!task.cancelled)showLocalSave('ready','自動保存できます');return saved;
         }
       ],loadController.signal);
       if (game.kind === 'html') files.set('index.html', files.get(game.entry));

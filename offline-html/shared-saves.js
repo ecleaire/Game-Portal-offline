@@ -11,9 +11,9 @@ export function saveHeads(records){return records.filter(a=>!records.some(b=>a!=
 const cancelled=signal=>signal?.throwIfAborted();
 async function checkRoot(root,libraryId,tools,signal){if(await readWithSignal(()=>tools.loadLibraryId(root),signal)!==libraryId)throw Error('セーブの共有先IDが変わりました。フォルダーを再接続してください。');}
 async function directory(root,gameId,create=false){try{return await(await(await root.getDirectoryHandle('.gameportal',{create})).getDirectoryHandle('shared-saves',{create})).getDirectoryHandle(gameId,{create});}catch(error){if(!create&&error.name==='NotFoundError')return null;throw error;}}
-async function readRecords(dir,libraryId,gameId,local,signal){
+async function readRecords(dir,libraryId,gameId,local,signal,read){
   const records=[];let total=0,count=0;if(!dir)return records;
-  const read=operation=>readWithSignal(operation,signal),iterator=dir.values()[Symbol.asyncIterator]();
+  const iterator=dir.values()[Symbol.asyncIterator]();
   for(;;){
     const next=await read(()=>iterator.next());if(next.done)break;const entry=next.value;
     cancelled(signal);
@@ -32,15 +32,18 @@ async function readRecords(dir,libraryId,gameId,local,signal){
   }
   return records;
 }
-export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnly=false,resolution=null}={}){
+export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnly=false,resolution=null,launchRead}={}){
   if(!id.test(libraryId)||!id.test(gameId))throw Error('セーブのライブラリ・作品IDを確認してください。');
-  const read=operation=>readWithSignal(operation,signal);
-  cancelled(signal);await checkRoot(root,libraryId,tools,signal);
+  // Only individual startup reads may expire. A commit and any verification
+  // of an actual write must settle before releasing the play lock.
+  const read=pullOnly && launchRead ? launchRead : operation=>readWithSignal(operation,signal);
+  const verifyRoot=()=>read(()=>checkRoot(root,libraryId,tools,signal));
+  cancelled(signal);await verifyRoot();
   let current=await read(()=>local.loadSaveSync(libraryId,gameId)),dir=await read(()=>directory(root,gameId));
   const finish=async({verifyOnly=false,preflightSignal}={})=>{
     // Persisted intent makes an uncertain close retry the SAME snapshot only.
     const record=current.state.pending,text=JSON.stringify(record),name=record.revision+'.json';
-    const wait=operation=>readWithSignal(operation,preflightSignal);
+    const wait=verifyOnly ? read : operation=>readWithSignal(operation,preflightSignal);
     if(!verifyOnly){
       if(await wait(()=>root.queryPermission({mode:'readwrite'}))!=='granted')throw Error('セーブを共有する保存許可が必要です。設定の「今すぐセーブを同期」を押してください。');
       await checkRoot(root,libraryId,tools,preflightSignal);
@@ -58,7 +61,7 @@ export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnl
     }
     if(verifyOnly){
       if(existing!==text)throw Error('前回のセーブ共有を確認できていません。設定から同期を再試行してください。');
-      await checkRoot(root,libraryId,tools,preflightSignal);
+      await verifyRoot();
       cancelled(preflightSignal);
     }else{
       cancelled(preflightSignal);
@@ -80,11 +83,11 @@ export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnl
       }
     }
     await local.commitSaveSync(libraryId,gameId,current,{schema:1,base:saveText(record.data),clock:record.clock,pending:null});
-    current=await local.loadSaveSync(libraryId,gameId);
+    current=verifyOnly ? await read(()=>local.loadSaveSync(libraryId,gameId)) : await local.loadSaveSync(libraryId,gameId);
   };
   if(current.state.pending)await finish({verifyOnly:pullOnly,preflightSignal:signal});
   cancelled(signal);
-  const records=await readRecords(dir,libraryId,gameId,local,signal),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
+  const records=await readRecords(dir,libraryId,gameId,local,signal,read),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
   // A choice describes both sides. Another tab or a save import can change
   // local progress while the conflict panel remains open. Canonicalize keys so
   // equivalent local saves do not produce a spurious stale-choice warning.
@@ -105,7 +108,7 @@ export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnl
   if(resolution){
     if(resolution.revision!=='local'){const selected=heads.find(r=>r.revision===resolution.revision);if(!selected)throw Error('選択したセーブが変わりました。');chosen=selected.data;}
   }else if(remote&&(!dirty||dataText===saveText(remote.data))){
-    cancelled(signal);await checkRoot(root,libraryId,tools,signal);
+    cancelled(signal);await verifyRoot();
     cancelled(signal);
     await local.commitSaveSync(libraryId,gameId,current,{schema:1,base:saveText(remote.data),clock,pending:null},remote.data);
     return {state:dataText===saveText(remote.data)?'unchanged':'downloaded'};
