@@ -66,11 +66,31 @@ try {
   await expect(page.locator('#setFavoriteFolder')).toContainText('教室作品');
 
   await page.locator('#editPlaying').click();
+  await page.locator('#editNoSave').check();
   await page.locator('#editEnvironment').fill('HTML');
   await page.locator('#editAuthor').fill('テスト作者');
   await page.locator('#editGroup').fill('A教室');
   await page.locator('#saveGameSettings').click();
   await expect(page.locator('#playerCredits')).toContainText('テスト作者');
+  await page.evaluate(async()=>{
+    window.savedGameId=activePlay.game.id;
+    await localState.writeLocalSave(localLibrary,savedGameId,{level:'kept'});
+    window.noSaveReads=0;
+    for(const [obj,key] of [[localState,'loadLocalSave'],[sharedSaves,'syncSave']]){
+      const original=obj[key];obj[key]=(...args)=>{window.noSaveReads++;return original(...args);};
+    }
+  });
+  await page.locator('#reloadPlaying').click();
+  await page.waitForFunction(()=>!busy&&!gameLoading&&activePlay?.game.noSave&&!!stopGame);
+  await expect(page.locator('#restartOptions')).toBeHidden();
+  await expect(page.locator('#saveTools')).toBeHidden();
+  assert.equal(await page.evaluate(()=>window.noSaveReads),0);
+  await page.evaluate(()=>{receiveSave(activePlay,{level:'ignore'});stopGame.waitForSaveMessages=()=>{throw Error('unexpected checkpoint');};});
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,savedGameId)),{level:'kept'});
+  await gameLink.click();
+  await expect(game.locator('h1')).toHaveText('Game');
   await page.locator('#playAttachments').click();
   await page.locator('#attachmentFiles').setInputFiles({name:'Handout.pdf',mimeType:'application/pdf',buffer:examplePDF()});
   await page.locator('#addAttachments').click();

@@ -117,6 +117,7 @@ export function parseGameSettings(text, path = '') {
       typeof data.title !== 'string' || !data.title.trim() || data.title.length > 120 ||
       !Array.isArray(data.tags) || data.tags.length > 32 || data.tags.some(t => typeof t !== 'string' || t.length > 32) ||
       typeof data.developmentEnvironment !== 'string' || data.developmentEnvironment.length > 120 ||
+      (data.noSave !== undefined && typeof data.noSave !== 'boolean') ||
       (data.description !== undefined && (typeof data.description !== 'string' || data.description.length > 2000)) ||
       (data.instructions !== undefined && (typeof data.instructions !== 'string' || data.instructions.length > 4000)) ||
       ['author','group'].some(key => data[key] !== undefined &&
@@ -176,6 +177,7 @@ export async function saveGameSettings(root, game, values, options={}) {
     tags: tagsFrom(values.tags.join(',')), developmentEnvironment: values.developmentEnvironment.trim(),
     description: values.description ?? current.data?.description ?? '', instructions: values.instructions ?? current.data?.instructions ?? '',
     thumbnail: values.thumbnail, savedWithVersion: LAUNCHER_VERSION, updatedAt: new Date().toISOString() };
+  if(typeof values.noSave==='boolean')next.noSave=values.noSave;
   if (typeof next.description !== 'string' || next.description.length > 2000 || typeof next.instructions !== 'string' || next.instructions.length > 4000) throw new Error('概要は2000文字、操作方法は4000文字以内で入力してください。');
   next.description=next.description.trim();next.instructions=next.instructions.trim();
   if (!next.title || next.title.length > 120 || next.developmentEnvironment.length > 120 ||
@@ -359,6 +361,7 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
     if(replacement.contentGameId&&replacement.contentGameId!==id)settingsError='ゲーム本体と作品情報のIDが一致しません。';
     return { id, settingsText: settings.text, provisionalId:settings.unreadable === true, settingsError, path, kind, handle, folder, entry, title: typeof saved?.title === 'string' && saved.title.trim() ? saved.title.slice(0, 120) : title,
       tags: Array.isArray(saved?.tags) ? tagsFrom(saved.tags.filter(t => typeof t === 'string').join(',')) : [],
+      noSave: settings.data?.noSave===true,
       developmentEnvironment: settings.data?.developmentEnvironment || (kind === 'pyxapp' ? 'Pyxel' : ''),
       description: typeof saved?.description === 'string' ? saved.description.slice(0,2000) : '',
       instructions: typeof saved?.instructions === 'string' ? saved.instructions.slice(0,4000) : '',

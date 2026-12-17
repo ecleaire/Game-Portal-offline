@@ -225,14 +225,14 @@ const cardCache=new Map();
 function resetCards(){renderReadAbort?.abort();for(const url of imageURLs)URL.revokeObjectURL(url);imageURLs=[];cardCache.clear();renderLimit=cardBatch;}
 let editBaseline = '';
 function editValues() {
-  return JSON.stringify([...['editTitle','editEnvironment','editTags','editDescription','editInstructions','cropZoom','cropX','cropY'].map(id=>$('#'+id).value),$('#clearImage').checked,$('#enableCrop').checked,[...$('#editImage').files].map(f=>[f.name,f.size,f.lastModified]),$('#newTag').value,informationImageRevision,$('#editAuthor').value,$('#editGroup').value]);
+  return JSON.stringify([...['editTitle','editEnvironment','editTags','editDescription','editInstructions','cropZoom','cropX','cropY'].map(id=>$('#'+id).value),$('#clearImage').checked,$('#enableCrop').checked,[...$('#editImage').files].map(f=>[f.name,f.size,f.lastModified]),$('#newTag').value,informationImageRevision,$('#editAuthor').value,$('#editGroup').value,$('#editNoSave').checked]);
 }
 function hasEditChanges(){return $('#edit').open && editValues()!==editBaseline;}
 function updateEditDirty(){
   $('#editDirty').hidden=!hasEditChanges();
   $('#editSaveState').textContent=editing&&pendingSettings(editing.path)?'結果未確認：再保存せず「保存結果を確認」してください':editing?.settingsError?'確認が必要：作品情報を読み取れません':hasEditChanges()?'未保存：保存ボタンで確定します':editing?.settingsText?'保存済み':'変更なし：保存すると作品情報ファイルへ反映します';
   const current=JSON.parse(editValues()),before=JSON.parse(editBaseline||'[]');
-  for(const [name,indexes] of Object.entries({Basic:[0,1,2,11,13,14],Description:[3,4],Image:[5,6,7,8,9,10,12]})){
+  for(const [name,indexes] of Object.entries({Basic:[0,1,2,11,13,14,15],Description:[3,4],Image:[5,6,7,8,9,10,12]})){
     const dirty=!!editBaseline&&indexes.some(i=>JSON.stringify(current[i])!==JSON.stringify(before[i]));
     const tab=$('#tab'+name);tab.dataset.dirty=String(dirty);tab.setAttribute('aria-description',dirty?'未保存の変更があります':'');
   }
@@ -562,7 +562,7 @@ async function refresh({signal,restarting,onProgress}={}) {
 }
 const HOME_IDLE_MS=180000;
 const sharedSaveIssues=new Map();
-const canShareSave=game=>!game.settingsError&&game.kind!=='exe'&&game.kind!=='pyxapp';
+const canShareSave=game=>!game.noSave&&!game.settingsError&&game.kind!=='exe'&&game.kind!=='pyxapp';
 function reconcileSharedSaveIssues(){
   if(!sharedSaveIssues.size)return;
   const eligible=new Map(games.filter(canShareSave).map(game=>[game.id,game]));
@@ -1500,6 +1500,8 @@ function editGame(game) {
   $('#newTag').value='';$('#newTagStatus').textContent='';
   showGameFormat($('#editHeading'),game);
   editing = game; $('#editEnvironment').value = game.developmentEnvironment; $('#editSettingsPath').textContent = game.path + '.gameportal.json'; $('#editTitle').value = game.title; $('#editTags').value = game.tags.join(', '); $('#editImage').value = ''; $('#clearImage').checked = false; renderTagChoices(); $('#edit').showModal();
+  $('#editNoSave').checked=game.noSave===true;
+  $('#noSaveField').hidden=game.kind==='exe'||game.kind==='pyxapp';
   $('#editAuthor').value=game.author || '';$('#editGroup').value=game.group || '';
   $('#editDescription').value=game.description || '';$('#editInstructions').value=game.instructions || '';
   updateFormCounters();
@@ -1534,7 +1536,7 @@ function updatePlayerInfo(){
   const native=openedGame.kind==='exe',mac=/Mac/i.test(navigator.platform);
   $('#nativeLaunch').hidden=!native;$('#nativeLaunch').disabled=busy||mac||!nativeBridge||!!openedGame.settingsError||syncPaused;
   $('#nativeReason').hidden=!native||(!mac&&!!nativeBridge);$('#nativeReason').textContent=mac?'Windows用のEXEゲームはMacでは動きません。HTML・ZIPなどのWeb版を使ってください。':nativeBridge?'':'EXEを使うときは、同じフォルダーのGAME-PORTAL-WINDOWS.exeを開いてください。メイン画面はこのHTMLのままです。';
-  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
+  $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay||!!openedGame.noSave;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
   showGameFormat($('#playerEnvironment'),openedGame);
   $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
@@ -1667,7 +1669,7 @@ function finishPlaying(session){
   catch{recoveryStatus='終了記録を更新できません';}
 }
 function receiveSave(session, data) {
-  if (activePlay !== session || session.temporary || !localState.validSave(data)) return;
+  if (activePlay !== session || session.supportsSave===false || session.temporary || !localState.validSave(data)) return;
   session.latest = data;showLocalSave('pending','未保存：このPCへの保存待ちです。');
   pendingSave = { libraryId: session.libraryId, id: session.game.id, data }; clearTimeout(saveTimer);
   if (document.hidden) void flushSave();
@@ -1954,7 +1956,7 @@ async function loadGame(game,task) {
     const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
     if(htmlBytes && !htmlBytes.some(byte=>byte>32)) throw new Error('ゲームのHTMLが空です。ファイルを確認してください。');
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
-    const supportsSave=session.supportsSave=game.kind!=='pyxapp'&&!embedded;
+    const supportsSave=session.supportsSave=!game.noSave&&game.kind!=='pyxapp'&&!embedded;
     $('#saveTools').hidden=!supportsSave||session.temporary;
     if(supportsSave&&!session.temporary&&previousSession(session)){
       recoveryStatus='前回の終了を確認できません';
@@ -2002,7 +2004,7 @@ async function loadGame(game,task) {
           finally{task.zipProgress='';loadingStage(task,'ZIPを展開中',false);}
         },
         async signal=>{
-          if(session.temporary)return undefined;
+          if(!supportsSave||session.temporary)return undefined;
           loadingStage(task,'セーブを確認中');
           const launchRead=operation=>readLaunchPart(signal,operation);
           const shared=root.nativeReadOnly?{state:'local'}:await sharedSaves.syncSave(root,session.libraryId,game.id,library,localState,{pullOnly:true,signal,launchRead});
@@ -2781,7 +2783,7 @@ $('#clearImage').onchange=()=>{
 };
 $('#editForm').noValidate=true;
 $('#editForm').onsubmit = event => { event.preventDefault();if(busy)return;addEnvironmentTag();if($('#newTag').value.trim()&&!addCustomTag()){selectEditTab('Basic');return;}updateFormCounters();if(imageProcessing||imageError){selectEditTab('Image');status(imageError||'画像の読み込み完了をお待ちください。');return;}if(editing&&pendingSettings(editing.path)){status('再保存せず、先に保存結果を確認してください。');return;}const invalid=[...event.target.elements].find(e=>e.willValidate&&!e.validity.valid);if(invalid){const panel=invalid.closest('[role=tabpanel]');if(panel)selectEditTab(panel.id.replace('panel',''));event.target.reportValidity();return;}
-  const values={title:$('#editTitle').value.trim()||editing.path.split('/').pop().replace(/\.[^.]+$/,'').trim().slice(0,120)||editing.title,tags:library.tagsFrom($('#editTags').value),developmentEnvironment:$('#editEnvironment').value,description:$('#editDescription').value,instructions:$('#editInstructions').value,author:$('#editAuthor').value,group:$('#editGroup').value},imageFile=$('#editImage').files[0],clear=$('#clearImage').checked,adjustment={enabled:$('#enableCrop').checked,zoom:$('#cropZoom').value,x:$('#cropX').value,y:$('#cropY').value};writeAction(async () => {
+  const values={title:$('#editTitle').value.trim()||editing.path.split('/').pop().replace(/\.[^.]+$/,'').trim().slice(0,120)||editing.title,tags:library.tagsFrom($('#editTags').value),developmentEnvironment:$('#editEnvironment').value,description:$('#editDescription').value,instructions:$('#editInstructions').value,author:$('#editAuthor').value,group:$('#editGroup').value,noSave:$('#editNoSave').checked},imageFile=$('#editImage').files[0],clear=$('#clearImage').checked,adjustment={enabled:$('#enableCrop').checked,zoom:$('#cropZoom').value,x:$('#cropX').value,y:$('#cropY').value};writeAction(async () => {
   if (!editingEnabled) throw new Error('設定で追加・編集を有効にしてください。');
   let image = clear ? null : importedInformationThumbnail===undefined?editing.thumbnail:importedInformationThumbnail;
   const file = imageFile;
