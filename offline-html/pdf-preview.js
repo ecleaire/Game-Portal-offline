@@ -4,38 +4,89 @@ function pdfFrame(nonce) {
   const pageLabel = document.querySelector('#page');
   const previous = document.querySelector('#back');
   const next = document.querySelector('#forward');
-  const canvas = document.querySelector('canvas');
+  const pages = document.querySelector('main');
+  const nearby = new Set();
   let busy = false;
 
-  async function showPage() {
-    if (!pdf || busy) return;
-    busy = true;
-    previous.disabled = next.disabled = true;
+  async function render(sheet) {
+    let page;
     try {
-      const page = await pdf.getPage(pageNumber);
+      page = await pdf.getPage(Number(sheet.dataset.number));
       const bounds = page.getViewport({scale:1});
       const scale = Math.min(2, 1750 / Math.max(bounds.width, bounds.height));
       const viewport = page.getViewport({scale});
+      const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.ceil(viewport.width));
       canvas.height = Math.max(1, Math.ceil(viewport.height));
-      // Embedded previews can be below a scrolled dialog's viewport. Rendering
-      // without animation frames lets those previews finish before scrolling.
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
-      pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
-      page.cleanup();
-      return true;
-    } catch {
-      pageLabel.textContent = 'ページを表示できません。ダウンロードして開いてください。';
-      return false;
+      sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
+      if (nearby.has(sheet)) sheet.replaceChildren(canvas);
     } finally {
-      busy = false;
-      previous.disabled = pageNumber <= 1;
-      next.disabled = pageNumber >= pdf.numPages;
+      page?.cleanup();
     }
   }
 
-  previous.onclick = () => { if (!busy && pageNumber > 1) { pageNumber--; void showPage(); } };
-  next.onclick = () => { if (!busy && pageNumber < pdf.numPages) { pageNumber++; void showPage(); } };
+  async function fill() {
+    if (busy) return;
+    busy = true;
+    try {
+      while (true) {
+        const sheet = [...nearby].filter(el=>!el.firstChild)
+          .sort((a,b)=>Math.abs(a.dataset.number-pageNumber)-Math.abs(b.dataset.number-pageNumber))[0];
+        if (!sheet) break;
+        try { await render(sheet); }
+        catch { sheet.textContent = 'このページを表示できません。'; }
+      }
+    } finally { busy = false; }
+  }
+
+  function update() {
+    const point = pages.scrollTop + 2;
+    let lo = 0, hi = pages.children.length;
+    while (lo + 1 < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (pages.children[mid].offsetTop <= point) lo = mid;
+      else hi = mid;
+    }
+    pageNumber = lo + 1;
+    pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
+    previous.disabled = pageNumber === 1;
+    next.disabled = pageNumber === pdf.numPages;
+  }
+
+  async function startPages() {
+    const first = document.createElement('section');
+    first.dataset.number = '1';
+    pages.append(first);
+    nearby.add(first);
+    await render(first);
+    const observer = new IntersectionObserver(entries=>{
+      for (const {target,isIntersecting} of entries) {
+        if (isIntersecting) nearby.add(target);
+        else {
+          nearby.delete(target);
+          target.replaceChildren();
+        }
+      }
+      update();
+      void fill();
+    }, {root:pages, rootMargin:'400px 0px'});
+    observer.observe(first);
+    const fragment = document.createDocumentFragment();
+    for (let i=2; i<=pdf.numPages; i++) {
+      const sheet = first.cloneNode(false);
+      sheet.dataset.number = String(i);
+      fragment.append(sheet);
+      observer.observe(sheet);
+    }
+    pages.append(fragment);
+    pages.onscroll = update;
+    previous.onclick = () => { pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
+    next.onclick = () => { pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
+    window.onresize = () => { pages.scrollTop = pages.children[pageNumber-1].offsetTop; update(); };
+    update();
+  }
+
   addEventListener('message', async function loadPDF(event) {
     if (event.source !== parent || event.data?.type !== 'show-pdf') return;
     removeEventListener('message', loadPDF);
@@ -58,7 +109,7 @@ function pdfFrame(nonce) {
         useSystemFonts:true, maxImageSize:16000000,
       }).promise;
       pageLabel.textContent = 'PDFを描画しています…';
-      if (!await showPage()) throw new Error('PDF rendering failed');
+      await startPages();
       parent.postMessage({type:'pdf-frame-rendered',nonce}, '*');
     } catch {
       pageLabel.textContent = 'この環境またはPDFでは表示できません。ダウンロードして開いてください。';
@@ -105,8 +156,8 @@ export async function showPDFInFrame(frame, blob, signal) {
   });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
-    '<style>body{margin:0;background:#e7eef1;color:#172029;font:14px system-ui}nav{position:sticky;top:0;display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}canvas{display:block;max-width:100%;height:auto;margin:auto}</style>' +
-    '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><canvas></canvas>' +
+    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;flex:1;overflow:auto;overscroll-behavior:contain}section{background:white;margin:0 auto 10px;max-width:1750px}section:last-child{min-height:100%}canvas{display:block;width:100%}</style>' +
+    '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><main tabindex="0" aria-label="PDF資料"></main>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
   return rendered;
 }

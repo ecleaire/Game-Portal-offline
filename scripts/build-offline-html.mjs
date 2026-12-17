@@ -51,7 +51,7 @@ const script = [
   wrap('searchTools', await source('offline-html/search.js'), 'searchGames,searchGamesAsync'),
   wrap('localState', await source('offline-html/local-state.js'), 'autoCover,cacheHandle,forgetHandle,loadSettingsReceipts,trackSettingsReceipt,loadLocalSave,writeLocalSave,importLocalSave,acquirePlaySession,validSave,validSaveBackups,loadSaveBackups,backupLocalSave,restoreLocalSaveBackup,saveDeviceId,loadSaveSync,commitSaveSync,loadGameViews,updateGameView,readBackupPreference,saveBackupPreference'),
   wrap('sharedSaves', (await source('offline-html/shared-saves.js')).replace("import {readWithSignal} from './read-task.js';",'const {readWithSignal}=readTasks;'), 'syncSave,saveText,saveHeads,validSnapshot,validClock'),
-  wrap('attachmentTools', await source('offline-html/attachments.js'), 'validateAttachments,listAttachments,addAttachments,readAttachment,removeAttachment,listAttachmentTrash,restoreAttachment'),
+  wrap('attachmentTools', await source('offline-html/attachments.js'), 'validateAttachments,listAttachments,moveMaterial,addAttachments,readAttachment,removeAttachment,listAttachmentTrash,restoreAttachment'),
   wrap('pdfPreview', await source('offline-html/pdf-preview.js'), 'showPDFInFrame'),
   wrap('libraryBackup', (await source('offline-html/library-backup.js')).replace("import {readWithSignal} from './read-task.js';",'const {readWithSignal}=readTasks;'), 'backupLibrary,sameFileContents'),
   wrap('usageTools', await source('offline-html/usage.js'), 'measureLibraryUsage'),

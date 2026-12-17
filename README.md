@@ -1,6 +1,6 @@
 # GAME PORTAL
 
-バージョン：**0.27.97**
+バージョン：**0.27.98**
 
 ゲーム一覧の「📄 資料」で、ゲームを起動せずに画像やPDFを確認できます。
 
@@ -29,11 +29,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.97のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.97.zip)**
+**[v0.27.98のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.98.zip)**
 
-展開すると **`Game-Portal-offline-0.27.97`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.98`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.97`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.98`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -91,7 +91,7 @@ HTML・WebゲームのZIP・展開済みフォルダー・Pyxelの`.pyxapp`に�
 
 保存データを使わずに試すときは、対応するゲームの上部で **セーブなしで最初から** を選びます。試遊中は **保存済みの進行に戻る** で通常のプレイに戻れます。Windows EXEの作品は画面上部の **ゲームを起動** から別ウィンドウで開きます。
 
-アプリ版ではランチャー側に **プレイ画面へ**と **ゲーム一覧へ**を表示します。ゲーム用ウィンドウを閉じても、セーブを確認してから一覧へ戻ります。編集などの操作画面が開いている場合は、その操作を保存・完了してから戻ってください。
+アプリ版ではランチャー側に **プレイ画面に戻る**と **ゲームを終了して一覧へ**を表示します。ゲーム用ウィンドウを閉じても、セーブを確認してから一覧へ戻ります。編集などの操作画面が開いている場合は、その操作を保存・完了してから戻ってください。
 
 ## NASで共有する
 
@@ -173,7 +173,7 @@ GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LIC
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.97 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.98 の EXE は未署名です。
 
 ## Privacy policy
 

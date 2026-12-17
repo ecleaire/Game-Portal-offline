@@ -6,7 +6,7 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
  const connect=async()=>{
    if(page.url().endsWith('/player'))await page.addStyleTag({content:'.card .favorite-button{display:block!important}'});
 await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});window.showDirectoryPicker=async()=>fixtureRoot;});await page.locator('#settingsButton').click();await page.locator('#chooseFolder').click();await page.waitForFunction(()=>!busy);};
- await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(async()=>{const root=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});await library.ensureLibraryId(root);for(const name of ['Alpha','Beta'])await library.writeFile(root,name+'.html','<h1>'+name+'</h1><button onclick="localStorage.score=42">Save</button>');});await connect();
+ await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(async()=>{const root=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});await library.ensureLibraryId(root);for(const name of ['Alpha','Beta'])await library.writeFile(root,name+'.html','<h1>'+name+'</h1><button onclick="localStorage.score=42">Save</button><div id="status"><progress id="status-progress" style="display:block"></progress><div id="status-notice"></div></div><script>addEventListener("load",()=>setTimeout(()=>document.querySelector("progress").remove(),120))</script>');});await connect();
  // Exercise the player on an existing library, without giving it creator privileges.
  const playerPage=await context.newPage();
  await playerPage.addInitScript(()=>{
@@ -65,9 +65,19 @@ await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.g
      window.addEventListener('keydown',event=>commands.push(event.code));
     });
     await expect(playerPage.locator('#playReactions button')).toHaveCount(5);
+    const sizes=await playerPage.evaluate(()=>['#fullscreen','#playReactions button'].map(sel=>getComputedStyle(document.querySelector(sel)).fontSize));
+    assert.equal(sizes[0],sizes[1]);
     const cheer=playerPage.locator('#playReactions [data-key=support]');
     await cheer.click();await cheer.click();
     await expect(cheer.locator('strong')).toHaveText('2');
+    const reactionKey=await playerPage.evaluate(()=>reactionPrefix(localLibrary)+openedGame.id);
+    await cheer.focus();
+    await page.evaluate(key=>{window.previousVote=localStorage.getItem(key);localStorage.removeItem(key);},reactionKey);
+    await expect(cheer.locator('strong')).toHaveText('0');
+    await page.evaluate(key=>localStorage.setItem(key,previousVote),reactionKey);
+    await expect(cheer.locator('strong')).toHaveText('2');
+    await expect(cheer).toBeFocused();
+    await playerPage.locator('#frame').focus();
     await expect(playerPage.locator('#frame')).toBeFocused();
     await expect(playerPage.locator('#reactions')).toBeHidden();
     for(const [button,dialog,close] of [

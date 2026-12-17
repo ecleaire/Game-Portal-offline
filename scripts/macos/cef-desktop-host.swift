@@ -40,6 +40,7 @@ final class PortalDesktop: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var contextReady = false, browserOpening = false
     var hasBundledFramework: Bool { FileManager.default.fileExists(atPath: Bundle.main.bundleURL.appendingPathComponent("Contents/Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework").path) }
     var pendingWrites = 0
+    weak var playingTitle: NSTextField?
     var playerWindow: NSWindow?, playerClosePending = false, playerReturnPending = false, playerFullscreenExiting = false
     var playerCloseGeneration = 0, playerWindowGeneration = 0
     var activeWindow: NSWindow { return playerWindow ?? window }
@@ -232,16 +233,34 @@ final class PortalDesktop: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 let game = NSWindow(contentRect: content.bounds, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
                 game.isReleasedWhenClosed = false; game.minSize = NSSize(width: 640, height: 480); game.delegate = self; game.center()
                 let placeholder = NSView(frame: content.bounds)
-                let label = NSTextField(labelWithString: "ゲームを別ウィンドウで表示しています。")
-                label.font = NSFont.systemFont(ofSize: 16)
-                let focus = NSButton(title: "プレイ画面へ", target: self, action: #selector(focusPlayerWindow))
-                let back = NSButton(title: "ゲーム一覧へ", target: self, action: #selector(returnToLibrary))
-                let stack = NSStackView(views: [label, focus, back]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 16
-                stack.frame = NSRect(x: 32, y: max(32, content.bounds.height - 180), width: max(200, content.bounds.width - 64), height: 148); stack.autoresizingMask = [.width, .minYMargin]; placeholder.addSubview(stack)
+                let heading = NSTextField(labelWithString: "")
+                playingTitle = heading
+                heading.font = .boldSystemFont(ofSize: 28)
+                heading.alignment = .center
+                heading.lineBreakMode = .byTruncatingTail
+                heading.maximumNumberOfLines = 1
+                let label = NSTextField(labelWithString: "ゲームは別のウィンドウで開いています")
+                label.font = .systemFont(ofSize: 18)
+                let focus = NSButton(title: "▶  プレイ画面に戻る", target: self, action: #selector(focusPlayerWindow))
+                let back = NSButton(title: "←  ゲームを終了して一覧へ", target: self, action: #selector(returnToLibrary))
+                for button in [focus,back] {
+                    button.bezelStyle = .regularSquare
+                    button.font = .boldSystemFont(ofSize: 22)
+                    button.widthAnchor.constraint(equalToConstant: 440).isActive = true
+                    button.heightAnchor.constraint(equalToConstant: 72).isActive = true
+                }
+                let stack = NSStackView(views: [heading, label, focus, back])
+                stack.orientation = .vertical; stack.alignment = .centerX; stack.spacing = 16
+                stack.translatesAutoresizingMaskIntoConstraints = false
+                placeholder.addSubview(stack)
+                NSLayoutConstraint.activate([heading.widthAnchor.constraint(equalToConstant: 440),
+                    stack.centerXAnchor.constraint(equalTo: placeholder.centerXAnchor),
+                    stack.centerYAnchor.constraint(equalTo: placeholder.centerYAnchor)])
                 playerWindow = game; playerWindowGeneration += 1; window.contentView = placeholder; game.contentView = content
                 game.makeKeyAndOrderFront(nil); game.makeFirstResponder(content); portal_cef_resize(); portal_cef_focus()
             }
             playerWindow?.title = "GAME PORTAL — " + String(title.filter { !$0.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) }.prefix(160))
+            playingTitle?.stringValue = title.isEmpty ? "プレイ中" : String(title.prefix(160))
         } else if let game = playerWindow {
             if game.styleMask.contains(.fullScreen) {
                 playerReturnPending = true

@@ -122,7 +122,42 @@ async function listFolder(folder, signal, withVersion = false) {
 
 export async function listAttachments(root, gameId, signal, withVersion = false) {
   signal?.throwIfAborted();
-  return listFolder(await attachmentFolder(root, gameId), signal, withVersion);
+  const folder = await attachmentFolder(root, gameId);
+  const files = await listFolder(folder, signal, withVersion);
+  if (!files.length) return files;
+  const order = await readOrder(folder);
+  signal?.throwIfAborted();
+  // Stable fallback keeps the original image-then-PDF order for old libraries.
+  const rank = file => order.get(file.key.slice(0,32)) ?? (order.size + ['image','pdf','project'].indexOf(file.kind));
+  return files.sort((a,b)=>rank(a)-rank(b));
+}
+
+async function readOrder(folder) {
+  const file = await getCurrentFile(folder, 'order.json');
+  if (file && file.size <= 2048) {
+    try {
+      const data = JSON.parse(await file.text());
+      if (data?.schema === 1 && Array.isArray(data.ids) && data.ids.length <= 20 &&
+          data.ids.every(id=>typeof id==='string' && /^[a-f0-9]{32}$/.test(id)))
+        return new Map(data.ids.map((id,i)=>[id,i]));
+    } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
+  }
+  return new Map();
+}
+
+export async function moveMaterial(root, gameId, expected, index, direction, writeFile) {
+  const folder = await attachmentFolder(root,gameId);
+  const keys = async () => (await listAttachments(root,gameId)).filter(f=>f.kind!=='project').map(f=>f.key);
+  const current = await keys();
+  const dest = index + direction;
+  if (!folder || Math.abs(direction)!==1 || !current[index] || !current[dest] ||
+      expected.length!==current.length || current.some((key,i)=>key!==expected[i]))
+    throw new Error('資料が変更されています。資料一覧を開き直してください。');
+  [current[index],current[dest]]=[current[dest],current[index]];
+  const ids = current.map(key=>key.slice(0,32));
+  await writeFile(folder,'order.json',JSON.stringify({schema:1,ids}));
+  if (JSON.stringify(await keys())!==JSON.stringify(current))
+    throw new Error('資料の順番を確認できませんでした。資料一覧を開き直してください。');
 }
 
 export async function addAttachments(root, gameId, files, writeFile) {

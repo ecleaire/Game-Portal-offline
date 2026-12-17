@@ -7,10 +7,11 @@ function examplePDF() {
   const commands = '0 0.5 1 rg 20 20 160 160 re f';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R >>',
     '<< /Length ' + commands.length + ' >>\nstream\n' + commands + '\nendstream',
   ];
+  objects.push(objects[2].replace('200 200','200 80'));
   let body = '%PDF-1.7\n';
   const offsets = [0];
   objects.forEach((object,i) => {
@@ -94,10 +95,10 @@ try {
   await page.locator('#playAttachments').click();
   await page.locator('#attachmentFiles').setInputFiles({name:'Handout.pdf',mimeType:'application/pdf',buffer:examplePDF()});
   await page.locator('#addAttachments').click();
-  await expect(page.frameLocator('#guidePdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
+  await expect(page.frameLocator('#guidePdf').locator('#page')).toHaveText('1 / 2',{timeout:20000});
   await page.getByRole('button',{name:'Handout.pdfをPDF表示'}).click();
-  await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
-  assert.deepEqual(await page.frameLocator('#attachmentPdf').locator('canvas').evaluate(canvas=>{
+  await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 2',{timeout:20000});
+  assert.deepEqual(await page.frameLocator('#attachmentPdf').locator('canvas').first().evaluate(canvas=>{
     return [...canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data];
   }),[0,128,255,255]);
   // A failed PDF must release its iframe and keep the download action usable.
@@ -110,16 +111,26 @@ try {
   await expect(page.locator('#attachmentPdf')).toBeHidden();
   await expect(page.getByRole('button',{name:'Broken.pdfをダウンロード'})).toBeEnabled();
   await page.getByRole('button',{name:'Handout.pdfをPDF表示'}).click();
-  await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
+  await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 2',{timeout:20000});
   await page.locator('#attachments [data-close]').click();
 
   const guide=page.locator('#guideSelect');
   await guide.selectOption({index:await guide.locator('option').evaluateAll(items=>items.findIndex(o=>o.textContent.includes('Handout.pdf')))});
   const guidePage=page.frameLocator('#guidePdf').locator('#page');
-  await expect(guidePage).toHaveText('1 / 1',{timeout:20000});
+  await expect(guidePage).toHaveText('1 / 2',{timeout:20000});
+  const viewer=page.frameLocator('#guidePdf');
+  const scrollToSecond=async()=>{
+    await viewer.locator('main').evaluate(el=>el.scrollTop=el.children[1].offsetTop);
+    await expect(guidePage).toHaveText('2 / 2');
+    await expect(viewer.locator('section').nth(1).locator('canvas')).toBeVisible();
+    await viewer.locator('#back').click();
+    await expect(guidePage).toHaveText('1 / 2');
+  };
+  await scrollToSecond();
   const pdfHandle=await guidePage.elementHandle();
   await page.locator('#guideFullscreen').click();
   await expect(page.locator('#guideFullscreen')).toHaveText('全画面解除');
+  await scrollToSecond();
   await page.locator('#guideFullscreen').click();
   await expect(page.locator('#guideFullscreen')).toHaveText('全画面表示');
   assert.ok(await pdfHandle.evaluate(node=>node.isConnected));

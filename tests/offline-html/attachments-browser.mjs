@@ -127,6 +127,11 @@ try{
   await dialog.locator('[data-close]').click();
   await creator.locator('#editAttachments').click();
   await expect(dialog.getByText('別紙.pdf')).toBeVisible();
+  await dialog.getByRole('button',{name:'説明.pdfを上へ'}).click();
+  await expect(dialog.locator('#attachmentStatus')).toContainText('表示順を保存');
+  await dialog.locator('[data-close]').click();
+  await creator.locator('#editAttachments').click();
+  await expect(dialog.locator('.attachment-row span').nth(1)).toHaveText('説明.pdf');
   // Expire only the post-delete display read. A late response cannot undo the result.
   await creator.evaluate(()=>{
     const list=attachmentTools.listAttachments;
@@ -180,7 +185,7 @@ try{
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
   await expect(player.locator('.game-format')).toHaveCount(0);
   await expect(player.locator('#guideImage')).toBeVisible();
-  await expect(player.locator('#guideSelect option')).toHaveText([/画像 1$/,/画像 2$/,/PDF 1$/]);
+  await expect(player.locator('#guideSelect option')).toHaveText([/画像 1$/,/PDF 1$/,/画像 2$/]);
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 1');
   await expect(player.locator('#updatePlayingReason')).toBeEmpty();
   await expect(player.locator('#playSaveStatus')).toBeHidden();
@@ -194,6 +199,10 @@ try{
   await expect(guideButton).toHaveText('全画面表示');
   await expect(player.locator('#guideImage')).toBeVisible();
   assert.ok((await box('#guideImage')).height>200);
+  const oldSize=player.viewportSize();
+  await player.setViewportSize({width:1900,height:1168});
+  await expect.poll(async()=> (await box('#playGuide')).height).toBeGreaterThan(890);
+  await player.setViewportSize(oldSize);
   const frameBox=await box('#frame');
   assert.ok((await box('#playGuide')).x>=frameBox.x+frameBox.width-1);
   await expect(player.locator('#guideClose')).toHaveCount(0);

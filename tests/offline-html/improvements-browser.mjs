@@ -81,7 +81,13 @@ try{
  await expect(page.locator('#captureZoom')).toHaveValue('100');
  await expect(page.locator('#captureX')).toHaveValue('0');
  await expect(page.locator('#captureY')).toHaveValue('0');
- await page.locator('#saveCapture').click();await expect(page.locator('#capture')).toBeHidden();await closeGame();
+ await page.evaluate(()=>{const save=library.saveGameSettings;library.saveGameSettings=async(...args)=>{
+   await new Promise(resolve=>window.resumeCapture=resolve);library.saveGameSettings=save;return library.saveGameSettings(...args);
+ };});
+ await page.locator('#saveCapture').click();
+ await page.waitForFunction(()=>!!window.resumeCapture);
+ await expect(page.locator('#captureZoom')).toBeDisabled();
+ await page.evaluate(()=>resumeCapture());await expect(page.locator('#capture')).toBeHidden();await closeGame();
  await page.locator('#refresh').click();await page.waitForFunction(()=>!busy);
  assert.equal(await page.locator('.card img').first().getAttribute('src'),shot);
 

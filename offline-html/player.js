@@ -306,9 +306,13 @@ function webBootstrap(nonce) {
         // Godot's document load precedes the asynchronous WebAssembly startup.
         const progress = document.querySelector('#status > progress#status-progress');
         const overlay = progress?.parentElement;
-        if (!overlay?.querySelector('#status-notice') || progress.style.display !== 'block') return ready();
+        const loading = () => progress.parentElement === overlay && overlay.isConnected &&
+          progress.style.display === 'block' && !progress.hidden && !overlay.hidden &&
+          getComputedStyle(overlay).display !== 'none' && getComputedStyle(progress).display !== 'none' &&
+          getComputedStyle(progress).visibility !== 'hidden';
+        if (!overlay?.querySelector('#status-notice') || !loading()) return ready();
         const observer = new MutationObserver(() => {
-          if (!overlay.isConnected || progress.style.display !== 'block') finish();
+          if (!loading()) finish();
         });
         function finish() {
           observer.disconnect();
@@ -317,7 +321,9 @@ function webBootstrap(nonce) {
         }
         const timer = setTimeout(finish, 90000);
         observer.observe(overlay.parentNode, {childList: true});
-        observer.observe(progress, {attributes: true, attributeFilter: ['style']});
+        const attributes = {attributes:true, attributeFilter:['style','class','hidden']};
+        observer.observe(overlay, {...attributes, childList:true});
+        observer.observe(progress, attributes);
       };
     };
     try {

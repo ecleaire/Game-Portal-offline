@@ -495,7 +495,7 @@ async function action(fn, reconnecting = false, prioritizePlay = false) {
   document.querySelectorAll('button:not([data-close]):not([data-keep-enabled]):not(#helpButton):not(#help button):not(#closePlayer):not(#reloadPlaying):not(#cancelUsage):not(#cancelInformation):not(#cancelGameInformation)').forEach(b => b.disabled = true);
   if(root?.nativeReadOnly||nativeReadAbort)for(const id of ['helpButton','settingsButton'])$('#'+id).disabled=false;
   nativeReadControls();
-  document.querySelectorAll('#post input,#updateContent input').forEach(input=>input.disabled=true);
+  document.querySelectorAll('#post input,#updateContent input,#capture input').forEach(input=>input.disabled=true);
   document.querySelectorAll('#edit input,#edit textarea,#enableEditing').forEach(input=>input.disabled=true);
   status('処理しています…');
   try {
@@ -503,7 +503,7 @@ async function action(fn, reconnecting = false, prioritizePlay = false) {
     const result=await fn();status(typeof result==='string'?result:'');
   }
   catch (e) { if(!reconnecting||!root)compatibilityFailure(e);pauseForLibraryIdentityChange(e);if(nativeBridge&&root?.nativeReadOnly&&transientFolderError(e))nativeRetry=true;queueFolderRecovery(e);if(remembered&&(['NotAllowedError','NotReadableError','NetworkError','InvalidStateError','TimeoutError'].includes(e.name)||['SETTINGS_SAVE_UNCONFIRMED','CONTENT_UPDATE_UNCONFIRMED'].includes(e.code)))$('#reconnect').hidden=false;reportError(e);if(e.code==='SETTINGS_SAVE_UNCONFIRMED'){if($('#player').open)$('#playerStatus').textContent=errorTools.describeError(e).display;openSaveVerification();}if(e.code==='CONTENT_UPDATE_UNCONFIRMED'){contentTarget={...contentTarget,contentPending:true};if($('#player').open)$('#playerStatus').textContent=errorTools.describeError(e).display;} }
-  finally { busy = false;document.body.setAttribute('aria-busy','false');document.body.classList.remove('working'); document.querySelectorAll('button').forEach(b => b.disabled = false);document.querySelectorAll('#post input,#updateContent input').forEach(input=>input.disabled=false);try{writeControls();}finally{if(actionCompletion===completion)actionCompletion=null;finishAction();} }
+  finally { busy = false;document.body.setAttribute('aria-busy','false');document.body.classList.remove('working'); document.querySelectorAll('button').forEach(b => b.disabled = false);document.querySelectorAll('#post input,#updateContent input,#capture input').forEach(input=>input.disabled=false);try{writeControls();}finally{if(actionCompletion===completion)actionCompletion=null;finishAction();} }
 }
 function writeAction(fn){
   if(busy||playerRequest)return;
@@ -1126,6 +1126,8 @@ function showReactionStrip(button,game,counts){
 }
 window.addEventListener('storage',event=>{
   if(!localLibrary||event.key&&!event.key.startsWith(reactionPrefix(localLibrary)))return;
+  if(openedGame && (!event.key||event.key===reactionPrefix(localLibrary)+openedGame.id))
+    showPlayReactions(openedGame);
   for(const {node,game} of cardCache.values()){
     if(!event.key||event.key===reactionPrefix(localLibrary)+game.id)
       showReactionStrip(node.querySelector('.react-open'),game);
@@ -1158,6 +1160,11 @@ function showPlayReactions(game){
     notice.textContent='リアクションを保存できません。端末の記録と空き容量を確認してください。';
   }
   try{read();}catch{row.replaceChildren();failed();return;}
+  if(row.dataset.reactionKey===key && row.children.length===reactionTypes.length){
+    for(const item of row.children)item.lastChild.textContent=String(view.counts[item.dataset.key]);
+    return;
+  }
+  row.dataset.reactionKey=key;
   row.replaceChildren(...reactionTypes.map(([type,label])=>{
     const button=document.createElement('button'),count=document.createElement('strong');
     button.type='button';button.className='secondary';button.dataset.key=type;
@@ -3184,7 +3191,7 @@ $('#saveCapture').onclick=()=>writeAction(async()=>{
   await library.saveGameSettings(root,game,{title:game.title,tags:game.tags,developmentEnvironment:game.developmentEnvironment,thumbnail:image},{kind:'capture'});
   $('#capture').close();capturedImage=null;const result=await savedResult('サムネイルを保存しました。');captured.session.game=games.find(g=>g.id===game.id&&g.path===game.path)||game;return result;
 });
-$('#capture').addEventListener('close',()=>{capturedImage=null;$('#capturePreview').removeAttribute('src');});
+$('#capture').addEventListener('close',()=>{if($('#capture').open)return;capturedImage=null;$('#capturePreview').removeAttribute('src');});
 
 // A guide has its own lifetime. Closing it must never cancel game reads.
 let guideList, guideRead, guideUrl;
@@ -3256,7 +3263,7 @@ async function startPlayGuide(game){
     files=await readLaunchPart(list.signal,signal=>attachmentTools.listAttachments(folder,game.id,signal,false));
   }catch{return;} // The existing attachment dialog remains available for retry.
   if(list.signal.aborted||root!==folder)return;
-  files=displayMaterials([...files.filter(f=>f.kind==='image'),...files.filter(f=>f.kind==='pdf')]);
+  files=displayMaterials(files.filter(f=>f.kind!=='project'));
   if(!files.length)return;
   const select=$('#guideSelect'),toggle=$('#guideToggle'),panel=$('#playGuide');
   select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
@@ -3425,13 +3432,21 @@ async function refreshAttachments(target, signal) {
   if (attachmentTarget !== target || !$('#attachments').open) return;
   imagesInAttachmentList = searchingTrash ? [] : files.filter(file => file.kind === 'image');
   const rows = [];
-  const kinds = [['image', '画像'], ['pdf', 'PDF']];
+  const kinds = searchingTrash ? [['image', '画像'], ['pdf', 'PDF']] : [['materials','資料の表示順']];
   if (editable) kinds.push(['project', '制作ファイル']);
-  for (const [kind, title] of kinds) {
+  for (const [group, title] of kinds) {
     const section = document.createElement('section');
     const heading = document.createElement('h3');
-    const items = files.filter(file => file.kind === kind);
-    heading.textContent = title + '（' + items.length + (searchingTrash ? '件を退避）' : kind === 'project' ? ' / 1）' : ' / 10）');
+    const items = files.filter(file => group==='materials' ? file.kind!=='project' : file.kind===group);
+    heading.textContent = title + '（' + items.length + (searchingTrash ? '件を退避）' : group === 'project' ? ' / 1）' : ' / 10）');
+    if(group==='materials'){
+      heading.textContent=title+'　';
+      for(const [type,name] of [['image','画像'],['pdf','PDF']]){
+        const count=document.createElement('span');
+        count.textContent=name+'（'+items.filter(f=>f.kind===type).length+' / 10）';
+        heading.append(count,' ');
+      }
+    }
     section.append(heading);
     if (!items.length) {
       const empty = document.createElement('p');
@@ -3441,6 +3456,7 @@ async function refreshAttachments(target, signal) {
     }
     for (const file of items) {
       const row = document.createElement('div');
+      const kind=file.kind;
       row.className = 'attachment-row';
       const label = document.createElement('span');
       const duplicate = items.filter(item => item.name === file.name).length > 1;
@@ -3482,6 +3498,27 @@ async function refreshAttachments(target, signal) {
         row.append(previewButton);
       }
       if (attachmentEditingAllowed(target)) {
+        if(group==='materials' && items.length>1){
+          const index=items.indexOf(file);
+          const controls=document.createElement('div');
+          controls.className='material-order';
+          controls.append(String(index+1));
+          for(const direction of [-1,1]){
+            const move=document.createElement('button');
+            move.type='button';
+            move.className='secondary';
+            move.textContent=direction<0?'↑ 上へ':'↓ 下へ';
+            move.setAttribute('aria-label',labelText+(direction<0?'を上へ':'を下へ'));
+            if(!items[index+direction])move.hidden=true;
+            move.onclick=()=>writeAction(async()=>{
+              await checkAttachmentTarget(target);
+              await attachmentTools.moveMaterial(target.folder,target.game.id,items.map(item=>item.key),index,direction,library.writeFile);
+              return afterAttachmentChange(target,'資料の表示順を保存しました。');
+            });
+            controls.append(move);
+          }
+          row.prepend(controls);
+        }
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'secondary';

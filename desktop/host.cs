@@ -47,7 +47,7 @@ internal static class DesktopProgram {
 
 internal sealed class DesktopForm : Form {
     readonly WebView2 view=new WebView2();readonly DesktopFiles files;readonly string profile,initialLibrary,ready;readonly int port;readonly bool testing;
-    Form playerHost,fullscreenHost;Panel playerNotice;bool returningPlayer,playerClosePending;int playerCloseGeneration,playerWindowGeneration;System.Windows.Forms.Timer playerCloseTimer;
+    Form playerHost,fullscreenHost;Panel playerNotice;Label playingTitle;bool returningPlayer,playerClosePending;int playerCloseGeneration,playerWindowGeneration;System.Windows.Forms.Timer playerCloseTimer;
     System.Drawing.Rectangle fullscreenBounds;FormBorderStyle fullscreenBorder;FormWindowState fullscreenState;
     Form ActiveHost {get{return playerHost!=null&&!playerHost.IsDisposed?playerHost:this;}}
     readonly byte[] page=DesktopProgram.Resource("GAME-PORTAL-DESKTOP.html");int nativeGames;
@@ -200,14 +200,31 @@ internal sealed class DesktopForm : Form {
                 var game=new Form {Icon=this.Icon,Width=Width,Height=Height,MinimumSize=new System.Drawing.Size(640,480),StartPosition=FormStartPosition.CenterScreen};playerHost=game;playerWindowGeneration++;
                 if(testing){game.Opacity=0;game.ShowInTaskbar=false;}
                 game.FormClosing+=async(sender,e)=>{if(closing||returningPlayer)return;e.Cancel=true;await RequestPlayerReturn();};
-                playerNotice=new Panel {Dock=DockStyle.Fill,Padding=new Padding(32)};
-                var layout=new FlowLayoutPanel {Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false};
-                layout.Controls.Add(new Label {Text="ゲームを別ウィンドウで表示しています。",AutoSize=true,Margin=new Padding(0,0,0,20)});
-                var focus=new Button {Text="プレイ画面へ",AutoSize=true};focus.Click+=(sender,e)=>{if(playerHost!=null){if(playerHost.WindowState==FormWindowState.Minimized)playerHost.WindowState=FormWindowState.Normal;playerHost.Activate();view.Focus();}};layout.Controls.Add(focus);
-                var back=new Button {Text="ゲーム一覧へ",AutoSize=true};back.Click+=async(sender,e)=>{await RequestPlayerReturn();};layout.Controls.Add(back);playerNotice.Controls.Add(layout);
+                playerNotice=new Panel {Dock=DockStyle.Fill,BackColor=System.Drawing.Color.FromArgb(14,23,39)};
+                var layout=new Panel {Height=282,Width=460};
+                playingTitle=new Label {AutoEllipsis=true,UseMnemonic=false,TextAlign=System.Drawing.ContentAlignment.MiddleCenter,ForeColor=System.Drawing.Color.White,Font=new System.Drawing.Font("Yu Gothic UI",30,System.Drawing.FontStyle.Bold,System.Drawing.GraphicsUnit.Pixel)};
+                var hint=new Label {Text="ゲームは別のウィンドウで開いています",TextAlign=System.Drawing.ContentAlignment.MiddleCenter,ForeColor=System.Drawing.Color.FromArgb(194,211,227),Font=new System.Drawing.Font("Yu Gothic UI",18,System.Drawing.GraphicsUnit.Pixel)};
+                var focus=new Button {Text="▶  プレイ画面に戻る",BackColor=System.Drawing.Color.FromArgb(116,230,211),ForeColor=playerNotice.BackColor};
+                var back=new Button {Text="←  ゲームを終了して一覧へ",BackColor=System.Drawing.Color.FromArgb(38,55,77),ForeColor=System.Drawing.Color.White};
+                foreach(var button in new[]{focus,back}){
+                    button.FlatStyle=FlatStyle.Flat;button.FlatAppearance.BorderSize=0;
+                    button.Font=new System.Drawing.Font("Yu Gothic UI",24,System.Drawing.FontStyle.Bold,System.Drawing.GraphicsUnit.Pixel);
+                }
+                focus.Click+=(sender,e)=>{if(playerHost!=null){if(playerHost.WindowState==FormWindowState.Minimized)playerHost.WindowState=FormWindowState.Normal;playerHost.Activate();view.Focus();}};
+                back.Click+=async(sender,e)=>{await RequestPlayerReturn();};
+                layout.Controls.AddRange(new Control[]{playingTitle,hint,focus,back});
+                var notice=playerNotice;var heading=playingTitle;
+                Action center=()=>{
+                    var width=Math.Min(460,Math.Max(1,notice.ClientSize.Width-32));
+                    layout.SetBounds((notice.ClientSize.Width-width)/2,Math.Max(0,(notice.ClientSize.Height-layout.Height)/2),width,282);
+                    heading.SetBounds(0,0,width,50);hint.SetBounds(0,52,width,36);
+                    focus.SetBounds(0,112,width,76);back.SetBounds(0,204,width,76);
+                };
+                notice.Controls.Add(layout);notice.Resize+=(sender,e)=>center();center();
                 Controls.Add(playerNotice);game.Controls.Add(view);view.Dock=DockStyle.Fill;playerNotice.BringToFront();game.Show();view.Focus();
             }
             playerHost.Text=String.IsNullOrWhiteSpace(title)?"GAME PORTAL — ゲーム":"GAME PORTAL — "+new String(title.Where(c=>!Char.IsControl(c)).Take(160).ToArray());
+            playingTitle.Text=String.IsNullOrWhiteSpace(title)?"プレイ中":playerHost.Text.Substring("GAME PORTAL — ".Length);
         }else if(playerHost!=null){
             SetPlayerFullscreen(false);var game=playerHost;returningPlayer=true;
             try{
@@ -217,7 +234,7 @@ internal sealed class DesktopForm : Form {
                 view.Hide();
                 try{
                     Controls.Add(view);view.Dock=DockStyle.Fill;view.BringToFront();playerHost=null;
-                    if(playerNotice!=null){Controls.Remove(playerNotice);playerNotice.Dispose();playerNotice=null;}
+                    if(playerNotice!=null){Controls.Remove(playerNotice);playerNotice.Dispose();playerNotice=null;playingTitle=null;}
                     game.Close();game.Dispose();
                 }finally{view.Show();}
                 Activate();view.Focus();
