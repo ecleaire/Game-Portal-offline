@@ -1900,12 +1900,24 @@ async function loadGame(game,task) {
     const folder=root,path=game.path;openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;
     $('#playerStatus').textContent='準備しています…';if(!$('#player').open)$('#player').showModal();updatePlayerInfo();
     try{
-      if(await folder.queryPermission({mode:'readwrite'})!=='granted'&&await requestFolderPermission(folder,'readwrite')!=='granted')throw new Error('初回だけフォルダーへの保存許可が必要です。「起動を再試行」を押して許可してください。');
-      if(root!==folder||playRevision!==requested)return;
-      const id=await library.ensureLibraryId(folder);if(root!==folder||playRevision!==requested)return;
-      localLibrary=id;await refresh();if(playRevision!==requested)return;
+      let id;
+      if(launcherEdition==='player'){
+        id=await read(()=>library.loadLibraryId(folder));
+        if(!id)throw new Error('保管フォルダーの初期設定が必要です。クリエイター版で同じフォルダーを開いてください。');
+      }else{
+        const access=await read(()=>folder.queryPermission({mode:'readwrite'}));
+        if(root!==folder||playRevision!==requested||task.cancelled)return;
+        if(access!=='granted'&&await read(signal=>requestFolderPermission(folder,'readwrite',signal))!=='granted')throw new Error('初回だけフォルダーへの保存許可が必要です。「起動を再試行」を押して許可してください。');
+        if(root!==folder||playRevision!==requested||task.cancelled)return;
+        // ID creation may write to disk. Only cancel the reads around it.
+        id=await library.ensureLibraryId(folder);
+      }
+      if(root!==folder||playRevision!==requested||task.cancelled)return;
+      localLibrary=id;
+      await read((signal,onProgress)=>refresh({signal,onProgress}));
+      if(playRevision!==requested||task.cancelled)return;
       game=games.find(item=>item.path===path);if(!game)throw new Error('ゲームが移動・削除されています。一覧を更新してください。');
-    }catch(error){if(playRevision===requested&&$('#player').open){$('#playerStatus').textContent=numberedMessage(error);$('#retryPlaying').hidden=false;}throw error;}
+    }catch(error){if(!task.cancelled&&playRevision===requested&&$('#player').open){$('#playerStatus').textContent=numberedMessage(error);$('#retryPlaying').hidden=false;}throw error;}
   }
   if(!localLibrary||game.settingsError){
     if(!await flushSave()||playRevision!==requested)return;stopPlayer(true);openedGame=game;$('#frame').hidden=true;$('#saveTools').hidden=true;$('#player').showModal();updatePlayerInfo();
@@ -2397,7 +2409,7 @@ function folderErrorDetail(error){
  $('#folderSelectionError').hidden=false;$('#folderSelectionError').open=false;
  $('#folderSelectionErrorText').textContent='v'+compatibilityTools.LAUNCHER_VERSION+' / '+info.number+' / '+info.code+'\n'+errorTools.recoveryHint(info.code)+'\n'+info.details;
 }
-function requestFolderPermission(handle,mode){
+function requestFolderPermission(handle,mode,signal=null){
  const restricted=error=>error?.name==='SecurityError';
  const adapt=error=>{
   if(restricted(error)){
@@ -2407,9 +2419,11 @@ function requestFolderPermission(handle,mode){
   return error;
  };
  const recover=async error=>{
+   signal?.throwIfAborted();
    // A restricted permission prompt does not revoke a grant already held by
    // this handle. Querying it never opens a prompt or grants extra access.
    if(restricted(error))try{if(await handle.queryPermission({mode})==='granted')return 'granted';}catch{}
+   signal?.throwIfAborted();
    throw adapt(error);
  };
  try{return Promise.resolve(handle.requestPermission({mode})).catch(recover);}catch(error){return recover(error);}

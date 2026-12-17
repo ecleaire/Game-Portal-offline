@@ -42,6 +42,33 @@ try{
  await page.clock.fastForward(500);
  await expect(page.locator('.game-title-link:visible')).toHaveCount(2);
  await page.evaluate(async()=>{window.firstGame=games.find(game=>game.path==='First.html');await localState.writeLocalSave(localLibrary,firstGame.id,{level:'keep'});});
+ // Leaving during initial access checks must not open a late permission prompt.
+ for(const stage of ['query','request','scan']){
+  await page.evaluate(stage=>{
+   const id=localLibrary,folder=root,scan=library.scan;
+   localLibrary=null;
+   window.prompts=0;window.resumeAccess=null;
+   const wait=()=>new Promise(resolve=>{window.resumeAccess=resolve;});
+   folder.queryPermission=async()=>stage==='scan'?'granted':stage==='query'?wait():'prompt';
+   folder.requestPermission=async()=>{window.prompts++;return stage==='request'?wait():'denied';};
+   if(stage==='scan')library.scan=wait;
+   window.restoreAccess=()=>{
+    localLibrary=id;delete folder.queryPermission;delete folder.requestPermission;library.scan=scan;
+    window.resumeAccess(stage==='scan'?[]:'prompt');
+   };
+  },stage);
+  await first().click();
+  await page.waitForFunction(()=>!!window.resumeAccess);
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+  await page.waitForFunction(()=>!busy&&!closingPlayer,null,{timeout:4000});
+  await page.evaluate(()=>window.restoreAccess());
+  assert.equal(await page.evaluate(()=>window.prompts),stage==='request'?1:0);
+  await page.locator('.game-title-link').filter({hasText:'Second'}).click();
+  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Second');
+  await page.locator('#closePlayer').click();
+  await expect(page.locator('#player')).toBeHidden();
+ }
  // A delayed browser lock grant must never resurrect an abandoned launch.
  for(const intent of ['list','reload','reload-list','timeout']){
   const heading=page.frameLocator('#frame').locator('h1');
