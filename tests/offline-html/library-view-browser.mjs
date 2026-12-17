@@ -55,7 +55,37 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
     await playerPage.locator('#playerMoreTools summary').click();
     await playerPage.keyboard.press('ArrowLeft');
     await expect.poll(()=>body.evaluate(()=>keys)).toBe(1);
-    await playerPage.locator('#playerMoreTools summary').click();
+    await body.evaluate(()=>{
+     window.commands=[];
+     window.addEventListener('keydown',event=>commands.push(event.code));
+    });
+    for(const [button,dialog,close] of [
+     ['#playerReact','#reactions','#reactionClose'],
+     ['#saveBackupsButton','#saveBackups','#saveBackups [data-close]']
+    ]){
+     if(dialog==='#saveBackups')await playerPage.locator('#playerMoreTools summary').click();
+     for(const escape of [false,true]){
+      await playerPage.locator(button).click();
+      await expect(playerPage.locator(dialog)).toBeVisible();
+      await playerPage.waitForFunction(()=>!busy);
+      if(dialog==='#saveBackups' && escape){
+       // Deliver a queued close from the previous opening after the new one.
+       assert(await playerPage.evaluate(()=>{
+        const target=saveBackupTarget;
+        document.querySelector('#saveBackups').dispatchEvent(new Event('close'));
+        return !!target && saveBackupTarget===target;
+       }));
+      }
+      await body.evaluate(()=>commands.length=0);
+      if(escape)await playerPage.keyboard.press('Escape');
+      else await playerPage.locator(close).click();
+      await playerPage.keyboard.press('ArrowRight');
+      await playerPage.keyboard.press('Space');
+      await expect(playerPage.locator(dialog)).toBeHidden();
+      assert.deepEqual(await body.evaluate(()=>commands),['ArrowRight','Space']);
+     }
+    }
+    await expect(playerPage.locator('#pinGame')).toBeVisible();
    }
    await playerPage.locator('#pinGame').click();
    await expect(playerPage.locator('#pinGame')).toHaveAttribute('aria-pressed',String(pressed));

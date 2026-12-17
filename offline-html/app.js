@@ -2798,6 +2798,7 @@ document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
 // when the modal disappears, only if focus returned to its player button.
 for (const [dialog, opener] of [
   [$('#playerMoreTools'), $('#playerMoreTools summary')],
+  [$('#reactions'), $('#playerReact')], [$('#saveBackups'), $('#saveBackupsButton')],
   [$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')],
   [$('#edit'), $('#editPlaying')], [$('#updateContent'), $('#updatePlaying')]
 ]) {
@@ -3357,7 +3358,7 @@ $('#saveBackupsButton').onclick=()=>action(async()=>{
   saveBackupTarget={libraryId:localLibrary,id:openedGame.id,title:openedGame.title};$('#saveBackupTarget').textContent=saveBackupTarget.title;
   $('#saveBackupRows').replaceChildren();$('#saveBackupSummary').textContent='履歴を読み込んでいます…';$('#saveBackups').showModal();await renderSaveBackups();
 });
-$('#saveBackups').addEventListener('close',()=>{saveBackupTarget=null;$('#saveBackupRows').replaceChildren();});
+$('#saveBackups').addEventListener('close',()=>{if($('#saveBackups').open)return;saveBackupTarget=null;$('#saveBackupRows').replaceChildren();});
 
 const usageLabels={active:'選択中の更新版',previous:'前の更新版',other:'それ以外の保存版（準備途中を含む）',unknown:'未分類の保存版'};
 function usageSize(value){if(value<1024)return value.toLocaleString('ja-JP')+' B';const units=['KiB','MiB','GiB','TiB','PiB'];let size=value/1024,unit=0;while(size>=1024&&unit<units.length-1){size/=1024;unit++;}return size.toFixed(2)+' '+units[unit];}
