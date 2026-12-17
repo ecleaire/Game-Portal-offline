@@ -6,6 +6,9 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
  await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await page.evaluate(async()=>{const root=await(await navigator.storage.getDirectory()).getDirectoryHandle('library-ui',{create:true});await library.ensureLibraryId(root);for(const name of ['Alpha','Beta'])await library.writeFile(root,name+'.html','<h1>'+name+'</h1><button onclick="localStorage.score=42">Save</button>');});await connect();
  // Exercise the player on an existing library, without giving it creator privileges.
  const playerPage=await context.newPage();
+ await playerPage.addInitScript(()=>{
+  if(top!==window)window.readOutput=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'volume').get;
+ });
  try{
   const openPlayerLibrary=async()=>{
   await playerPage.goto(url+'/player');
@@ -23,6 +26,37 @@ try{await context.addInitScript(()=>{if(top!==window)return;FileSystemDirectoryH
    await expect(playerPage.frameLocator('#frame').locator('h1')).toHaveText('Beta');
    await playerPage.waitForFunction(()=>!busy);
    await playerPage.locator('#playerMoreTools summary').click();
+   if(pressed){
+    const body=playerPage.frameLocator('#frame').locator('body');
+    await body.evaluate(()=>{
+     window.sound=document.body.appendChild(new Audio());
+     sound.volume=0.7;
+     window.keys=0;
+     window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keys++;});
+    });
+    await playerPage.locator('#muteGame').click();
+    await expect.poll(()=>body.evaluate(()=>readOutput.call(sound))).toBe(0);
+    const levels=()=>body.evaluate(()=>[readOutput.call(sound),readOutput.call(extra),sound.volume]);
+    await body.evaluate(()=>{
+     sound.volume=0.4;
+     window.extra=new Audio();
+     extra.play().catch(()=>{});
+    });
+    assert.deepEqual(await levels(),[0,0,0.4]);
+    await playerPage.locator('#muteGame').click();
+    await expect.poll(levels).toEqual([0.4,1,0.4]);
+    const adjust=value=>playerPage.locator('#gameVolume').evaluate((input,n)=>{
+     input.value=n;input.dispatchEvent(new Event('input'));
+    },value);
+    await adjust(50);
+    await expect.poll(levels).toEqual([0.2,0.5,0.4]);
+    await adjust(100);
+    await expect.poll(levels).toEqual([0.4,1,0.4]);
+    await playerPage.locator('#playerMoreTools summary').click();
+    await playerPage.keyboard.press('ArrowLeft');
+    await expect.poll(()=>body.evaluate(()=>keys)).toBe(1);
+    await playerPage.locator('#playerMoreTools summary').click();
+   }
    await playerPage.locator('#pinGame').click();
    await expect(playerPage.locator('#pinGame')).toHaveAttribute('aria-pressed',String(pressed));
    await playerPage.locator('#closePlayer').click();

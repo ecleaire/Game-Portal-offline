@@ -2797,11 +2797,12 @@ document.addEventListener('webkitfullscreenchange', focusFullscreenGame);
 // The dialog close event can arrive after the next keydown. Restore input
 // when the modal disappears, only if focus returned to its player button.
 for (const [dialog, opener] of [
+  [$('#playerMoreTools'), $('#playerMoreTools summary')],
   [$('#help'), $('#playerHelpButton')], [$('#attachments'), $('#playAttachments')],
   [$('#edit'), $('#editPlaying')], [$('#updateContent'), $('#updatePlaying')]
 ]) {
   new MutationObserver(() => {
-    if (!dialog.open && activePlay && $('#player').open && !$('#frame').hidden &&
+    if (!dialog.open && activePlay && !playerRequest && !closingPlayer && $('#player').open && !$('#frame').hidden &&
         document.activeElement === opener) {
       $('#frame').focus({preventScroll:true});
     }

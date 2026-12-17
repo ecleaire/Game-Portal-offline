@@ -47,7 +47,10 @@ function createVolumeControl(initial) {
   let volume = 1;
   const gains = new WeakMap();
   const activeGains = new Set();
-  const media = new Map();
+  const media = new WeakMap();
+  const playingMedia = new Set();
+  const collected = typeof FinalizationRegistry==='function' && typeof WeakRef==='function'
+    ? new FinalizationRegistry(ref=>playingMedia.delete(ref)) : null;
   const proto = window.AudioNode?.prototype;
   if (proto) {
     const connect = proto.connect;
@@ -79,8 +82,32 @@ function createVolumeControl(initial) {
   const mediaVolume = window.HTMLMediaElement &&
     Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
   function applyMedia(element, requested) {
-    media.set(element, requested);
     mediaVolume.set.call(element, requested * volume);
+    if (!media.has(element)) {
+      // One-shot sound effects should not be retained for the entire game.
+      const ref=collected ? new WeakRef(element) : {deref:()=>element};
+      playingMedia.add(ref);
+      collected?.register(element,ref);
+    }
+    media.set(element, requested);
+  }
+  if (mediaVolume?.configurable && mediaVolume.get && mediaVolume.set) {
+    const proto=HTMLMediaElement.prototype, play=proto.play;
+    // Games read their own gain for fades. Scale only the native output,
+    // including sounds created off-document with new Audio().
+    Object.defineProperty(proto,'volume',{
+      ...mediaVolume,
+      get(){return media.get(this) ?? mediaVolume.get.call(this);},
+      set(value){
+        const requested=+value;
+        if(!(requested>=0 && requested<=1))return mediaVolume.set.call(this,requested);
+        applyMedia(this,requested);
+      }
+    });
+    proto.play=function(...args){
+      applyMedia(this,media.get(this) ?? mediaVolume.get.call(this));
+      return play.apply(this,args);
+    };
   }
   function watchMedia() {
     if (!mediaVolume) return;
@@ -97,7 +124,11 @@ function createVolumeControl(initial) {
       if (gain.context.state === 'closed') activeGains.delete(gain);
       else gain.gain.value = volume;
     }
-    for (const [element, requested] of media) applyMedia(element, requested);
+    for (const ref of playingMedia) {
+      const element=ref.deref();
+      if(element)applyMedia(element,media.get(element));
+      else playingMedia.delete(ref);
+    }
     if (mediaVolume) {
       for (const element of document.querySelectorAll('audio,video')) {
         if (!media.has(element)) applyMedia(element, mediaVolume.get.call(element));
