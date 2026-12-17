@@ -18,6 +18,28 @@ try{
   window.showDirectoryPicker=async()=>folder;
  });await page.locator('#setupFolder').click();await page.waitForFunction(()=>!busy);
  const first=()=>page.locator('.game-title-link').filter({hasText:'First'}),second=()=>page.locator('.game-title-link').filter({hasText:'Second'});
+ // Hold a real HTML entry while reporting a deterministic, partial byte count.
+ await page.evaluate(()=>{
+   const original=FileReader.prototype.readAsArrayBuffer;
+   FileReader.prototype.readAsArrayBuffer=function(file){
+     if(file.name!=='First.html')return original.call(this,file);
+     FileReader.prototype.readAsArrayBuffer=original;
+     window.reportHalf=()=>this.onprogress({lengthComputable:true,loaded:50,total:100});
+     window.finishHtml=()=>original.call(this,file);
+   };
+ });
+ await first().click();
+ await page.waitForFunction(()=>!!window.reportHalf);
+ const progress=page.locator('#loadStage progress');
+ await expect(progress).toBeVisible();
+ assert.equal(await progress.getAttribute('value'),null);
+ await page.evaluate(()=>reportHalf());
+ await expect(progress).toHaveAttribute('value','50');
+ await expect(page.locator('#loadDetail')).toContainText('50%');
+ await page.evaluate(()=>finishHtml());
+ await expect(page.locator('#loadStage')).toBeHidden();
+ await page.locator('#closePlayer').click();
+ await page.waitForFunction(()=>!busy&&!playerRequest);
  // Exercise actual input inside each game and preserve the filtered list across repeated returns.
  for(const title of ['Second','First','Second']){
   const search=page.locator('#search');

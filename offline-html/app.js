@@ -1301,10 +1301,44 @@ function archiveProgress(report){
 function loadingStage(task,name,active=true){
  if(gameLoading!==task||task.cancelled)return;task.stages||=new Set();active?task.stages.add(name):task.stages.delete(name);
  const stage=$('#loadStage');stage.hidden=!task.stages.size;$('#loadDetail').textContent=[...task.stages].join('・')+(task.zipProgress?'：'+task.zipProgress:'');
- if(task.zipProgress){
+ if(task.zipProgress||task.html){
    const bar=task.progressBar ||= document.createElement('progress');
-   bar.max=100;bar.value=task.zipPercent;bar.setAttribute('aria-label','ZIPの展開');$('#loadDetail').append(bar);
+   bar.max=100;
+   if(task.zipProgress)bar.value=task.zipPercent;
+   else if(Number.isFinite(task.htmlPercent)){
+     bar.value=task.htmlPercent;
+     $('#loadDetail').append('：'+task.htmlPercent+'%');
+   }else bar.removeAttribute('value');
+   bar.setAttribute('aria-label',task.zipProgress?'ZIPの展開':task.htmlPercent!=null?'HTMLファイルの読み込み':'ゲームの起動');
+   $('#loadDetail').append(bar);
  }
+}
+
+async function readHtmlEntry(file,task,signal,pulse){
+  signal.throwIfAborted();
+  if(!(file instanceof Blob)||typeof FileReader==='undefined')return file.arrayBuffer();
+  const reader=new FileReader();
+  const abort=()=>reader.abort();
+  signal.addEventListener('abort',abort,{once:true});
+  try{
+    return await new Promise((resolve,reject)=>{
+      reader.onerror=()=>reject(reader.error);
+      reader.onabort=()=>reject(signal.reason);
+      reader.onload=()=>resolve(reader.result);
+      reader.onprogress=event=>{
+        if(signal.aborted||!event.lengthComputable||!event.total)return;
+        pulse();
+        const percent=Math.floor(event.loaded/event.total*100);
+        if(task.htmlPercent===percent)return;
+        task.htmlPercent=percent;
+        loadingStage(task,'HTMLを読み込み中');
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }finally{
+    signal.removeEventListener('abort',abort);
+    task.htmlPercent=null;
+  }
 }
 let catalogueFilterGames=null,catalogueDataGames=null,catalogueFilterKey='',catalogueTags=[],catalogueTagCounts=new Map(),knownTagsGames=null,tagLimit=120;
 const tagCategoryByName=new Map(tagPresets.map(tag=>[tag.name,tag.category]));
@@ -1901,7 +1935,7 @@ async function playGame(game,{refreshFirst=false,temporary=false,guide}={}){
   const focusRevision=interactionRevision;
   if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
-  stopPlayer();const task={guide,focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
+  stopPlayer();const task={html:game.kind==='html',guide,focusRevision,folder:root,controller:new AbortController(),cancelled:false};gameLoading=task;loadingStage(task,'フォルダーを確認中');
   temporaryPlay=temporary;openedGame=game;$('#frame').hidden=true;$('#retryPlaying').hidden=true;$('#playerStatus').textContent='';updatePlayerInfo();
   if(!$('#player').open)$('#player').showModal();updateGameLoadControls();
   try {
@@ -2044,7 +2078,12 @@ async function loadGame(game,task) {
     if(file.size>Math.min(0x7fffffff,entryLimit*1024*1024))throw new Error('起動ファイルは'+entryLimit+'MB以内にしてください。ゲームのファイルを確認してください。');
     if (file.size === 0) throw new Error('起動ファイルが空です。元のファイルを確認し、コピーが完了してから再試行してください。');
     loadingStage(task,'起動ファイルを取得中',false);
-    const htmlBytes = game.kind === 'html' ? new Uint8Array(await read(()=>file.arrayBuffer())) : null;
+    let htmlBytes=null;
+    if(game.kind==='html'){
+      loadingStage(task,'HTMLを読み込み中');
+      try{htmlBytes=new Uint8Array(await read((signal,pulse)=>readHtmlEntry(file,task,signal,pulse)));}
+      finally{loadingStage(task,'HTMLを読み込み中',false);}
+    }
     if(htmlBytes && !htmlBytes.some(byte=>byte>32)) throw new Error('ゲームのHTMLが空です。ファイルを確認してください。');
     const embedded = htmlBytes ? library.embeddedPyxelBytes(htmlBytes) : null;
     const supportsSave=session.supportsSave=!game.noSave&&game.kind!=='pyxapp'&&!embedded;
