@@ -43,6 +43,8 @@ try{for(const [role,name]of[['クリエイター用','GAME-PORTAL'],['プレイ�
  await page.frameLocator('#frame').locator('body').evaluate(()=>localStorage.setItem('native-window-save','retained'));await page.waitForFunction(()=>activePlay?.latest?.['native-window-save']==='retained');
  await page.locator('#fullscreen').click();await page.waitForFunction(async()=>document.fullscreenElement===document.getElementById('frame')&&(await desktopHost.playerWindowState()).fullscreen);
  await page.evaluate(()=>desktopHost.closePlayerWindow());await expect(page.locator('#player')).toBeHidden();await page.waitForFunction(async()=>!(await desktopHost.playerWindowState()).open);
+ await expect(page.getByRole('link',{name:'Godot',exact:true})).toBeVisible();
+ await expect.poll(async()=> (await page.screenshot()).length,{timeout:10000}).toBeGreaterThan(15000);
  expect(await page.evaluate(()=>window.nativeWindowLifetime)).toBe(lifetime);
  const nextReady=logs.filter(line=>line.includes('GODOT_FIXTURE_READY')).length;await page.getByRole('link',{name:'Godot',exact:true}).click();await expect.poll(()=>logs.filter(line=>line.includes('GODOT_FIXTURE_READY')).length,{timeout:60000}).toBeGreaterThan(nextReady);expect(await page.frameLocator('#frame').locator('body').evaluate(()=>localStorage.getItem('native-window-save'))).toBe('retained');expect((await page.evaluate(()=>desktopHost.playerWindowState())).instance).toBeGreaterThan(firstWindow.instance);console.log('NATIVE GAME WINDOW PASSED:',role);
 

@@ -105,12 +105,12 @@ async function inflateAsset(raw, expected, type, signal, onChunk) {
   return blob;
 }
 
-// One immutable engine image per launcher. Hash the actual compressed bytes,
+// One immutable engine and one small compressed game pack per launcher. Hash the actual compressed bytes,
 // never the filename, modification time or the ZIP's untrusted CRC. Submission
-// checks always inflate from scratch. Game state and PCK files stay uncached.
-let lastEngine;
-async function playbackEngine(raw, expected, signal, onChunk) {
-  const type='application/wasm';
+// checks always inflate from scratch. Save data is never part of the cache.
+const playbackCache=new Map();
+async function playbackAsset(raw, expected, signal, onChunk, type) {
+  const lastEngine=playbackCache.get(type);
   if(typeof DecompressionStream!=='function')throw new Error('preview_unsupported');
   if (expected>48*1024*1024 || raw.size>12*1024*1024 || !globalThis.crypto?.subtle)
     return inflateAsset(raw,expected,type,signal,onChunk);
@@ -128,7 +128,7 @@ async function playbackEngine(raw, expected, signal, onChunk) {
     onChunk?.(expected);
     return blob;
   }
-  lastEngine=undefined;
+  playbackCache.delete(type);
   // The engine is already in memory. Feed bounded slices to the decoder
   // without a second packed Blob or a Response round trip for every chunk.
   let offset=0;
@@ -169,7 +169,7 @@ async function playbackEngine(raw, expected, signal, onChunk) {
   } finally {reader.releaseLock();}
   const blob=new Blob([...parts,...chunks],{type});
   signal.throwIfAborted();
-  lastEngine={key,blob};
+  playbackCache.set(type,{key,blob});
   return blob;
 }
 
@@ -299,21 +299,26 @@ export async function unpackPrivateZip(buffer, onProgress = () => {}, {signal,co
   const heavy = fileBacked && entries.filter(e=>e.method===8 && e.size>=16*1024*1024).length>1;
   const memoryBound = fileBacked && desired <= 2 && entries.some(entry => entry.method === 8 && entry.size >= 32 * 1024 * 1024);
   const workers = memoryBound ? 1 : heavy ? Math.min(desired, desired<=2 ? 1 : 2) : desired;
+  // Start expensive inflations first without changing the resulting file order.
+  const queue=entries.map((_,i)=>i);
+  if(playback && fileBacked && workers>1)
+    queue.sort((a,b)=>(entries[b].method===8?entries[b].size:0)-(entries[a].method===8?entries[a].size:0));
   const expansion = new AbortController();
   const abortExpansion = () => expansion.abort(signal.reason);
   if (signal?.aborted) abortExpansion();
   else signal?.addEventListener('abort', abortExpansion, {once:true});
   try { await Promise.all(Array.from({ length: Math.min(workers, entries.length) }, async () => {
     while (!expansion.signal.aborted && cursor < entries.length) {
-      const index = cursor++, entry = entries[index];
+      const index = queue[cursor++], entry = entries[index];
       const backed = fileBacked && archive;
       const asset = backed && !/\.(?:html?|css)$/i.test(entry.name);
       const raw = entry.payload ?? (backed ? archive.slice(entry.start, entry.start + entry.packed, mime(entry.name)) : data.subarray(entry.start, entry.start + entry.packed));
       try {
         if (entry.textBytes) contents[index] = entry.textBytes;
         else if (entry.method === 0) contents[index] = asset ? raw : ranged ? new Uint8Array(await raw.arrayBuffer()) : backed ? data.slice(entry.start, entry.start + entry.packed) : raw;
-        else if (asset && playback && entry.size >= 1024 * 1024 && mime(entry.name)==='application/wasm')
-          contents[index] = await playbackEngine(raw, entry.size, expansion.signal, onBytes && advance);
+        else if (asset && playback && entry.size >= 1024 * 1024 && (mime(entry.name)==='application/wasm'||
+          (desired>2 && /\.pck$/i.test(entry.name) && entry.size<=16*1024*1024 && raw.size<=4*1024*1024)))
+          contents[index] = await playbackAsset(raw, entry.size, expansion.signal, onBytes && advance, mime(entry.name));
         else if (asset && entry.size >= 1024 * 1024) contents[index] = await inflateAsset(raw, entry.size, mime(entry.name), expansion.signal, onBytes && advance);
         else contents[index] = await inflate(raw, entry.size, expansion.signal);
         expansion.signal.throwIfAborted();onProgress(++completed,entries.length);

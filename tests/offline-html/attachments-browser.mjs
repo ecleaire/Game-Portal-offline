@@ -162,6 +162,15 @@ try{
   await expect(player.locator('.game-format')).toHaveCount(0);
   await expect(player.locator('#guideImage')).toBeVisible();
   const box=async id=>player.locator(id).boundingBox();
+  const guideButton=player.locator('#guideFullscreen');
+  await expect(guideButton).toHaveText('全画面表示');
+  await guideButton.click();
+  await expect(guideButton).toHaveText('全画面解除');
+  await expect.poll(async()=> (await box('#playGuide')).width).toBeGreaterThan(player.viewportSize().width*.95);
+  await guideButton.click();
+  await expect(guideButton).toHaveText('全画面表示');
+  await expect(player.locator('#guideImage')).toBeVisible();
+  assert.ok((await box('#guideImage')).height>200);
   const frameBox=await box('#frame');
   assert.ok((await box('#playGuide')).x>=frameBox.x+frameBox.width-1);
   await player.locator('#guideClose').click();

@@ -50,3 +50,12 @@ for(const change of ['reload','game','dialog'])test('native close rechecks '+cha
 test('a late native close does not start a save or close operation after returning to the list',async()=>{
  const f=fixture();assert.equal(await f.context.window.gamePortalReturnToLibrary(),true);assert.equal(f.state.closes,0);
 });
+
+test('an already ended fullscreen transition still returns the WebView to the library',async()=>{
+ const f=fixture();
+ f.nodes.player.open=true;f.mutate();await f.settle();
+ f.context.document.fullscreenElement={};
+ f.context.document.exitFullscreen=async()=>{f.context.document.fullscreenElement=null;throw Error('already exited');};
+ f.nodes.player.open=false;f.mutate();await f.settle();
+ assert.equal(f.calls.at(-1).open,false);
+});

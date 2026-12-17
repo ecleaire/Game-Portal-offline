@@ -860,9 +860,9 @@ test('playing a ZIP reuses text already fetched alongside nearby headers',async(
 test('ZIP playback reuses only matching compressed WASM, validates sizes and keeps game data fresh',async()=>{
  const {deflateRawSync}=await import('node:zlib');
  const wasm=Buffer.alloc(4*1024*1024+123,57);
- async function snapshot(value,delta=0,pck='one'){
+ async function snapshot(value,delta=0,pck='one',name='game.wasm'){
   const bytes=Buffer.alloc(wasm.length,value);
-  const zip=await packageWebFiles([new File(['<html></html>'],'index.html'),new File([pck],'game.pck'),new File([bytes],'game.wasm')]);
+  const zip=await packageWebFiles([new File(['<html></html>'],'index.html'),new File([pck],'game.pck'),new File([bytes],name)]);
   const raw=Buffer.from(await zip.arrayBuffer()),endAt=raw.length-22,centralAt=raw.readUInt32LE(endAt+16);
   const central=Buffer.from(raw.subarray(centralAt,endAt)),end=Buffer.from(raw.subarray(endAt));
   let at=0;
@@ -891,6 +891,11 @@ test('ZIP playback reuses only matching compressed WASM, validates sizes and kee
  assert.equal(progress.at(-1)[0],progress.at(-1)[1]);
  const validated=await unpackPrivateZip(await snapshot(57),undefined,{fileBacked:true});
  assert.notEqual(validated.get('game.wasm'),first);
+ const pack=async(value,concurrency=4)=>(await unpackPrivateZip(await snapshot(value,0,'one','data.pck'),undefined,{...play,concurrency})).get('data.pck');
+ const firstPack=await pack(57);
+ assert.equal(await pack(57),firstPack);
+ assert.notEqual(await pack(57,2),firstPack);
+ assert.equal(new Uint8Array(await (await pack(58)).arrayBuffer())[0],58);
  const changed=(await unpackPrivateZip(await snapshot(58),undefined,play)).get('game.wasm');
  assert.notEqual(changed,first);
  assert.equal(new Uint8Array(await changed.arrayBuffer())[0],58);

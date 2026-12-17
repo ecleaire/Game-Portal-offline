@@ -4,12 +4,17 @@ export function installDesktopPlayerWindow(host){
   const dialog=document.getElementById('player'),title=document.getElementById('playerTitle');
   if(!dialog||!title)return;
   let last='',revision=0,returning=null;
+  // Removing a fullscreen frame can finish the exit before the request settles.
+  const leaveFullscreen=async()=>{
+    try{await document.exitFullscreen();}
+    catch(error){if(document.fullscreenElement&&dialog.open)throw error;}
+  };
   const sync=()=>{
     const open=dialog.open&&(typeof openedGame==='undefined'||openedGame?.kind!=='exe');
     const name=title.textContent.trim().slice(0,160)||'ゲーム',key=JSON.stringify([open,name]);
     if(last===key)return;last=key;const attempt=++revision;
     Promise.resolve().then(async()=>{
-      if(!open&&document.fullscreenElement)await document.exitFullscreen();
+      if(!open&&document.fullscreenElement)await leaveFullscreen();
       if(attempt!==revision)return;
       return host.playerWindow(open,name);
     }).catch(error=>{
@@ -31,7 +36,7 @@ export function installDesktopPlayerWindow(host){
       return true;
     };
     if(blocked())return false;
-    if(document.fullscreenElement)await document.exitFullscreen();
+    if(document.fullscreenElement)await leaveFullscreen();
     // Leaving native fullscreen is asynchronous. A newer reload, game or edit
     // must not be replaced by this older close request when the animation ends.
     if(!dialog.open)return true;

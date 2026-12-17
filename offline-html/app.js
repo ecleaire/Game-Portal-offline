@@ -1305,10 +1305,12 @@ async function makeCover(session,game,failed){
     !session.game.thumbnail&&coverKey(session.game)===key&&document.visibilityState==='visible';
   try{
     if(await localState.autoCover(key))return;
-    for(const wait of [3000,5000]){
+    for(const wait of [2500,3500,6000,10000,15000]){
       await new Promise(done=>setTimeout(done,wait));
       if(!current())return;
-      const data=await playerAtStart.capture(true);
+      let data;
+      try{data=await playerAtStart.capture(true);}
+      catch{if(!current())return;continue;}
       if(!current()||typeof data!=='string'||data.length>120000||!data.startsWith('data:image/webp;base64,'))return;
       const img=new Image();img.src=data;await img.decode();
       if(!current()||img.naturalWidth!==384||img.naturalHeight!==216)return;
@@ -1614,8 +1616,8 @@ $('#newTag').addEventListener('input',()=>{$('#newTagStatus').textContent='';});
 $('#newTag').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addCustomTag();}});
 function updateFormCounters(){
   for(const [id,limit]of[['editTitle',120],['editDescription',2000],['editInstructions',4000]])$('#'+id+'Count').textContent=$('#'+id).value.length+' / '+limit;
-  $('#editTitle').setCustomValidity($('#editTitle').value.trim()?'':'ゲーム名を入力してください。');
-  const environment=$('#editEnvironment').value.trim();$('#editEnvironment').setCustomValidity(!environment?'作成ツールを入力または選択してください。':environment.length>32||/[,、\n]/.test(environment)?'作成ツールは区切り文字を使わず32文字以内で入力してください。':'');
+
+  const environment=$('#editEnvironment').value.trim();$('#editEnvironment').setCustomValidity(environment.length>32||/[,、\n]/.test(environment)?'作成ツールは区切り文字を使わず32文字以内で入力してください。':'');
 }
 for(const id of ['editTitle','editEnvironment','editDescription','editInstructions'])$('#'+id).addEventListener('input',updateFormCounters);
 async function decodeThumbnail(file) {
@@ -2779,7 +2781,7 @@ $('#clearImage').onchange=()=>{
 };
 $('#editForm').noValidate=true;
 $('#editForm').onsubmit = event => { event.preventDefault();if(busy)return;addEnvironmentTag();if($('#newTag').value.trim()&&!addCustomTag()){selectEditTab('Basic');return;}updateFormCounters();if(imageProcessing||imageError){selectEditTab('Image');status(imageError||'画像の読み込み完了をお待ちください。');return;}if(editing&&pendingSettings(editing.path)){status('再保存せず、先に保存結果を確認してください。');return;}const invalid=[...event.target.elements].find(e=>e.willValidate&&!e.validity.valid);if(invalid){const panel=invalid.closest('[role=tabpanel]');if(panel)selectEditTab(panel.id.replace('panel',''));event.target.reportValidity();return;}
-  const values={title:$('#editTitle').value,tags:library.tagsFrom($('#editTags').value),developmentEnvironment:$('#editEnvironment').value,description:$('#editDescription').value,instructions:$('#editInstructions').value,author:$('#editAuthor').value,group:$('#editGroup').value},imageFile=$('#editImage').files[0],clear=$('#clearImage').checked,adjustment={enabled:$('#enableCrop').checked,zoom:$('#cropZoom').value,x:$('#cropX').value,y:$('#cropY').value};writeAction(async () => {
+  const values={title:$('#editTitle').value.trim()||editing.path.split('/').pop().replace(/\.[^.]+$/,'').trim().slice(0,120)||editing.title,tags:library.tagsFrom($('#editTags').value),developmentEnvironment:$('#editEnvironment').value,description:$('#editDescription').value,instructions:$('#editInstructions').value,author:$('#editAuthor').value,group:$('#editGroup').value},imageFile=$('#editImage').files[0],clear=$('#clearImage').checked,adjustment={enabled:$('#enableCrop').checked,zoom:$('#cropZoom').value,x:$('#cropX').value,y:$('#cropY').value};writeAction(async () => {
   if (!editingEnabled) throw new Error('設定で追加・編集を有効にしてください。');
   let image = clear ? null : importedInformationThumbnail===undefined?editing.thumbnail:importedInformationThumbnail;
   const file = imageFile;
@@ -2834,7 +2836,7 @@ document.addEventListener('keydown',event=>{
   event.preventDefault();
   void closePlayer();
 });
-$('#player').addEventListener('cancel', event => { event.preventDefault(); $('#closePlayer').click(); });
+$('#player').addEventListener('cancel', event => { event.preventDefault(); if(guideExpanded())leaveGuide();else $('#closePlayer').click(); });
 let fullscreenGame = null;
 function focusFullscreenGame() {
   const frame = $('#frame');
@@ -2868,7 +2870,7 @@ window.addEventListener('keydown', event => {
   if (!event.isTrusted || event.isComposing || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
       event.key !== 'Enter' || !$('#player').open || !activePlay || document.querySelector('dialog[open]:not(#player)')) return;
   event.preventDefault();
-  if (!event.repeat) void toggleGameFullscreen();
+  if (!event.repeat) {if(guideExpanded())leaveGuide();else void toggleGameFullscreen();}
 }, true);
 async function toggleGameFullscreen() {
   if (!activePlay || playerRequest || !$('#player').open || $('#frame').hidden ||
@@ -3093,7 +3095,33 @@ function resetGuideViewer(){
   guideUrl=null;
   $('#guideMessage').hidden=true;
 }
+const guideExpanded=()=>$('#playGuide').classList.contains('guide-expanded');
+const guideNative=()=>(document.fullscreenElement||document.webkitFullscreenElement)===$('#playGuide');
+function updateGuideSize(expanded){
+  $('#playGuide').classList.toggle('guide-expanded',expanded);
+  $('#guideFullscreen').textContent=expanded?'全画面解除':'全画面表示';
+}
+async function leaveGuide(){
+  if(guideNative()){
+    try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document);}
+    catch{if(guideNative())return;}
+  }
+  updateGuideSize(false);
+}
+$('#guideFullscreen').onclick=async()=>{
+  if(guideExpanded())return leaveGuide();
+  const panel=$('#playGuide');
+  updateGuideSize(true);
+  try{await (panel.requestFullscreen||panel.webkitRequestFullscreen)?.call(panel);}
+  catch{/* Keep the in-window layout when native fullscreen is unavailable. */}
+};
+function guideFullscreenChanged(){
+  if(guideNative()||guideExpanded())updateGuideSize(guideNative());
+}
+document.addEventListener('fullscreenchange',guideFullscreenChanged);
+document.addEventListener('webkitfullscreenchange',guideFullscreenChanged);
 function clearPlayGuide(){
+  if(guideExpanded())void leaveGuide();
   guideList?.abort();
   guideList=null;
   resetGuideViewer();

@@ -196,7 +196,23 @@ internal sealed class DesktopForm : Form {
             playerHost.Text=String.IsNullOrWhiteSpace(title)?"GAME PORTAL — ゲーム":"GAME PORTAL — "+new String(title.Where(c=>!Char.IsControl(c)).Take(160).ToArray());
         }else if(playerHost!=null){
             SetPlayerFullscreen(false);var game=playerHost;returningPlayer=true;
-            try{Controls.Add(view);view.Dock=DockStyle.Fill;view.BringToFront();playerHost=null;if(playerNotice!=null){Controls.Remove(playerNotice);playerNotice.Dispose();playerNotice=null;}game.Close();game.Dispose();Activate();view.Focus();}
+            try{
+                // A minimized launcher or a hidden game can leave the WebView
+                // compositor hidden after reparenting. Keep the live document.
+                if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
+                view.Hide();
+                try{
+                    Controls.Add(view);view.Dock=DockStyle.Fill;view.BringToFront();playerHost=null;
+                    if(playerNotice!=null){Controls.Remove(playerNotice);playerNotice.Dispose();playerNotice=null;}
+                    game.Close();game.Dispose();
+                }finally{view.Show();}
+                Activate();view.Focus();
+                int generation=playerWindowGeneration;
+                BeginInvoke(new Action(()=>{
+                    if(IsDisposed||closing||view.IsDisposed||view.Parent!=this||playerHost!=null||generation!=playerWindowGeneration)return;
+                    PerformLayout();view.Refresh();
+                }));
+            }
             finally{returningPlayer=false;}
         }
     }

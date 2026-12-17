@@ -93,6 +93,16 @@ try {
   await expect(page.frameLocator('#attachmentPdf').locator('#page')).toHaveText('1 / 1',{timeout:20000});
   await page.locator('#attachments [data-close]').click();
 
+  const guide=page.locator('#guideSelect');
+  await guide.selectOption({index:await guide.locator('option').evaluateAll(items=>items.findIndex(o=>o.textContent.includes('Handout.pdf')))});
+  const guidePage=page.frameLocator('#guidePdf').locator('#page');
+  await expect(guidePage).toHaveText('1 / 1',{timeout:20000});
+  const pdfHandle=await guidePage.elementHandle();
+  await page.locator('#guideFullscreen').click();
+  await expect(page.locator('#guideFullscreen')).toHaveText('全画面解除');
+  await page.locator('#guideFullscreen').click();
+  await expect(page.locator('#guideFullscreen')).toHaveText('全画面表示');
+  assert.ok(await pdfHandle.evaluate(node=>node.isConnected));
   await page.evaluate(()=>{window.showDirectoryPicker = async ()=>classFolder;});
   await page.locator('#sharePlaying').click();
   await expect(page.locator('#status')).toContainText('教室用フォルダーに共有しました');
