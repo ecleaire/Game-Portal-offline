@@ -390,7 +390,10 @@ try{
   await expect(retryFirst).toBeVisible();
   await pdfView.locator('#forward').click();
   await expect(pdfView.locator('#page')).toHaveText('2 / 3');
-  await pdfView.locator('#back').click();
+  await pdfView.locator('#back').press('Enter');
+  await expect(pdfView.locator('main')).toBeFocused();
+  await player.keyboard.press('ArrowDown');
+  await expect.poll(()=>pdfView.locator('main').evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
   await retryFirst.focus();
   await player.keyboard.press('Enter');
   await expect(pdfView.locator('main')).toBeFocused();
@@ -414,8 +417,9 @@ try{
   await player.locator('#guideToggle').click();
   await player.locator('#guideToggle').click();
   await expect(pdfView.locator('#page')).toHaveText('2 / 3',{timeout:20000});
-  await pdfView.locator('#forward').click();
+  await pdfView.locator('#forward').press('Enter');
   await expect(pdfView.locator('#page')).toHaveText('3 / 3');
+  await expect(pdfView.locator('main')).toBeFocused();
   await expect(pdfView.locator('section').nth(2).locator('canvas')).toBeVisible();
   await pdfView.locator('main').evaluate(el=>el.scrollTop=el.children[2].offsetTop+el.children[2].offsetHeight*.25);
   const fraction=()=>pdfView.locator('main').evaluate(el=>(el.scrollTop-el.children[2].offsetTop)/el.children[2].offsetHeight);
@@ -437,6 +441,25 @@ try{
   await expect.poll(fraction).toBeCloseTo(.25,1);
   await player.locator('#guideSelect').selectOption({index:2});
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  // An incomplete listing while closed must not replace the last viewed file.
+  await player.locator('#guideToggle').click();
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      if(args[3]===false&&activePlay){
+        attachmentTools.listAttachments=list;
+        return (await list(...args)).filter(file=>file.kind==='pdf');
+      }
+      return list(...args);
+    };
+  });
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await expect(player.locator('#guideSelect option')).toHaveCount(1);
+  await expect(player.locator('#playGuide')).toBeHidden();
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideSelect')).toHaveValue('2');
+  await expect(player.locator('#guideImage')).toBeVisible();
   // A temporarily missing share can look like an empty attachments directory.
   await player.evaluate(()=>{
     const list=attachmentTools.listAttachments;

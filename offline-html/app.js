@@ -3482,12 +3482,8 @@ async function startPlayGuide(game,previous=activePlay?.guide,recoverMissing=fal
   updateChoices();
   async function show(refresh=false){
     if(list.signal.aborted||panel.hidden||select.selectedIndex<0)return;
-    const selected=files[select.selectedIndex];
-    state.key=selected.key;
-    state.kind=selected.kind;
-    state.ordinal=files.slice(0,select.selectedIndex).filter(file=>file.kind===selected.kind).length;
     resetGuideViewer();
-    const file=files[select.selectedIndex],read=new AbortController(),message=$('#guideMessage');
+    const read=new AbortController(),message=$('#guideMessage');
     guideRead=read;
     message.hidden=false;
     message.textContent='資料を読み込み中…';
@@ -3505,6 +3501,12 @@ async function startPlayGuide(game,previous=activePlay?.guide,recoverMissing=fal
         updateChoices();
         return show();
       }
+      // A hidden panel can hold a provisional fallback from a partial listing.
+      // Commit the selection only after refreshing, never from that stale option.
+      const file=files[select.selectedIndex];
+      state.key=file.key;
+      state.kind=file.kind;
+      state.ordinal=files.slice(0,select.selectedIndex).filter(item=>item.kind===file.kind).length;
       const blob=await readLaunchPart(read.signal,async signal=>{
         const data=await attachmentTools.readAttachment(folder,game.id,file.key,library.getFile,signal,false);
         signal.throwIfAborted();

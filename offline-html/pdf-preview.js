@@ -59,7 +59,20 @@ function pdfFrame(nonce) {
     } finally { busy = false; }
   }
 
+  let viewWidth, viewHeight;
   function update() {
+    // Scroll and intersection notifications can precede the iframe resize event.
+    // Reanchor before inferring a page from offsets in the new layout.
+    const width=pages.clientWidth, height=pages.clientHeight;
+    if (!width || !height) return;
+    if (width!==viewWidth || height!==viewHeight) {
+      if (viewWidth!==undefined) {
+        const anchor=pages.children[pageNumber-1];
+        pages.scrollTop=anchor.offsetTop+pageFraction*anchor.offsetHeight;
+      }
+      viewWidth=width;
+      viewHeight=height;
+    }
     const point = pages.scrollTop + 2;
     let lo = 0, hi = pages.children.length;
     while (lo + 1 < hi) {
@@ -75,6 +88,11 @@ function pdfFrame(nonce) {
       parent.postMessage({type:'pdf-page',nonce,page:pageNumber,fraction},'*');
     }
     pageLabel.textContent = pageNumber + ' / ' + pdf.numPages;
+    // Keep keyboard scrolling in the document when a boundary disables the focused button.
+    if ((pageNumber === 1 && document.activeElement === previous) ||
+        (pageNumber === pdf.numPages && document.activeElement === next)) {
+      pages.focus({preventScroll:true});
+    }
     previous.disabled = pageNumber === 1;
     next.disabled = pageNumber === pdf.numPages;
   }
@@ -92,6 +110,7 @@ function pdfFrame(nonce) {
         if (isIntersecting) nearby.add(target);
         else {
           nearby.delete(target);
+          if (target.contains(document.activeElement)) pages.focus({preventScroll:true});
           target.replaceChildren();
         }
       }
@@ -119,11 +138,7 @@ function pdfFrame(nonce) {
     pages.onscroll = update;
     previous.onclick = () => { if(pageNumber<=1)return; pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
     next.onclick = () => { if(pageNumber>=pdf.numPages)return; pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
-    window.onresize = () => {
-      const current = pages.children[pageNumber-1];
-      pages.scrollTop = current.offsetTop + pageFraction*current.offsetHeight;
-      update();
-    };
+    window.onresize = update;
     update();
   }
 

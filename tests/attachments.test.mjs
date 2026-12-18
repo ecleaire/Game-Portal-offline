@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {validateAttachments,addAttachments,listAttachments,removeAttachment,listAttachmentTrash,restoreAttachment} from '../offline-html/attachments.js';
+import {moveMaterial,validateAttachments,addAttachments,listAttachments,removeAttachment,listAttachmentTrash,restoreAttachment} from '../offline-html/attachments.js';
 
 function folder(native = false){
   let generatedTimestamp = 0;
@@ -101,4 +101,90 @@ test('native listings use disk timestamps for stale checks even when each File r
   const [backup] = await listAttachmentTrash(root,game);
   await restoreAttachment(root,game,backup,write);
   assert.equal(await active.files.get(listed.key).text(),'%PDF-1.5');
+});
+
+for (const native of [false,true]) {
+  test('failed batch preserves a concurrent replacement, native='+native,async()=>{
+    const root=folder(native);
+    let first;
+    await assert.rejects(addAttachments(root,game,[pdf(),png()],async(dir,key,file)=>{
+      await write(dir,key,file);
+      if (!first) { first=key; return; }
+      await write(dir,first,new File(['%PDF-2.0'],first,{lastModified:dir.files.get(first).lastModified}));
+      throw Error('disconnected');
+    }),/確認/);
+    assert.deepEqual((await listAttachments(root,game)).map(row=>row.key),[first]);
+  });
+
+  test('moving back to default order requires a valid saved record, native='+native,async()=>{
+    const root=folder(native);
+    await addAttachments(root,game,[png(),pdf()],write);
+    const keys=async()=> (await listAttachments(root,game)).map(row=>row.key);
+    const initial=await keys();
+    const save=(dir,key,value)=>write(dir,key,new File([value],key));
+    await moveMaterial(root,game,initial,0,1,save);
+    assert.deepEqual(await keys(),initial.slice().reverse());
+    await assert.rejects(moveMaterial(root,game,initial,0,1,save),/変更/);
+    await assert.rejects(moveMaterial(root,game,await keys(),0,1,(dir,key)=>save(dir,key,'{')),/確認/);
+    await moveMaterial(root,game,await keys(),0,1,save);
+    assert.deepEqual(await keys(),initial.slice().reverse());
+  });
+}
+
+for (const native of [false,true]) {
+  test('failed upload leaves no empty material occupying a slot, native='+native,async()=>{
+    const root=folder(native);
+    await assert.rejects(addAttachments(root,game,[pdf()],async(dir,key)=>{
+      await write(dir,key,new File([],key));
+      throw Error('quota');
+    }),/quota/);
+    assert.deepEqual(await listAttachments(root,game),[]);
+  });
+
+  test('retry deletion after interrupted backup and restore, native='+native,async()=>{
+    const root=folder(native);
+    await addAttachments(root,game,[pdf()],write);
+    const [row]=await listAttachments(root,game,undefined,true);
+    await assert.rejects(removeAttachment(root,game,row,async(dir,key)=>{
+      await write(dir,key,new File([],key));
+      const get=dir.getFileHandle.bind(dir);
+      dir.getFileHandle=async name=>({
+        ...await get(name),
+        async createWritable({mode}){
+          assert.equal(mode,'exclusive');
+          let pending;
+          return {write:async file=>{pending=file;},close:()=>write(dir,name,pending),abort:async()=>{}};
+        }
+      });
+      throw Error('offline');
+    }),/offline/);
+    assert.equal((await listAttachments(root,game)).length,1);
+    await removeAttachment(root,game,row,write);
+    const [backup]=await listAttachmentTrash(root,game);
+    await restoreAttachment(root,game,backup,write);
+    assert.deepEqual((await listAttachments(root,game)).map(item=>item.key),[row.key]);
+  });
+}
+
+test('retry aborts when another writer fills the empty backup during repair',async()=>{
+  const root=folder();
+  await addAttachments(root,game,[pdf()],write);
+  const [row]=await listAttachments(root,game,undefined,true);
+  let aborted=false;
+  await assert.rejects(removeAttachment(root,game,row,async(dir,key)=>{
+    await write(dir,key,new File([],key));
+    const get=dir.getFileHandle.bind(dir);
+    dir.getFileHandle=async name=>({
+      ...await get(name),
+      createWritable:async()=>({
+        write:()=>write(dir,key,pdf()),
+        close:async()=>assert.fail('unexpected overwrite'),
+        abort:async()=>{aborted=true;}
+      })
+    });
+    throw Error('offline');
+  }),/offline/);
+  await assert.rejects(removeAttachment(root,game,row,write),/変わりました/);
+  assert.equal(aborted,true);
+  assert.equal((await listAttachments(root,game)).length,1);
 });

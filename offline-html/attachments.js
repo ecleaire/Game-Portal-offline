@@ -137,7 +137,7 @@ async function readOrder(folder) {
   if (file && file.size <= 2048) {
     try {
       const data = JSON.parse(await file.text());
-      if (data?.schema === 1 && Array.isArray(data.ids) && data.ids.length <= 20 &&
+      if (data?.schema === 1 && Array.isArray(data.ids) && data.ids.length <= 20 && new Set(data.ids).size === data.ids.length &&
           data.ids.every(id=>typeof id==='string' && /^[a-f0-9]{32}$/.test(id)))
         return new Map(data.ids.map((id,i)=>[id,i]));
     } catch (error) { if (!(error instanceof SyntaxError)) throw error; }
@@ -156,7 +156,10 @@ export async function moveMaterial(root, gameId, expected, index, direction, wri
   [current[index],current[dest]]=[current[dest],current[index]];
   const ids = current.map(key=>key.slice(0,32));
   await writeFile(folder,'order.json',JSON.stringify({schema:1,ids}));
-  if (JSON.stringify(await keys())!==JSON.stringify(current))
+  // A missing or truncated order file can yield the same default listing.
+  const stored = await readOrder(folder);
+  if (stored.size !== ids.length || ids.some((id,i)=>stored.get(id)!==i) ||
+      JSON.stringify(await keys())!==JSON.stringify(current))
     throw new Error('資料の順番を確認できませんでした。資料一覧を開き直してください。');
 }
 
@@ -177,16 +180,28 @@ export async function addAttachments(root, gameId, files, writeFile) {
       const basename = Array.from(normalized.slice(0, -extension.length)).slice(0, 45).join('') || '添付';
       const key = crypto.randomUUID().replaceAll('-', '') + '-' + basename + extension;
       const digest = await hashFile(file);
-      added.push(key);
+      const entry = {key,digest};
+      added.push(entry);
       await writeFile(folder, key, file);
-      await verifyFile(folder, key, digest);
+      const saved = await getCurrentFile(folder,key);
+      if (saved) entry.digest = await hashFile(saved);
+      if (!saved || entry.digest !== digest) throw new Error('添付ファイルの保存内容が一致しません。');
     }
     // Recheck after writing in case another PC added attachments concurrently.
     checkCounts(await listFolder(folder));
   } catch (error) {
     let cleanupFailed = false;
-    for (const key of added) {
-      try { await folder.removeEntry(key); }
+    for (const {key,digest} of added) {
+      try {
+        const current = await getCurrentFile(folder,key);
+        if (!current) continue;
+        // Failed writes can leave an empty placeholder at this batch’s UUID.
+        if (current.size ? await hashFile(current) !== digest : (await attachmentVersion(folder,key))?.size !== 0) {
+          cleanupFailed = true;
+          continue;
+        }
+        await folder.removeEntry(key);
+      }
       catch (cleanup) { if (cleanup.name !== 'NotFoundError') cleanupFailed = true; }
     }
     if (cleanupFailed) throw new Error('添付ファイルの保存結果を確認できません。一覧を開き直して確認してください。', {cause: error});
@@ -208,6 +223,20 @@ function attachmentKey(key) {
   return key;
 }
 
+async function fillEmptyAttachment(folder,key,content) {
+  const handle = await folder.getFileHandle(key);
+  const writer = await handle.createWritable({mode:'exclusive'});
+  try {
+    if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
+    await writer.write(content);
+    if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
+    await writer.close();
+  } catch (error) {
+    await writer.abort().catch(() => {});
+    throw error;
+  }
+}
+
 export async function removeAttachment(root, gameId, row, writeFile) {
   const key = attachmentKey(row.key);
   const folder = await attachmentFolder(root, gameId);
@@ -222,6 +251,7 @@ export async function removeAttachment(root, gameId, row, writeFile) {
   const trash = await (await attachmentFolder(root, gameId, true, 'attachment-trash')).getDirectoryHandle(digest, {create:true});
   const prior = await getCurrentFile(trash, key);
   if (!prior) await writeFile(trash, key, first);
+  else if (!prior.size) await fillEmptyAttachment(trash,key,first);
   await verifyFile(trash, key, digest);
   const current = await getCurrentFile(folder, key);
   if (!current || await hashFile(current) !== digest || !sameAttachmentVersion(await attachmentVersion(folder, key), row)) {
@@ -263,19 +293,8 @@ export async function restoreAttachment(root, gameId, row, writeFile) {
   checkCounts([...rows, {kind:fileKind(key)}]);
   const existing = await getCurrentFile(active,key);
   if (existing?.size) throw new Error('添付は既に復元されています。一覧を開き直してください。');
-  if (existing) {
-    const handle = await active.getFileHandle(key);
-    const writer = await handle.createWritable({mode:'exclusive'});
-    try {
-      if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
-      await writer.write(backup);
-      if ((await handle.getFile()).size) throw new Error('添付が変わりました。一覧を開き直してください。');
-      await writer.close();
-    } catch (error) {
-      await writer.abort().catch(() => {});
-      throw error;
-    }
-  } else await writeFile(active,key,backup);
+  if (existing) await fillEmptyAttachment(active,key,backup);
+  else await writeFile(active,key,backup);
   await verifyFile(active,key,digest);
   // Keep the checked backup, including when removal or restore is interrupted.
 }
