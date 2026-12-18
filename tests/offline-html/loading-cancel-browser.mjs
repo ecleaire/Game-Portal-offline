@@ -38,7 +38,12 @@ try{
  await page.evaluate(()=>reportHalf());
  await expect(progress).toHaveAttribute('value','50');
  await expect(page.locator('#loadDetail')).toContainText('50%');
+ await expect(page.locator('#fullscreen')).toBeDisabled();
+ await page.evaluate(()=>{window.emptyExpand=0;document.querySelector('#frame').requestFullscreen=async()=>{window.emptyExpand++;};});
+ await page.keyboard.press('Alt+Enter');
+ assert.equal(await page.evaluate(()=>window.emptyExpand),0);
  await page.evaluate(()=>finishHtml());
+ await expect(page.locator('#fullscreen')).toBeEnabled();
  await expect(page.locator('#loadStage')).toBeHidden();
  await page.locator('#closePlayer').click();
  await page.waitForFunction(()=>!busy&&!playerRequest);
@@ -263,6 +268,7 @@ try{
  });
  await expect(page.locator('#retryPlaying')).toBeVisible();
  await expect(page.locator('#playerStatus')).toContainText('Godotの起動に失敗');
+ await expect(page.locator('#fullscreen')).toBeDisabled();
  assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
  await page.evaluate(()=>restoreGodotFixture());
  await page.locator('#closePlayer').click();
@@ -293,6 +299,39 @@ try{
    }
    await page.evaluate(()=>restoreGodotFixture());
    await page.locator('#closePlayer').click();
+   await expect(page.locator('#player')).toBeHidden();
+ }
+ // Keep save messages live while a delayed startup races with navigation.
+ for(const [button,confirmed] of [['closePlayer',true],['closePlayer',false],['reloadPlaying',false]]){
+   await page.evaluate(()=>{
+     const start=player.startPlayer;
+     window.lateReady=null;
+     player.startPlayer=(frame,options,preview,notify)=>{
+       player.startPlayer=start;
+       const stop=start(frame,options,preview,msg=>{
+         if(msg.type==='ready')window.lateReady=()=>notify(msg);
+         else notify(msg);
+       });
+       const checkpoint=stop.waitForSaveMessages;
+       stop.waitForSaveMessages=()=>{
+         stop.waitForSaveMessages=checkpoint;
+         return new Promise(resolve=>{window.finishCheck=resolve;});
+       };
+       return stop;
+     };
+   });
+   await first().click();
+   await page.waitForFunction(()=>!!window.lateReady);
+   await page.locator('#'+button).click();
+   await page.evaluate(()=>lateReady());
+   assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
+   await page.evaluate(result=>finishCheck(result),confirmed);
+   if(!confirmed){
+     await page.waitForFunction(()=>!playerRequest&&!!activePlay?.startedAt);
+     await expect(page.locator('#frame')).toHaveCSS('opacity','1');
+     await expect(page.locator('#playerStatus')).toContainText('最後のセーブ');
+     await page.locator('#closePlayer').click();
+   }
    await expect(page.locator('#player')).toBeHidden();
  }
  // A delayed ready event must not permanently cover a playable frame.

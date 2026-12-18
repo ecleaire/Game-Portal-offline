@@ -209,7 +209,12 @@ try{
   });
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideRetry')).toBeVisible();
+  await player.locator('#guideSelect').selectOption({index:2});
+  await expect(player.locator('#guideRetry')).toBeVisible();
   await player.locator('#guideRetry').click();
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  await expect(player.locator('#guideSelect')).toHaveValue('2');
+  await player.locator('#guideSelect').selectOption({index:0});
   await expect(player.locator('#guideRetry')).toBeHidden();
   assert.ok(await player.evaluate(()=>window.originalGameFrame===document.querySelector('#frame')));
   await expect(player.locator('#guideImage')).toBeVisible();
@@ -278,11 +283,23 @@ try{
   await expect(player.locator('#guideRetry')).toBeHidden();
   await expect(player.locator('#guidePdf')).toBeHidden();
   await expect(player.locator('#guideImage')).toBeVisible();
+  // Fail only the second page's first render in the isolated PDF fixture.
+  await player.locator('#guidePdf').evaluate(frame=>{
+    const descriptor=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,'srcdoc');
+    Object.defineProperty(frame,'srcdoc',{configurable:true,set(value){
+      delete this.srcdoc;
+      descriptor.set.call(this,value.replace('page = await pdf.getPage(',
+        "if(sheet.dataset.number==='2'&&!window.failedOnce){window.failedOnce=true;throw Error('temporary canvas failure');} page = await pdf.getPage("));
+    }});
+  });
   await player.locator('#guideSelect').selectOption({index:1});
   const pdfView=player.frameLocator('#guidePdf');
   await expect(pdfView.locator('#page')).toHaveText('1 / 3',{timeout:20000});
   await pdfView.locator('#forward').click();
   await expect(pdfView.locator('#page')).toHaveText('2 / 3');
+  await pdfView.getByRole('button',{name:'2ページ目を再読み込み'}).click({timeout:10000});
+  await expect(pdfView.locator('section').nth(1).locator('canvas')).toBeVisible();
+  assert.ok(await player.evaluate(()=>window.originalGameFrame===document.querySelector('#frame')));
   for(const expanded of [false,true,false]){
     if(expanded!==await player.locator('#playGuide').evaluate(el=>el.classList.contains('guide-expanded')))await guideButton.click();
     await expect(pdfView.locator('#page')).toHaveText('2 / 3');

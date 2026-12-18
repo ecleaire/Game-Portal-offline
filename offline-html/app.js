@@ -460,7 +460,6 @@ function writeControls() {
   $('#addTag').disabled=pendingEdit;
   $('#cropFields').disabled=pendingEdit||!$('#enableCrop').checked;
   for(const button of document.querySelectorAll('[data-retry-settings]'))button.disabled=!editingEnabled;
-  $('#fullscreen').disabled = !activePlay || !stopGame;
   $('#exportSave').disabled=!activePlay||!stopGame;$('#importSaveButton').disabled=!activePlay||!stopGame;
   $('#captureReason').textContent = !editingEnabled ? '画像を設定するには「設定」で追加・編集を有効にしてください。' : '';
   $('#captureButton').title = $('#captureReason').textContent; $('#captureButton').setAttribute('aria-describedby','captureReason');
@@ -1878,7 +1877,12 @@ $('#focusPlay').onclick=()=>{
   $('#player').scrollTop=0;
   if(!$('#frame').hidden)$('#frame').focus({preventScroll:true});
 };
+function canExpandGame(){
+  return !!activePlay && !!stopGame && !playerRequest && !$('#frame').hidden &&
+    $('#loadStage').hidden && $('#retryPlaying').hidden;
+}
 function updateGameLoadControls(){
+  $('#fullscreen').disabled=!canExpandGame();
   setPlayLayout();
   $('#reloadPlaying').disabled=!openedGame||openedGame.kind==='exe';
   const runningWithSaves = launcherEdition==='creator' && !!activePlay?.supportsSave && !!stopGame;
@@ -1908,6 +1912,12 @@ function requestPlayerOperation(kind,temporary=temporaryPlay){
   interruptPlayerReads();$('#loadStage').hidden=true;$('#playerStatus').textContent=kind==='reload'?'ゲームを再起動しています…':'一覧へ戻っています…';updateGameLoadControls();
   return playerRequest;
 }
+function retainPlayerAfterSaveFailure(){
+  playerRequest=null;
+  // The running iframe survived the cancelled navigation. Resume its UI
+  // only after the checkpoint result, without reopening any file reads.
+  if(gameLoading?.cancelled && stopGame)gameLoading.resumeFrame?.();
+}
 function runPlayerReloads(){
   if(playerReloadWorker)return playerReloadWorker;
   playerReloadWorker=(async()=>{
@@ -1915,7 +1925,7 @@ function runPlayerReloads(){
       const request=playerRequest;
       const saved = await saveBeforeLeavingPlayer();
       if (playerRequest !== request) continue;
-      if (!saved) { playerRequest = null; return; }
+      if (!saved) { retainPlayerAfterSaveFailure(); return; }
       stopPlayer();$('#frame').hidden=true;$('#playerStatus').textContent='ゲームを再起動しています…';
       // A cancelled read settles promptly. A started write must finish before
       // another action or play session can begin; the List button stays usable.
@@ -2188,6 +2198,7 @@ async function loadGame(game,task) {
     session.startupNoticeTimer=setTimeout(()=>{
       if(activePlay!==session||gameLoading!==task||task.cancelled||playerReady||playerFailed||playerRequest)return;
       $('#loadStage').hidden=true;
+      updateGameLoadControls();
       openSessionGuide();
       if($('#playerStatus').textContent===loadingStatus){
         loadingStatus='起動に時間がかかっています。ゲーム画面を確認し、動かない場合は「ゲームを再起動」を押してください。';
@@ -2206,15 +2217,31 @@ async function loadGame(game,task) {
     warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
     $('#playLayout').before(warning);
     markPlaying(session);
-    stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, message => {
+    let deferredStartup=null;
+    task.resumeFrame=()=>{
+      if(activePlay!==session)return;
+      task.cancelled=false;
+      showFrame();
+      const pending=deferredStartup;
+      deferredStartup=null;
+      if(pending)onPlayerMessage(pending);
+    };
+    function onPlayerMessage(message){
       if (activePlay !== session) return;
+      // Keep accepting saves during the checkpoint, but never record a
+      // launch or steal focus for a game the user is already leaving.
+      if(task.cancelled && playerRequest && message?.type!=='save'){
+        if(message?.type==='error'||message?.type==='webgl-failed'||(message?.type==='ready'&&!deferredStartup))deferredStartup=message;
+        return;
+      }
       if(message?.type==='webgl-failed' && !playerRequest) {
         warning.hidden=true;
         health.playback='failed';
         $('#playerStatus').textContent=recordFailure('WebGLで描画できません。ほかのゲームを閉じて再試行してください。改善しない場合はChromeでHTML版を開き、グラフィックアクセラレーションを確認してください。','WEBGL_FAILED').display;
         $('#retryPlaying').hidden=false;
         $('#loadStage').hidden=true;
-        if (gameLoading===task) { gameLoading=null;updateGameLoadControls(); }
+        if (gameLoading===task) gameLoading=null;
+        updateGameLoadControls();
         playerFailed=true;
         revealFrame();
         return;
@@ -2234,13 +2261,14 @@ async function loadGame(game,task) {
       if(message?.type==='error') health.playback='failed';
       if(message?.type==='unresponsive' && !playerFailed && !playerRequest) warning.hidden=false;
       if(message?.type==='responsive'||message?.type==='error') warning.hidden=true;
-      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}const firstReady=!playerReady;playerReady=true;
+      if(message?.type==='ready'&&!playerFailed){if(gameLoading===task)gameLoading=null;const firstReady=!playerReady;playerReady=true;
         if(firstReady && !task.cancelled && task.focusRevision===interactionRevision && document.hasFocus() && $('#player').contains(document.activeElement) && document.activeElement!==frame) frame.focus({preventScroll:true});
-        $('#loadStage').hidden=true;if(firstReady){openSessionGuide();void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
-      if(message?.type==='error'){if(gameLoading===task){gameLoading=null;updateGameLoadControls();}playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=recordFailure(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;}
+        $('#loadStage').hidden=true;updateGameLoadControls();if(firstReady){openSessionGuide();void makeCover(session,game,()=>playerFailed||!warning.hidden);session.startedAt=performance.now();void changeGameView(game,{played:true}).catch(error=>status('プレイ履歴を記憶できませんでした：'+error.message));}if($('#playerStatus').textContent===loadingStatus)$('#playerStatus').textContent='';$('#retryPlaying').hidden=true;}
+      if(message?.type==='error'){if(gameLoading===task)gameLoading=null;playerFailed=true;$('#loadStage').hidden=true;$('#playerStatus').textContent=recordFailure(String(message.message).slice(0,500),'PLAYER_RUNTIME').display;$('#retryPlaying').hidden=false;updateGameLoadControls();}
       if(message?.type==='status'&&!playerReady&&!playerFailed&&$('#playerStatus').textContent===loadingStatus){loadingStatus=String(message.message).slice(0,500);$('#playerStatus').textContent=loadingStatus;}
       if (message?.type === 'save') receiveSave(session, message.data);
-    });
+    }
+    stopGame = player.startPlayer(frame, {...options, volume: currentGameVolume()}, preview, onPlayerMessage);
   } catch (e) { if(activePlay!==session)return;$('#loadStage').hidden=true;stopPlayer();if(task.cancelled)return;$('#playerStatus').textContent='ゲームを開けませんでした。接続・作品のファイルを確認して再試行してください：'+e.message;$('#retryPlaying').hidden=false;throw new Error($('#playerStatus').textContent,{cause:e}); }
   finally{loading=false;if(releaseRequested)unlock();}
 }
@@ -2965,7 +2993,7 @@ function closePlayer(discard = false) {
       }
       const saved = await saveBeforeLeavingPlayer();
       if (playerRequest !== request) continue;
-      if (!saved) { playerRequest = null; return; }
+      if (!saved) { retainPlayerAfterSaveFailure(); return; }
       break;
     }
     if (!request || playerRequest !== request || request.kind !== 'close') return;
@@ -3032,7 +3060,7 @@ window.addEventListener('keydown', event => {
   if (!event.repeat) {if(guideExpanded())leaveGuide();else void toggleGameFullscreen();}
 }, true);
 async function toggleGameFullscreen() {
-  if (!activePlay || playerRequest || !$('#player').open || $('#frame').hidden ||
+  if (!canExpandGame() || !$('#player').open ||
       document.querySelector('dialog[open]:not(#player)')) return;
   const frame = $('#frame');
   frame.focus({preventScroll:true});
@@ -3365,16 +3393,26 @@ async function startPlayGuide(game,previous=activePlay?.guide){
   files=displayMaterials(files.filter(f=>f.kind!=='project'));
   if(!files.length)return;
   const select=$('#guideSelect'),toggle=$('#guideToggle'),panel=$('#playGuide');
-  const state={key:previous?.key,closed:previous?.closed===true,pages:previous?.pages??new Map()};
+  const state={key:previous?.key,kind:previous?.kind,ordinal:previous?.ordinal,closed:previous?.closed===true,pages:previous?.pages??new Map()};
   if(activePlay)activePlay.guide=state;
   function updateChoices(){
     select.replaceChildren(...files.map((f,i)=>new Option((i+1)+' / '+files.length+'　'+f.name,String(i))));
-    select.selectedIndex=Math.max(0,files.findIndex(file=>file.key===state.key));
+    let index=files.findIndex(file=>file.key===state.key);
+    // A replaced attachment receives a new key. Preserve the numbered
+    // image/PDF choice, but never reuse the old file's PDF scroll position.
+    if(index<0 && state.kind){
+      const matches=files.filter(file=>file.kind===state.kind);
+      if(matches.length)index=files.indexOf(matches[Math.min(state.ordinal,matches.length-1)]);
+    }
+    select.selectedIndex=Math.max(0,index);
   }
   updateChoices();
   async function show(refresh=false){
     if(list.signal.aborted||panel.hidden||select.selectedIndex<0)return;
-    state.key=files[select.selectedIndex].key;
+    const selected=files[select.selectedIndex];
+    state.key=selected.key;
+    state.kind=selected.kind;
+    state.ordinal=files.slice(0,select.selectedIndex).filter(file=>file.kind===selected.kind).length;
     resetGuideViewer();
     const file=files[select.selectedIndex],read=new AbortController(),message=$('#guideMessage');
     guideRead=read;

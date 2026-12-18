@@ -32,6 +32,18 @@ function pdfFrame(nonce) {
     }
   }
 
+  function showPageRetry(sheet) {
+    if(!nearby.has(sheet))return;
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent=sheet.dataset.number+'ページ目を再読み込み';
+    retry.onclick=()=>{
+      sheet.replaceChildren();
+      void fill();
+    };
+    sheet.replaceChildren('このページを表示できません。',retry);
+  }
+
   async function fill() {
     if (busy) return;
     busy = true;
@@ -41,7 +53,7 @@ function pdfFrame(nonce) {
           .sort((a,b)=>Math.abs(a.dataset.number-pageNumber)-Math.abs(b.dataset.number-pageNumber))[0];
         if (!sheet) break;
         try { await render(sheet); }
-        catch { sheet.textContent = 'このページを表示できません。'; }
+        catch { showPageRetry(sheet); }
       }
     } finally { busy = false; }
   }
@@ -96,7 +108,7 @@ function pdfFrame(nonce) {
       const target=pages.children[initialPage-1];
       if(target!==first){
         nearby.add(target);
-        try{await render(target);}catch{target.textContent='このページを表示できません。';}
+        try{await render(target);}catch{showPageRetry(target);}
       }
       pages.scrollTop=target.offsetTop+(initialFraction||0)*target.offsetHeight;
     }
