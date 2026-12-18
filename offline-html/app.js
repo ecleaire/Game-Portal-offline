@@ -1109,6 +1109,13 @@ async function refreshReactions(view){
 }
 function showReactionStrip(button,game,counts){
   if(!button)return;
+  if(game.identityConflict){
+    button.disabled=true;
+    button.textContent='作品IDが重複しています';
+    button.title='作品を区別できないためリアクションは利用できません。';
+    button.setAttribute('aria-label',button.title);
+    return;
+  }
   if(!counts)try{
     const raw=localStorage.getItem(reactionPrefix(localLibrary)+game.id);
     counts=raw?parseReaction(raw,{id:localLibrary,game}):{};
@@ -1133,7 +1140,7 @@ window.addEventListener('storage',event=>{
   }
 });
 function addReaction(view,type){
-  if(localStorage.getItem(view.key)!==view.raw)return false;
+  if(view.game.identityConflict||view.id!==localLibrary||localStorage.getItem(view.key)!==view.raw)return false;
   const counts={...view.counts,[type]:view.counts[type]+1};
   const raw=reactionText(view,counts,view.raw?JSON.parse(view.raw).rev+1:1);
   parseReaction(raw,view);
@@ -1146,7 +1153,7 @@ function addReaction(view,type){
 function showPlayReactions(game){
   const row=$('#playReactions'), notice=$('#playReactionNotice');
   const id=localLibrary, key=reactionPrefix(id)+game.id;
-  row.hidden=!reactionId.test(id)||!reactionId.test(game.id);
+  row.hidden=!!game.identityConflict||!reactionId.test(id)||!reactionId.test(game.id);
   notice.hidden=true;
   if(row.hidden)return;
   const view={game,id,key};
@@ -1158,7 +1165,28 @@ function showPlayReactions(game){
     notice.hidden=false;
     notice.textContent='リアクションを保存できません。端末の記録と空き容量を確認してください。';
   }
-  try{read();}catch{row.replaceChildren();failed();return;}
+  try{read();}catch{
+    row.replaceChildren();
+    notice.textContent='この端末のリアクションを読み込めません。';
+    notice.hidden=false;
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.className='secondary';
+    retry.textContent='リアクションを再読み込み';
+    retry.onclick=event=>{
+      if(!notice.contains(retry)||notice.hidden||openedGame?.id!==game.id||localLibrary!==id||playerRequest)return;
+      showPlayReactions(openedGame);
+      if(!notice.hidden)notice.querySelector('button')?.focus({preventScroll:true});
+      else if(event.detail && canExpandGame())$('#frame').focus({preventScroll:true});
+      else row.querySelector('button')?.focus({preventScroll:true});
+    };
+    notice.append(retry);
+    return;
+  }
+  // The list can retain an unavailable count after a transient storage
+  // failure. Reuse the successful read without scanning other cards.
+  const cached=cardCache.get(game.path);
+  if(cached?.game.id===game.id)showReactionStrip(cached.node.querySelector('.react-open'),cached.game,view.counts);
   if(row.dataset.reactionKey===key && row.children.length===reactionTypes.length){
     for(const item of row.children)item.lastChild.textContent=String(view.counts[item.dataset.key]);
     return;
@@ -1169,20 +1197,27 @@ function showPlayReactions(game){
     button.type='button';button.className='secondary';button.dataset.key=type;
     count.textContent=String(view.counts[type]);button.append(label+' ',count);
     button.onclick=event=>{
-      if(openedGame?.id!==game.id||localLibrary!==id||!row.contains(button))return;
+      if(openedGame?.id!==game.id||openedGame.identityConflict||row.hidden||localLibrary!==id||!row.contains(button))return;
       try{
         read();
         if(!addReaction(view,type))throw Error('changed');
         for(const item of row.children)item.lastChild.textContent=String(view.counts[item.dataset.key]);
         notice.hidden=true;
       }catch{failed();}
-      if(event.detail && activePlay && !$('#frame').hidden)$('#frame').focus({preventScroll:true});
+      if(!event.detail || playerRequest || !$('#player').open)return;
+      // The loading iframe may be replaced. Restore input on the new frame
+      // only if this click is still the user's most recent interaction.
+      if(gameLoading && !gameLoading.cancelled && !$('#loadStage').hidden){
+        gameLoading.focusRevision=interactionRevision;
+      }else if(canExpandGame() && !guideExpanded()){
+        $('#frame').focus({preventScroll:true});
+      }
     };
     return button;
   }));
 }
 function openReactions(game){
-  if(!game||busy||!root)return;
+  if(!game||game.identityConflict||busy||!root)return;
   const id=localLibrary,key=reactionPrefix(id)+game.id;
   const view=reactionView={game,folder:root,id,key,counts:reactionCounts({schema:1,picks:[]}),read:0,totals:null,blocked:!reactionId.test(id)||!reactionId.test(game.id)};
   const notice=$('#reactionStatus');
@@ -2191,11 +2226,13 @@ async function loadGame(game,task) {
     function openSessionGuide(){
       if(guideStarted||task.cancelled||activePlay!==session)return;
       guideStarted=true;
-      void startPlayGuide(game,task.guide);
+      void startPlayGuide(game,task.guide,!!task.guide?.key);
     }
     // Some HTML games accept input before their load event ever arrives.
     // Expose the frame without ending the session or faking a ready signal.
-    session.startupNoticeTimer=setTimeout(()=>{
+    let slowStartup=false;
+    function exposeSlowStartup(){
+      slowStartup=true;
       if(activePlay!==session||gameLoading!==task||task.cancelled||playerReady||playerFailed||playerRequest)return;
       $('#loadStage').hidden=true;
       updateGameLoadControls();
@@ -2204,7 +2241,8 @@ async function loadGame(game,task) {
         loadingStatus='起動に時間がかかっています。ゲーム画面を確認し、動かない場合は「ゲームを再起動」を押してください。';
         $('#playerStatus').textContent=loadingStatus;
       }
-    },30000);
+    }
+    session.startupNoticeTimer=setTimeout(exposeSlowStartup,30000);
     frame.removeAttribute('srcdoc');previousFrame.replaceWith(frame);
     loadingStage(task,'ゲームを準備中',false);
     loadingStage(task,'ゲーム画面を起動中');
@@ -2225,6 +2263,8 @@ async function loadGame(game,task) {
       const pending=deferredStartup;
       deferredStartup=null;
       if(pending)onPlayerMessage(pending);
+      else if(slowStartup)exposeSlowStartup();
+      else $('#loadStage').hidden=false;
     };
     function onPlayerMessage(message){
       if (activePlay !== session) return;
@@ -3310,6 +3350,14 @@ function resetGuideViewer(){
   $('#guideRetry').hidden=true;
   $('#guideRetry').onclick=null;
 }
+// Restore game input only for pointer activation. Never move focus on a
+// delayed read, automatic guide opening or keyboard navigation.
+function restoreGuideInput(event,frame=$('#frame'),revision=interactionRevision){
+  if(!event?.detail || revision!==interactionRevision || frame!==$('#frame') ||
+     !canExpandGame() || guideExpanded() || guideNative() || !$('#player').open ||
+     document.querySelector('dialog[open]:not(#player)'))return;
+  frame.focus({preventScroll:true});
+}
 const guideExpanded=()=>$('#playGuide').classList.contains('guide-expanded');
 const guideNative=()=>(document.fullscreenElement||document.webkitFullscreenElement)===$('#playGuide');
 let guideTransition=false, guideWasNative=false;
@@ -3326,8 +3374,13 @@ async function leaveGuide(){
   catch{if(guideNative()&&!$('#playGuide').hidden)updateGuideSize(true);}
   finally{guideTransition=false;guideWasNative=guideNative();}
 }
-$('#guideFullscreen').onclick=async()=>{
-  if(guideExpanded())return leaveGuide();
+$('#guideFullscreen').onclick=async event=>{
+  if(guideExpanded()){
+    const frame=$('#frame'),revision=interactionRevision;
+    await leaveGuide();
+    restoreGuideInput(event,frame,revision);
+    return;
+  }
   const panel=$('#playGuide');
   if(guideTransition||panel.hidden)return;
   guideTransition=true;
@@ -3357,7 +3410,9 @@ function clearPlayGuide(){
   guideList=null;
   resetGuideViewer();
   $('#guideSelect').replaceChildren();
-  $('#guideSelect').onchange=null;
+  const select=$('#guideSelect');
+  select.disabled=false;
+  select.onchange=select.onmousedown=select.onkeydown=select.onblur=null;
   $('#guideToggle').textContent='資料を開く';
   $('#guideToggle').onclick=null;
   $('#guideToggle').hidden=true;
@@ -3373,20 +3428,38 @@ function displayMaterials(files){
     return {...file,name:label+' '+(++numbers[file.kind])};
   });
 }
-async function startPlayGuide(game,previous=activePlay?.guide){
+async function startPlayGuide(game,previous=activePlay?.guide,recoverMissing=false){
   clearPlayGuide();
   if(game.identityConflict||!game.id)return;
-  const folder=root,list=new AbortController();
+  const folder=root,expectedId=localLibrary,list=new AbortController();
   guideList=list;
+  // A remounted share may reuse the same folder handle and attachment keys.
+  // Check after each read, before exposing the names or bytes to the viewer.
+  async function verifyGuideSource(signal){
+    const found=expectedId?await library.loadLibraryId(folder):expectedId;
+    signal.throwIfAborted();
+    if(root!==folder||localLibrary!==expectedId||found!==expectedId)throw libraryIdentityError();
+  }
+  async function readGuideList(signal){
+    const entries=await attachmentTools.listAttachments(folder,game.id,signal,false);
+    signal.throwIfAborted();
+    if(entries.length)await verifyGuideSource(signal);
+    return entries;
+  }
   let files;
   try{
-    files=await readLaunchPart(list.signal,signal=>attachmentTools.listAttachments(folder,game.id,signal,false));
+    files=await readLaunchPart(list.signal,readGuideList);
+    // Missing folders and empty folders look alike on some shares. Offer
+    // recovery only for previously viewed materials or an explicit retry.
+    if(recoverMissing&&!files.some(file=>file.kind!=='project')){
+      throw new Error('前回の資料が見つかりません。');
+    }
   }catch{
     if(list.signal.aborted||root!==folder)return;
     const retry=$('#guideToggle');
     retry.hidden=false;
     retry.textContent='資料を再読み込み';
-    retry.onclick=()=>{if(!list.signal.aborted&&root===folder)void startPlayGuide(game,previous);};
+    retry.onclick=event=>{if(!list.signal.aborted&&root===folder){restoreGuideInput(event);void startPlayGuide(game,{...previous,closed:false},true);}};
     return;
   }
   if(list.signal.aborted||root!==folder)return;
@@ -3421,20 +3494,37 @@ async function startPlayGuide(game,previous=activePlay?.guide){
     try{
       if(refresh){
         // A replacement in a shared folder has a new storage key.
-        const latest=await readLaunchPart(read.signal,signal=>attachmentTools.listAttachments(folder,game.id,signal,false));
+        // Do not let an obsolete option cancel the fresh listing.
+        select.disabled=true;
+        const latest=await readLaunchPart(read.signal,readGuideList);
         if(read.signal.aborted||list.signal.aborted||root!==folder)return;
         const materials=displayMaterials(latest.filter(f=>f.kind!=='project'));
         if(!materials.length)throw new Error('資料が見つかりません。共有先を確認してください。');
         files=materials;
+        select.disabled=false;
         updateChoices();
         return show();
       }
-      const blob=await readLaunchPart(read.signal,signal=>attachmentTools.readAttachment(folder,game.id,file.key,library.getFile,signal,false));
+      const blob=await readLaunchPart(read.signal,async signal=>{
+        const data=await attachmentTools.readAttachment(folder,game.id,file.key,library.getFile,signal,false);
+        signal.throwIfAborted();
+        await verifyGuideSource(signal);
+        return data;
+      });
       if(read.signal.aborted)return;
       if(file.kind==='pdf'){
         $('#guidePdf').hidden=false;
         await readLaunchPart(read.signal,signal=>pdfPreview.showPDFInFrame($('#guidePdf'),blob,signal,{
           ...state.pages.get(file.key), lifetime:read.signal,
+          onControl:action=>{
+            if(read.signal.aborted||panel.hidden||playerRequest||!activePlay||!$('#player').open||
+                document.querySelector('dialog[open]:not(#player)'))return;
+            if(action==='list')void closePlayer();
+            if(action==='fullscreen'){
+              if(guideExpanded())void leaveGuide();
+              else void toggleGameFullscreen();
+            }
+          },
           onPage:position=>state.pages.set(file.key,position)
         }));
       }else{
@@ -3448,15 +3538,31 @@ async function startPlayGuide(game,previous=activePlay?.guide){
     }catch(error){
       if(read.signal.aborted)return;
       resetGuideViewer();
+      select.disabled=false;
       message.hidden=false;
       message.textContent='資料を表示できません。'+numberedMessage(error);
       $('#guideRetry').hidden=false;
-      $('#guideRetry').onclick=()=>show(true);
+      $('#guideRetry').onclick=event=>{
+        // The retry button disappears immediately. Keep keyboard navigation
+        // inside the guide instead of dropping focus onto the document.
+        if(!event.detail||guideExpanded())select.focus({preventScroll:true});
+        else restoreGuideInput(event);
+        return show(true);
+      };
     }
   }
-  select.onchange=()=>show();
+  // A native select's change event does not carry click detail.
+  let mouseChoice=null;
+  select.onmousedown=event=>{mouseChoice=event.button===0?event:null;};
+  select.onkeydown=select.onblur=()=>{mouseChoice=null;};
+  select.onchange=()=>{
+    const click=mouseChoice;
+    mouseChoice=null;
+    if(document.activeElement===select)restoreGuideInput(click);
+    return show();
+  };
   toggle.hidden=false;
-  toggle.onclick=()=>{
+  toggle.onclick=event=>{
     const open=panel.hidden;
     if(!open)void leaveGuide();
     state.closed=!open;
@@ -3464,8 +3570,11 @@ async function startPlayGuide(game,previous=activePlay?.guide){
     toggle.textContent=open?'資料を閉じる':'資料を開く';
     toggle.setAttribute('aria-expanded',String(open));
     $('#playLayout').classList.toggle('with-guide',open);
-    if(open)void show();
-    else{resetGuideViewer();$('#frame').focus({preventScroll:true});}
+    // Automatic opening already has a fresh list. Recheck the share only
+    // when the user reopens the panel after a possible replacement.
+    if(open)void show(!!event);
+    else {resetGuideViewer();select.disabled=false;}
+    restoreGuideInput(event);
   };
 
   if(!state.closed)toggle.onclick();

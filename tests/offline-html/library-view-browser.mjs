@@ -70,6 +70,19 @@ await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.g
     const cheer=playerPage.locator('#playReactions [data-key=support]');
     await cheer.click();await cheer.click();
     await expect(cheer.locator('strong')).toHaveText('2');
+    await playerPage.evaluate(()=>{
+      const game=openedGame;
+      const conflict={...game,identityConflict:true};
+      const button=document.createElement('button');
+      showReactionStrip(button,conflict);
+      if(!button.disabled)throw Error('Duplicate ID exposed card counts');
+      showPlayReactions(conflict);
+      const row=document.querySelector('#playReactions');
+      if(!row.hidden)throw Error('Duplicate ID exposed play counts');
+      row.querySelector('[data-key=support]').click();
+      showPlayReactions(game);
+    });
+    await expect(cheer.locator('strong')).toHaveText('2');
     const reactionKey=await playerPage.evaluate(()=>reactionPrefix(localLibrary)+openedGame.id);
     await cheer.focus();
     await page.evaluate(key=>{window.previousVote=localStorage.getItem(key);localStorage.removeItem(key);},reactionKey);

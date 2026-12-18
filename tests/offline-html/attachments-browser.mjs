@@ -193,8 +193,47 @@ try{
       return list(...args);
     };
   });
+  // A reaction during the file read must not leave focus on the old frame.
+  await player.evaluate(()=>{
+    const read=readHtmlEntry;
+    readHtmlEntry=async(...args)=>{
+      readHtmlEntry=read;
+      await new Promise(resolve=>window.resumeEntryRead=resolve);
+      return read(...args);
+    };
+  });
   await player.locator('.game-title-link').click();
+  await player.waitForFunction(()=>!!window.resumeEntryRead);
+  const support=player.locator('#playReactions [data-key=support]');
+  await support.click({timeout:3000});
+  await expect(support.locator('strong')).toHaveText('1');
+  await player.evaluate(()=>resumeEntryRead());
   await expect(player.frameLocator('#frame').locator('h1')).toHaveText('Game body');
+  await player.waitForFunction(()=>!gameLoading);
+  await expect(player.locator('#frame')).toBeFocused({timeout:2000});
+  const bootBody=player.frameLocator('#frame').locator('body');
+  await bootBody.evaluate(el=>document.addEventListener('keydown',event=>el.dataset.bootKey=event.code,{once:true}));
+  await player.keyboard.press('ArrowRight');
+  await expect(bootBody).toHaveAttribute('data-boot-key','ArrowRight');
+  await player.evaluate(()=>{
+    const get=Storage.prototype.getItem;
+    const key=reactionPrefix(localLibrary)+openedGame.id;
+    Storage.prototype.getItem=function(k){
+      if(k===key)throw new DOMException('temporary read failure','SecurityError');
+      return get.call(this,k);
+    };
+    try{
+      showReactionStrip(cardCache.get(openedGame.path).node.querySelector('.react-open'),openedGame);
+      showPlayReactions(openedGame);
+    }finally{Storage.prototype.getItem=get;}
+  });
+  const supportStrip=player.locator('.card .react-open span').last();
+  await expect(supportStrip).toContainText('–');
+  await player.getByRole('button',{name:'リアクションを再読み込み'}).click();
+  await expect(supportStrip).toContainText('1');
+  await expect(player.locator('#frame')).toBeFocused();
+  await expect(bootBody).toHaveAttribute('data-boot-key','ArrowRight');
+  await expect(support.locator('strong')).toHaveText('1');
   await expect(player.locator('.game-format')).toHaveCount(0);
   await expect(player.locator('#guideToggle')).toHaveText('資料を再読み込み');
   await player.evaluate(()=>{
@@ -211,7 +250,18 @@ try{
   await expect(player.locator('#guideRetry')).toBeVisible();
   await player.locator('#guideSelect').selectOption({index:2});
   await expect(player.locator('#guideRetry')).toBeVisible();
+  const checkGameInput=async()=>{
+    const body=player.frameLocator('#frame').locator('body');
+    await body.evaluate(el=>{
+      delete el.dataset.received;
+      document.addEventListener('keydown',e=>el.dataset.received=e.code,{once:true});
+    });
+    await player.keyboard.press('Space');
+    await expect(body).toHaveAttribute('data-received','Space',{timeout:2000});
+    await expect(player.locator('#playGuide')).toBeVisible();
+  };
   await player.locator('#guideRetry').click();
+  await checkGameInput();
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
   await expect(player.locator('#guideSelect')).toHaveValue('2');
   await player.locator('#guideSelect').selectOption({index:0});
@@ -222,6 +272,42 @@ try{
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 1');
   await expect(player.locator('#updatePlayingReason')).toBeEmpty();
   await expect(player.locator('#playSaveStatus')).toBeHidden();
+  // Replace the share identity between file read and display, then restore it.
+  await player.evaluate(()=>{
+    const read=attachmentTools.readAttachment,load=library.loadLibraryId;
+    attachmentTools.readAttachment=async(...args)=>{
+      const data=await read(...args);
+      attachmentTools.readAttachment=read;
+      library.loadLibraryId=async()=>{library.loadLibraryId=load;return 'replacement';};
+      return data;
+    };
+  });
+  await player.locator('#guideSelect').selectOption({index:2});
+  await expect(player.locator('#guideRetry')).toBeVisible();
+  await expect(player.locator('#guideImage')).toBeHidden();
+  await player.locator('#guideRetry').click();
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  await player.locator('#guideSelect').selectOption({index:0});
+  await expect(player.locator('#guideImage')).toBeVisible();
+  assert.ok(await player.evaluate(()=>window.originalGameFrame===document.querySelector('#frame')));
+  // Simulate a mouse choice without opening the platform's native popup.
+  const choices=player.locator('#guideSelect');
+  await choices.focus();
+  await choices.dispatchEvent('mousedown',{button:0,detail:1});
+  await choices.selectOption({index:2});
+  await checkGameInput();
+  await expect(choices).toHaveValue('2');
+  await choices.focus();
+  await player.keyboard.press('Home');
+  await expect(choices).toHaveValue('0');
+  await expect(choices).toBeFocused();
+  const keyboardToggle=player.locator('#guideToggle');
+  await keyboardToggle.focus();
+  await player.keyboard.press('Enter');
+  await expect(keyboardToggle).toBeFocused();
+  await player.keyboard.press('Enter');
+  await expect(keyboardToggle).toBeFocused();
+  await expect(player.locator('#guideImage')).toBeVisible();
   const box=async id=>player.locator(id).boundingBox();
   const guideButton=player.locator('#guideFullscreen');
   await expect(guideButton).toHaveText('全画面表示');
@@ -249,6 +335,11 @@ try{
   await expect.poll(async()=> (await box('#playGuide')).width).toBeGreaterThan(player.viewportSize().width*.95);
   await guideButton.click();
   await expect(guideButton).toHaveText('全画面表示');
+  await player.waitForFunction(()=>!guideTransition);
+  await checkGameInput();
+  await player.locator('#guideToggle').click();
+  await player.locator('#guideToggle').click();
+  await checkGameInput();
   await expect(player.locator('#guideImage')).toBeVisible();
   assert.ok((await box('#guideImage')).height>200);
   assert.deepEqual(await player.locator('#playReactions').evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el).paddingBottom]),['30px','30px']);
@@ -283,18 +374,27 @@ try{
   await expect(player.locator('#guideRetry')).toBeHidden();
   await expect(player.locator('#guidePdf')).toBeHidden();
   await expect(player.locator('#guideImage')).toBeVisible();
-  // Fail only the second page's first render in the isolated PDF fixture.
+  // Fail the first render of pages one and two in the isolated PDF fixture.
   await player.locator('#guidePdf').evaluate(frame=>{
     const descriptor=Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype,'srcdoc');
     Object.defineProperty(frame,'srcdoc',{configurable:true,set(value){
       delete this.srcdoc;
       descriptor.set.call(this,value.replace('page = await pdf.getPage(',
-        "if(sheet.dataset.number==='2'&&!window.failedOnce){window.failedOnce=true;throw Error('temporary canvas failure');} page = await pdf.getPage("));
+        "if(sheet.dataset.number!=='3'&&!sheet.failedOnce){sheet.failedOnce=true;throw Error('temporary canvas failure');} page = await pdf.getPage("));
     }});
   });
   await player.locator('#guideSelect').selectOption({index:1});
   const pdfView=player.frameLocator('#guidePdf');
   await expect(pdfView.locator('#page')).toHaveText('1 / 3',{timeout:20000});
+  const retryFirst=pdfView.getByRole('button',{name:'1ページ目を再読み込み'});
+  await expect(retryFirst).toBeVisible();
+  await pdfView.locator('#forward').click();
+  await expect(pdfView.locator('#page')).toHaveText('2 / 3');
+  await pdfView.locator('#back').click();
+  await retryFirst.focus();
+  await player.keyboard.press('Enter');
+  await expect(pdfView.locator('main')).toBeFocused();
+  await expect(pdfView.locator('section').first().locator('canvas')).toBeVisible();
   await pdfView.locator('#forward').click();
   await expect(pdfView.locator('#page')).toHaveText('2 / 3');
   await pdfView.getByRole('button',{name:'2ページ目を再読み込み'}).click({timeout:10000});
@@ -337,6 +437,25 @@ try{
   await expect.poll(fraction).toBeCloseTo(.25,1);
   await player.locator('#guideSelect').selectOption({index:2});
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  // A temporarily missing share can look like an empty attachments directory.
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      if(args[3]===false&&activePlay){
+        attachmentTools.listAttachments=list;
+        return [];
+      }
+      return list(...args);
+    };
+  });
+  await player.locator('#reloadPlaying').click();
+  await player.waitForFunction(()=>!busy&&!playerRequest&&!gameLoading);
+  await expect(player.locator('#guideToggle')).toHaveText('資料を再読み込み');
+  await player.evaluate(()=>{window.beforeGuideRecovery=document.querySelector('#frame');});
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideSelect')).toHaveValue('2');
+  await expect(player.locator('#guideImage')).toBeVisible();
+  assert.ok(await player.evaluate(()=>window.beforeGuideRecovery===document.querySelector('#frame')));
   // Restart again while the previous session is still waiting for the guide list.
   await player.evaluate(()=>{
     const list=attachmentTools.listAttachments;
@@ -363,12 +482,54 @@ try{
   await expect(player.locator('#playGuide')).toBeHidden();
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 2');
+  await expect(player.locator('#guideImage')).toBeVisible();
+  // Reordering on another PC should preserve the selected file by key.
+  await player.locator('#guideToggle').click();
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      attachmentTools.listAttachments=list;
+      return (await list(...args)).reverse();
+    };
+  });
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideSelect')).toHaveValue('0');
+  await expect(player.locator('#guideImage')).toHaveAttribute('alt','画像 1');
+  await player.locator('#guideToggle').click();
+  await player.evaluate(()=>{
+    const list=attachmentTools.listAttachments;
+    attachmentTools.listAttachments=async(...args)=>{
+      if(args[3]===false&&activePlay){
+        attachmentTools.listAttachments=list;
+        throw new Error('share disconnected during restart');
+      }
+      return list(...args);
+    };
+  });
+  await player.locator('#reloadPlaying').click();
+  await expect(player.locator('#guideToggle')).toHaveText('資料を再読み込み');
+  await player.locator('#guideToggle').click();
+  await expect(player.locator('#guideImage')).toBeVisible();
+  await expect(player.locator('#guideSelect')).toHaveValue('2');
+  await expect(player.locator('#guideSelect')).toBeEnabled();
   const size=player.viewportSize();
   await player.setViewportSize({width:390,height:800});
   assert.ok((await box('#playGuide')).y>=(await box('#frame')).y+(await box('#frame')).height-1);
   await player.setViewportSize(size);
   await expect(player.locator('#playAttachments')).toBeHidden();
-  await player.locator('#closePlayer').click();
+  // Keyboard shortcuts must still work when PDF controls own focus.
+  await player.locator('#guideSelect').selectOption({index:1});
+  await expect(pdfView.locator('#page')).toHaveText('3 / 3',{timeout:20000});
+  await guideButton.click();
+  await player.waitForFunction(()=>guideExpanded()&&!guideTransition);
+  await pdfView.locator('main').focus();
+  await player.keyboard.press('Alt+Enter');
+  await expect(guideButton).toHaveText('全画面表示',{timeout:2500});
+  await player.waitForFunction(()=>!guideTransition);
+  await expect(player.locator('#player')).toBeVisible();
+  await pdfView.locator('#back').focus();
+  await player.keyboard.press('Control+Shift+l');
+  await expect(player.locator('#player')).toBeHidden();
   await player.waitForFunction(()=>!busy&&!closingPlayer);
   await openViewer();
   await expect(player.locator('#attachmentEditor')).toBeHidden();

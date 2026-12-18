@@ -302,7 +302,7 @@ try{
    await expect(page.locator('#player')).toBeHidden();
  }
  // Keep save messages live while a delayed startup races with navigation.
- for(const [button,confirmed] of [['closePlayer',true],['closePlayer',false],['reloadPlaying',false]]){
+ for(const [button,confirmed,late] of [['closePlayer',true],['closePlayer',false],['reloadPlaying',false],['closePlayer',false,true]]){
    await page.evaluate(()=>{
      const start=player.startPlayer;
      window.lateReady=null;
@@ -323,9 +323,16 @@ try{
    await first().click();
    await page.waitForFunction(()=>!!window.lateReady);
    await page.locator('#'+button).click();
-   await page.evaluate(()=>lateReady());
+   if(!late)await page.evaluate(()=>lateReady());
    assert.equal(await page.evaluate(()=>activePlay?.startedAt),undefined);
    await page.evaluate(result=>finishCheck(result),confirmed);
+   if(late){
+     await page.waitForFunction(()=>!playerRequest);
+     await expect(page.locator('#loadStage')).toBeVisible();
+     await expect(page.locator('#fullscreen')).toBeDisabled();
+     await page.evaluate(()=>lateReady());
+     await expect(page.locator('#fullscreen')).toBeEnabled();
+   }
    if(!confirmed){
      await page.waitForFunction(()=>!playerRequest&&!!activePlay?.startedAt);
      await expect(page.locator('#frame')).toHaveCSS('opacity','1');

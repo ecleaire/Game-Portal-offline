@@ -38,6 +38,7 @@ function pdfFrame(nonce) {
     retry.type='button';
     retry.textContent=sheet.dataset.number+'ページ目を再読み込み';
     retry.onclick=()=>{
+      if(document.activeElement===retry)pages.focus({preventScroll:true});
       sheet.replaceChildren();
       void fill();
     };
@@ -83,7 +84,9 @@ function pdfFrame(nonce) {
     first.dataset.number = '1';
     pages.append(first);
     nearby.add(first);
-    await render(first);
+    // Keep later pages navigable even if page one cannot be painted.
+    first.style.aspectRatio='1 / 1.414';
+    try{await render(first);}catch{showPageRetry(first);}
     const observer = new IntersectionObserver(entries=>{
       for (const {target,isIntersecting} of entries) {
         if (isIntersecting) nearby.add(target);
@@ -127,6 +130,15 @@ function pdfFrame(nonce) {
   addEventListener('message', async function loadPDF(event) {
     if (event.source !== parent || event.data?.type !== 'show-pdf') return;
     removeEventListener('message', loadPDF);
+    // Keyboard events in the sandboxed PDF never bubble to the launcher.
+    if(event.data.playControls)addEventListener('keydown',key=>{
+      if(!key.isTrusted||key.isComposing)return;
+      const fullscreen=key.altKey&&!key.ctrlKey&&!key.metaKey&&!key.shiftKey&&key.key==='Enter';
+      const list=key.shiftKey&&(key.ctrlKey||key.metaKey)&&!key.altKey&&key.code==='KeyL';
+      if(!fullscreen&&!list)return;
+      key.preventDefault();
+      if(!key.repeat)parent.postMessage({type:'pdf-control',nonce,action:fullscreen?'fullscreen':'list'},'*');
+    });
     const main = URL.createObjectURL(new Blob([event.data.main],{type:'text/javascript'}));
     const worker = URL.createObjectURL(new Blob([event.data.worker],{type:'text/javascript'}));
     try {
@@ -167,7 +179,9 @@ export async function showPDFInFrame(frame, blob, signal, position) {
   if(position && !position.lifetime.aborted){
     const remember=event=>{
       const data=event.data;
-      if(event.source===frame.contentWindow && data?.nonce===nonce && data.type==='pdf-page' &&
+      if(event.source!==frame.contentWindow||data?.nonce!==nonce)return;
+      if(data.type==='pdf-control'&&document.activeElement===frame)position.onControl?.(data.action);
+      if(data.type==='pdf-page' &&
           Number.isSafeInteger(data.page) && data.page>0 && Number.isFinite(data.fraction) &&
           data.fraction>=0 && data.fraction<=1)position.onPage({page:data.page,fraction:data.fraction});
     };
@@ -187,7 +201,7 @@ export async function showPDFInFrame(frame, blob, signal, position) {
       if (event.data.type === 'pdf-frame-ready' && !sent) {
         sent = true;
         try {
-          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker,page:position?.page,fraction:position?.fraction}, '*', [bytes]);
+          frame.contentWindow.postMessage({type:'show-pdf',bytes,main,worker,playControls:!!position?.onControl,page:position?.page,fraction:position?.fraction}, '*', [bytes]);
         } catch (error) {
           finish(reject, error);
         }
