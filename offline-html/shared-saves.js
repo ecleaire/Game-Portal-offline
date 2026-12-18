@@ -11,8 +11,21 @@ export function saveHeads(records){return records.filter(a=>!records.some(b=>a!=
 const cancelled=signal=>signal?.throwIfAborted();
 async function checkRoot(root,libraryId,tools,signal){if(await readWithSignal(()=>tools.loadLibraryId(root),signal)!==libraryId)throw Error('セーブの共有先IDが変わりました。フォルダーを再接続してください。');}
 async function directory(root,gameId,create=false){try{return await(await(await root.getDirectoryHandle('.gameportal',{create})).getDirectoryHandle('shared-saves',{create})).getDirectoryHandle(gameId,{create});}catch(error){if(!create&&error.name==='NotFoundError')return null;throw error;}}
-async function readRecords(dir,libraryId,gameId,local,signal,read){
+async function readRecords(dir,libraryId,gameId,local,signal,read,parallel=false){
   const records=[];let total=0,count=0;if(!dir)return records;
+  // Launch only: bound simultaneous NAS reads and preserve directory order.
+  // Keep normal synchronization and all writes sequential.
+  const batch=[];
+  async function flushBatch(){
+    const loaded=await Promise.all(batch.map(async entry=>{
+      const file=await read(()=>entry.getFile());total+=file.size;if(file.size>510000||total>16*1024*1024)throw Error('共有セーブの容量が大きすぎます。');
+      const text=await read(()=>file.text());let record;try{record=JSON.parse(text);}catch{throw Error('共有セーブが壊れているか保存途中です。保存したPCで同期を再試行してください。');}
+      if(!validSnapshot(record,libraryId,gameId,local.validSave)||entry.name!==record.revision+'.json')throw Error('共有セーブの形式・作品IDを確認してください。');
+      return record;
+    }));
+    records.push(...loaded);
+    batch.length=0;
+  }
   const iterator=dir.values()[Symbol.asyncIterator]();
   for(;;){
     const next=await read(()=>iterator.next());if(next.done)break;const entry=next.value;
@@ -25,11 +38,10 @@ async function readRecords(dir,libraryId,gameId,local,signal,read){
     if(entry.kind==='directory'&&entry.name==='@eaDir')continue;
     if(entry.kind!=='file'||!/^([a-f0-9]{32})\.json$/.test(entry.name))throw Error('共有セーブに不明なファイルがあります。元データを残して確認してください。');
     if(++count>256)throw Error('共有セーブの記録が多すぎます。フォルダーをバックアップして確認してください。');
-    const file=await read(()=>entry.getFile());total+=file.size;if(file.size>510000||total>16*1024*1024)throw Error('共有セーブの容量が大きすぎます。');
-    const text=await read(()=>file.text());let record;try{record=JSON.parse(text);}catch{throw Error('共有セーブが壊れているか保存途中です。保存したPCで同期を再試行してください。');}
-    if(!validSnapshot(record,libraryId,gameId,local.validSave)||entry.name!==record.revision+'.json')throw Error('共有セーブの形式・作品IDを確認してください。');
-    records.push(record);
+    batch.push(entry);
+    if(batch.length===(parallel ? 4 : 1))await flushBatch();
   }
+  if(batch.length)await flushBatch();
   return records;
 }
 export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnly=false,resolution=null,launchRead}={}){
@@ -87,7 +99,7 @@ export async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnl
   };
   if(current.state.pending)await finish({verifyOnly:pullOnly,preflightSignal:signal});
   cancelled(signal);
-  const records=await readRecords(dir,libraryId,gameId,local,signal,read),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
+  const records=await readRecords(dir,libraryId,gameId,local,signal,read,pullOnly),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
   // A choice describes both sides. Another tab or a save import can change
   // local progress while the conflict panel remains open. Canonicalize keys so
   // equivalent local saves do not produce a spurious stale-choice warning.

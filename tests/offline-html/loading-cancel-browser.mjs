@@ -229,7 +229,7 @@ try{
  await expect(body).toHaveAttribute('data-released','yes');
  await page.keyboard.up('ArrowLeft');
  await body.click();
- await page.keyboard.press('Control+Shift+l');
+ await page.keyboard.press('Alt+l');
  await expect(page.locator('#player')).toBeHidden();
  assert.deepEqual(await page.evaluate(()=>localState.loadLocalSave(localLibrary,firstGame.id)),{level:'keep'});
  // Desktop stat can change even when a small replacement has the same byte count.
@@ -244,7 +244,7 @@ try{
  await expect(page.locator('#playerStatus')).toContainText('読み込み中にゲームが変更されました');
  await expect(page.locator('#retryPlaying')).toBeVisible();
  await page.evaluate(()=>restoreSmallEntry());
- await page.locator('#closePlayer').click();
+ await page.locator('#closePlayer').press('Control+Shift+l');
  await expect(page.locator('#player')).toBeHidden();
  // Godot's failure notice must never mark a game as successfully started.
  await page.evaluate(()=>{

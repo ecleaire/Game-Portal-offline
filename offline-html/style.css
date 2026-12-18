@@ -439,14 +439,14 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 }
 
 /* The loading notice shares the game cell, leaving the toolbar and guide usable. */
-#player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+#player #playLayout:not(.with-guide):has(#loadStage:not([hidden])) {
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
   min-width:0; height:65vh; min-height:320px;
 }
-#player.wide-play #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+#player.wide-play #playLayout:not(.with-guide):has(#loadStage:not([hidden])) {
   flex:1 0 160px; height:auto; min-height:160px;
 }
-#playLayout > #loadStage:not([hidden]) + #frame {
+#gameViewport > #loadStage:not([hidden]) + #frame {
   grid-area:1/1; min-width:0; min-height:0; height:100%; box-sizing:border-box;
 }
 #player #loadStage:not([hidden]) {
@@ -463,7 +463,7 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 #loadStage rt { font-size:.45em; font-weight:500; letter-spacing:0; }
 #loadDetail { display:block; width:min(92%,420px); margin-top:clamp(12px,3vh,32px); color:#d2e3eb; font-size:clamp(13px,1.6vw,17px); line-height:1.45; }
 @media(max-width:700px) {
-  #player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) { height:55vh; min-height:280px; }
+  #player #playLayout:not(.with-guide):has(#loadStage:not([hidden])) { height:55vh; min-height:280px; }
 }
 @media(max-height:480px) {
   #loadStage .wait-copy { gap:5px; }
@@ -501,12 +501,12 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 .playerbar .play-action-icon{width:1em;height:1em;margin-right:.38em;vertical-align:-.12em;pointer-events:none}
 
 @media(min-width:801px){
- #player[open]:has(> #playLayout.with-guide){display:flex;flex-direction:column;gap:0;width:100vw;height:100vh;max-height:100vh;max-width:100vw;padding:10px 14px 4px;box-sizing:border-box}
+ #player[open]:has(> #playLayout.with-guide),html[data-edition="player"] #player[open]:has(#frame:not([hidden]),#loadStage:not([hidden])){display:flex;flex-direction:column;gap:0;width:100vw;height:100vh;max-height:100vh;max-width:100vw;padding:10px 14px 4px;box-sizing:border-box}
  #player[open] #playLayout.with-guide{height:auto;flex:1 0 310px;margin:0;gap:10px;grid-template-rows:minmax(0,1fr)}
  #player[open]:has(.with-guide) .playerbar{margin:0;padding:0 0 6px}
- #player[open]:has(.with-guide) .player-more-tools{margin:0;flex:none}
- #player[open]:has(.with-guide) .player-game-info{flex:none;margin:0;padding:0}
- html[data-edition="player"] #player[open]:has(.with-guide) .player-game-info:not(:has(#playerTags button,#playerCredits:not([hidden]),#playerDescription:not(:empty),#playerInstructions:not(:empty),#playerEnvironment:not(:empty))){display:none}
+ #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-more-tools{margin:0;flex:none}
+ #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-game-info{flex:none;margin:0;padding:0}
+ html[data-edition="player"] #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-game-info:not(:has(#playerTags button,#playerCredits:not([hidden]),#playerDescription:not(:empty),#playerInstructions:not(:empty),#playerEnvironment:not(:empty))){display:none}
 }
 #guideSelect:has(option:only-child){display:none}
 
@@ -516,3 +516,69 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 #helpAnswers details[open] summary{color:#7de8d6}
 #helpAnswers p{margin:0 0 14px}
 #helpMatches{font-size:.9rem}
+
+/* Keep the game viewport independent of the guide, toolbar and loading overlay. */
+#gameViewport{display:contents}
+@media(min-width:801px){
+@supports (width:1cqw){
+  #player[open] #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    height:min(65vh,54vw);min-height:0;flex:0 0 auto
+  }
+  #player[open].wide-play #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])),
+  html[data-edition="player"] #player[open] #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])){
+    flex:1 0 220px;height:auto;min-height:220px
+  }
+  #player[open] #playLayout:is(.with-guide,:has(#frame:not([hidden]),#loadStage:not([hidden]))) #gameViewport{
+    display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);container-type:size;
+    min-width:0;min-height:0;background:#05080d;border-radius:14px;overflow:hidden
+  }
+  #player[open] #playLayout #gameViewport #loadStage:not([hidden]),
+  #player[open] #playLayout #gameViewport #frame:not(:fullscreen){
+    grid-area:1/1;place-self:center;box-sizing:border-box;margin:0;border:0;border-radius:0;
+    width:min(100cqw,calc(100cqh * 16 / 9));height:min(100cqh,calc(100cqw * 9 / 16));
+    min-width:0;min-height:0
+  }
+  #player[open] #playLayout #gameViewport #frame:fullscreen{width:100vw;height:100vh}
+}
+
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="portrait"]){grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="landscape"]){grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr)}
+}
+
+/* The controls must not shrink into a vertically scrolling strip. */
+@media(min-width:801px){
+  #player[open] .playerbar #playerTitle{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+  }
+  #player[open] #playReactions:not([hidden]){flex:none}
+}
+@media(min-width:801px) and (max-width:1100px){
+  #player[open] #playReactions button{padding-inline:5px;font-size:1rem}
+}
+/* Keep the guide toggle and game controls together at small desktop widths. */
+@media(min-width:801px) and (max-width:960px){
+  #player[open] .playerbar #playerTitle{flex-basis:10rem}
+  #player[open] .playerbar>.buttons{flex-basis:490px;gap:6px}
+  #player[open] .playerbar .buttons button{padding-inline:8px;font-size:1rem}
+}
+@media(min-width:801px) and (max-height:650px){
+  #player[open] #playReactions:not([hidden]){padding-block:8px}
+  #player[open] #playLayout.with-guide{flex-basis:220px}
+  #player[open] .playerbar #playerTitle{-webkit-line-clamp:1}
+  #player[open] .playerbar .buttons button{padding:5px 8px;min-height:38px;font-size:1rem}
+}
+
+#reactionTable{max-height:45vh;overflow:auto;margin-block:10px}
+#reactionTable table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#reactionTable :is(th,td){padding:10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+#reactionTable :is(th,td):first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:9em}
+#reactionTable th{color:var(--accent);background:var(--panel)}
+#reactionTable tr:first-child th{position:sticky;top:0}
+
+#attachments .attachment-row [draggable="true"]{cursor:grab;user-select:none}
+#attachments .material-order strong{padding:9px 6px;white-space:nowrap;border-radius:7px}
+#attachments .attachment-row [draggable="true"]:hover{color:var(--accent);background:rgba(116,230,211,.1)}
+#attachments .moving-material{opacity:.5}
+#attachments .insert-before{box-shadow:inset 0 3px var(--accent)}
+#attachments .insert-after{box-shadow:inset 0 -3px var(--accent)}

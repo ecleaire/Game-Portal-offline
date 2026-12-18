@@ -92,13 +92,9 @@ try{
  assert.equal(await page.locator('.card img').first().getAttribute('src'),shot);
 
  const notificationPage=await browser.newPage();await notificationPage.goto('http://127.0.0.1:'+server.address().port);await expect(notificationPage.locator('html')).toHaveAttribute('data-ready','true',{timeout:15000});await notificationPage.clock.install({time:new Date('2026-10-16T12:00:00Z')});await notificationPage.clock.pauseAt(new Date('2026-10-16T12:00:01Z'));
- await notificationPage.evaluate(()=>{games.push({savedWithVersion:'0.27.96'});updateVersionNotice();});
- await notificationPage.clock.fastForward(9999);
- await expect(notificationPage.locator('#versionNotice')).toBeVisible();
- await notificationPage.evaluate(()=>updateVersionNotice());
- await notificationPage.clock.fastForward(1);
- await notificationPage.evaluate(()=>updateVersionNotice());
- await expect(notificationPage.locator('#versionNotice')).toBeHidden();
+ await notificationPage.evaluate(()=>{games.push({savedWithVersion:'0.27.96'});recordVersionsForDiagnostics();});
+ await expect(notificationPage.locator('body')).not.toContainText('別の版で保存');
+ assert.ok(await notificationPage.evaluate(()=>teacherReport().includes('0.27.96')));
  await notificationPage.evaluate(()=>status('一覧を更新しました。'));await notificationPage.clock.fastForward(9999);await expect(notificationPage.locator('#status')).toHaveText('一覧を更新しました。');await notificationPage.clock.fastForward(1);await expect(notificationPage.locator('#status')).toHaveText('');
  await notificationPage.evaluate(()=>status('一覧を更新しました。'));await notificationPage.clock.fastForward(9000);await notificationPage.evaluate(()=>status('一覧を更新しました。'));await notificationPage.clock.fastForward(1001);await expect(notificationPage.locator('#status')).toHaveText('一覧を更新しました。');await notificationPage.clock.fastForward(8999);await expect(notificationPage.locator('#status')).toBeEmpty();
  await notificationPage.evaluate(()=>status('一覧を更新しました。'));await notificationPage.clock.fastForward(5000);await notificationPage.evaluate(()=>status('保存結果未確認です。確認してください。'));await notificationPage.clock.fastForward(30000);await expect(notificationPage.locator('#status')).toHaveText('保存結果未確認です。確認してください。');await notificationPage.close();

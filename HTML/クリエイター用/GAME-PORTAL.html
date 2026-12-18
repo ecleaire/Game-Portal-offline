@@ -441,14 +441,14 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 }
 
 /* The loading notice shares the game cell, leaving the toolbar and guide usable. */
-#player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+#player #playLayout:not(.with-guide):has(#loadStage:not([hidden])) {
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr);
   min-width:0; height:65vh; min-height:320px;
 }
-#player.wide-play #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) {
+#player.wide-play #playLayout:not(.with-guide):has(#loadStage:not([hidden])) {
   flex:1 0 160px; height:auto; min-height:160px;
 }
-#playLayout > #loadStage:not([hidden]) + #frame {
+#gameViewport > #loadStage:not([hidden]) + #frame {
   grid-area:1/1; min-width:0; min-height:0; height:100%; box-sizing:border-box;
 }
 #player #loadStage:not([hidden]) {
@@ -465,7 +465,7 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 #loadStage rt { font-size:.45em; font-weight:500; letter-spacing:0; }
 #loadDetail { display:block; width:min(92%,420px); margin-top:clamp(12px,3vh,32px); color:#d2e3eb; font-size:clamp(13px,1.6vw,17px); line-height:1.45; }
 @media(max-width:700px) {
-  #player #playLayout:not(.with-guide):has(> #loadStage:not([hidden])) { height:55vh; min-height:280px; }
+  #player #playLayout:not(.with-guide):has(#loadStage:not([hidden])) { height:55vh; min-height:280px; }
 }
 @media(max-height:480px) {
   #loadStage .wait-copy { gap:5px; }
@@ -503,12 +503,12 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 .playerbar .play-action-icon{width:1em;height:1em;margin-right:.38em;vertical-align:-.12em;pointer-events:none}
 
 @media(min-width:801px){
- #player[open]:has(> #playLayout.with-guide){display:flex;flex-direction:column;gap:0;width:100vw;height:100vh;max-height:100vh;max-width:100vw;padding:10px 14px 4px;box-sizing:border-box}
+ #player[open]:has(> #playLayout.with-guide),html[data-edition="player"] #player[open]:has(#frame:not([hidden]),#loadStage:not([hidden])){display:flex;flex-direction:column;gap:0;width:100vw;height:100vh;max-height:100vh;max-width:100vw;padding:10px 14px 4px;box-sizing:border-box}
  #player[open] #playLayout.with-guide{height:auto;flex:1 0 310px;margin:0;gap:10px;grid-template-rows:minmax(0,1fr)}
  #player[open]:has(.with-guide) .playerbar{margin:0;padding:0 0 6px}
- #player[open]:has(.with-guide) .player-more-tools{margin:0;flex:none}
- #player[open]:has(.with-guide) .player-game-info{flex:none;margin:0;padding:0}
- html[data-edition="player"] #player[open]:has(.with-guide) .player-game-info:not(:has(#playerTags button,#playerCredits:not([hidden]),#playerDescription:not(:empty),#playerInstructions:not(:empty),#playerEnvironment:not(:empty))){display:none}
+ #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-more-tools{margin:0;flex:none}
+ #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-game-info{flex:none;margin:0;padding:0}
+ html[data-edition="player"] #player[open]:is(:has(.with-guide),html[data-edition="player"] #player) .player-game-info:not(:has(#playerTags button,#playerCredits:not([hidden]),#playerDescription:not(:empty),#playerInstructions:not(:empty),#playerEnvironment:not(:empty))){display:none}
 }
 #guideSelect:has(option:only-child){display:none}
 
@@ -518,11 +518,77 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 #helpAnswers details[open] summary{color:#7de8d6}
 #helpAnswers p{margin:0 0 14px}
 #helpMatches{font-size:.9rem}
+
+/* Keep the game viewport independent of the guide, toolbar and loading overlay. */
+#gameViewport{display:contents}
+@media(min-width:801px){
+@supports (width:1cqw){
+  #player[open] #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])){
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    height:min(65vh,54vw);min-height:0;flex:0 0 auto
+  }
+  #player[open].wide-play #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])),
+  html[data-edition="player"] #player[open] #playLayout:not(.with-guide):has(#frame:not([hidden]),#loadStage:not([hidden])){
+    flex:1 0 220px;height:auto;min-height:220px
+  }
+  #player[open] #playLayout:is(.with-guide,:has(#frame:not([hidden]),#loadStage:not([hidden]))) #gameViewport{
+    display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);container-type:size;
+    min-width:0;min-height:0;background:#05080d;border-radius:14px;overflow:hidden
+  }
+  #player[open] #playLayout #gameViewport #loadStage:not([hidden]),
+  #player[open] #playLayout #gameViewport #frame:not(:fullscreen){
+    grid-area:1/1;place-self:center;box-sizing:border-box;margin:0;border:0;border-radius:0;
+    width:min(100cqw,calc(100cqh * 16 / 9));height:min(100cqh,calc(100cqw * 9 / 16));
+    min-width:0;min-height:0
+  }
+  #player[open] #playLayout #gameViewport #frame:fullscreen{width:100vw;height:100vh}
+}
+
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="portrait"]){grid-template-columns:minmax(0,2fr) minmax(300px,1fr)}
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="landscape"]){grid-template-columns:minmax(0,1.4fr) minmax(300px,1fr)}
+}
+
+/* The controls must not shrink into a vertically scrolling strip. */
+@media(min-width:801px){
+  #player[open] .playerbar #playerTitle{
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+  }
+  #player[open] #playReactions:not([hidden]){flex:none}
+}
+@media(min-width:801px) and (max-width:1100px){
+  #player[open] #playReactions button{padding-inline:5px;font-size:1rem}
+}
+/* Keep the guide toggle and game controls together at small desktop widths. */
+@media(min-width:801px) and (max-width:960px){
+  #player[open] .playerbar #playerTitle{flex-basis:10rem}
+  #player[open] .playerbar>.buttons{flex-basis:490px;gap:6px}
+  #player[open] .playerbar .buttons button{padding-inline:8px;font-size:1rem}
+}
+@media(min-width:801px) and (max-height:650px){
+  #player[open] #playReactions:not([hidden]){padding-block:8px}
+  #player[open] #playLayout.with-guide{flex-basis:220px}
+  #player[open] .playerbar #playerTitle{-webkit-line-clamp:1}
+  #player[open] .playerbar .buttons button{padding:5px 8px;min-height:38px;font-size:1rem}
+}
+
+#reactionTable{max-height:45vh;overflow:auto;margin-block:10px}
+#reactionTable table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#reactionTable :is(th,td){padding:10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+#reactionTable :is(th,td):first-child{text-align:left;white-space:normal;overflow-wrap:anywhere;min-width:9em}
+#reactionTable th{color:var(--accent);background:var(--panel)}
+#reactionTable tr:first-child th{position:sticky;top:0}
+
+#attachments .attachment-row [draggable="true"]{cursor:grab;user-select:none}
+#attachments .material-order strong{padding:9px 6px;white-space:nowrap;border-radius:7px}
+#attachments .attachment-row [draggable="true"]:hover{color:var(--accent);background:rgba(116,230,211,.1)}
+#attachments .moving-material{opacity:.5}
+#attachments .insert-before{box-shadow:inset 0 3px var(--accent)}
+#attachments .insert-after{box-shadow:inset 0 -3px var(--accent)}
 </style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.106</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.107</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム一覧 <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
-<p class="notice" id="versionNotice" role="status" hidden></p><p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
+<p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
 <section id="filters" class="filters" hidden aria-label="ゲームを探す"><div class="search-row"><label class="search-field"><span class="sr">ゲームを検索</span><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" aria-describedby="searchSummary" placeholder="ゲーム名・タグで検索"></label><button id="clearFilters" class="secondary" hidden>絞り込みを解除</button></div><details id="filterDetails" class="filter-details"><summary>絞り込み・並べ替え <span id="filterCount" class="hint"></span></summary><div class="search-options"><label>検索対象<select id="searchScope"><option value="all">すべて</option><option value="title">ゲーム名</option><option value="tags">タグ</option><option value="environment">開発環境</option><option value="description">概要・操作方法</option></select></label><label>作品形式<select id="kindFilter"><option value="">すべて</option><option value="html">HTML・書き出しフォルダー</option><option value="zip">WebゲームZIP</option><option value="exe">Windows EXE</option><option value="pyxapp">Pyxel PYXAPP</option></select></label><label>作成ツール<select id="environmentFilter"><option value="">すべての開発環境</option></select></label><label>タグの条件<select id="tagMatch"><option value="all">すべてのタグ</option><option value="any">どれかのタグ</option></select></label><label>並べ替え<select id="sortGames"><option value="name-asc">名前：あいうえお順</option><option value="name-desc">名前：逆順</option><option value="updated">設定の更新が新しい順</option><option value="added">追加が新しい順</option><option value="pinned">固定した作品を先に</option><option value="played" hidden>最近遊んだ順</option></select></label></div><p id="searchSummary" class="hint" role="status">0件中 0件を表示</p><p class="hint search-help">空白で区切ったキーワードはすべて一致。形式・開発環境・タグは組み合わせて絞り込めます。</p><div id="tagFilterArea" hidden><p class="filter-label">タグで絞り込み </p><div class="tag-tools"><label><span class="sr">タグを検索</span><input id="tagSearch" type="search" placeholder="タグを検索"></label><label><span class="sr">タグの分類</span><select id="tagCategory"><option value="">すべての分類</option></select></label><span id="tagFilterSummary" class="hint" role="status"></span></div><div id="tagFilters" class="tags" aria-label="タグで絞り込み"></div><button id="tagMore" type="button" class="secondary" hidden>タグをさらに表示</button></div></details><div id="activeFilters" class="active-filters" aria-label="選択中の検索条件" hidden></div></section>
 <div id="libraryViewTools" class="library-view-tools" hidden><label>表示する作品<select id="libraryView"><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="recent">最近遊んだゲーム</option></select></label><label>表示サイズ<select id="cardSize"><option value="normal">標準</option><option value="compact">小さく</option><option value="large">大きく</option></select></label><div class="buttons"><button id="randomGame" title="表示中の作品からランダムに選ぶ" type="button" class="secondary" hidden>ランダムで遊ぶ</button></div></div><div id="viewPreferenceNotice" class="notice" role="status" hidden><span id="viewPreferenceMessage"></span> <button id="retryGameViews" class="secondary">表示設定を再読込</button></div><div id="games" class="grid"></div><div class="load-more"><button id="loadMore" class="secondary" hidden>さらに表示</button></div><div id="emptyState" class="empty-state"><h2 id="emptyTitle">フォルダーを選んで遊ぶ</h2><p id="folderSuggestion" class="hint" hidden></p><p id="empty" class="empty" hidden>ゲームを保存したフォルダーを選んでください。</p><div class="buttons empty-actions"><button id="setupFolder" hidden title="フォルダーをここにドラッグしても接続できます">ゲームのフォルダーを選ぶ</button><button id="emptyHelp" type="button" class="secondary" hidden>はじめての使い方</button><button id="emptyEdit" type="button" hidden>編集モードの設定を開く</button><button id="emptyPost" type="button" hidden>最初のゲームを追加</button><button id="emptyOtherFolder" type="button" class="secondary" hidden>別のフォルダーを選ぶ</button><button id="emptyReset" class="secondary" hidden>検索条件を解除</button></div></div></main>
 <dialog id="help" class="wide-dialog" aria-labelledby="helpTitle">
@@ -550,7 +616,7 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 <details><summary>次回の起動・保存先の変更</summary><p>前回の保存先を記憶し、アクセスできれば自動接続します。記憶に失敗した場合は「設定」の「保存先の記憶を再試行」を押してください。ゲームとセーブは保持します。HTMLで許可が切れた場合は、ホーム画面をクリックしてChromeの確認を許可してください。「前回の保存先を開く」からも再接続できます。ヘルプや設定を開くだけでは許可を求めません。</p><p>保存先を変えるときは「設定」→「保存先を選ぶ」を使うか、設定の枠へドラッグします。Windowsアプリでは保存先のパス入力も使えます。HTMLは同じ場所に置き、ブックマークしておくと便利です。</p></details>
 <details><summary>ライト／ダークを切り替える</summary><p>「設定」→「表示モード」で選びます。初期状態はダークです。選択はこのPCに記憶し、開き直しても引き継ぎます。ゲームそのものの色は変わりません。</p></details>
 </section>
-      <section id="helpPlay" class="help-section" tabindex="-1"><h3>遊ぶ・ゲームを探す</h3><p>一覧上部で「すべて」「お気に入り」「最近遊んだゲーム」を切り替え、カードの☆でお気に入りを登録できます。最近の履歴は30件、表示サイズは小さく・標準・大きくの3段階です。選択中の検索条件は×で個別に解除できます。お気に入り・履歴・表示サイズは利用中のアプリ／ブラウザーに記憶し、ほかのPCへは自動で移りません。</p>
+      <section id="helpPlay" class="help-section" tabindex="-1"><h3>遊ぶ・ゲームを探す</h3><p><strong>一覧に戻る</strong>　Windowsは <kbd>Alt</kbd> ＋ <kbd>L</kbd>、Macは <kbd>Option</kbd> ＋ <kbd>L</kbd>。ゲーム画面やPDF資料を操作中に使えます。</p><p>一覧上部で「すべて」「お気に入り」「最近遊んだゲーム」を切り替え、カードの☆でお気に入りを登録できます。最近の履歴は30件、表示サイズは小さく・標準・大きくの3段階です。選択中の検索条件は×で個別に解除できます。お気に入り・履歴・表示サイズは利用中のアプリ／ブラウザーに記憶し、ほかのPCへは自動で移りません。</p>
 <h4>ゲームを開く・一覧に戻る</h4><ol><li><strong>カードの画像かゲーム名</strong>を押します。</li><li>概要と操作方法は、ゲーム画面の下で確認できます。</li><li><strong>「← ゲーム一覧」</strong>で戻ります。読み込み中は読み込みを中止し、プレイ中はセーブを確認してから終了します。「ゲームを再起動」も読み込み中に使えます。続けて操作したときは最後に押した操作を優先します。セーブの保存中だけは完了を待ちます。</li></ol>
 <p>「全画面」で大きく表示し、Escキーで戻れます。「ゲームを再起動」で今のゲームを開き直せます。保存済みのセーブは引き継ぎますが、ゲーム内で未保存の進行は戻ることがあります。対応作品では、画面上部の「セーブなしで最初から」で試遊でき、「保存済みの進行に戻る」で元のセーブを使ったプレイに戻れます。セーブの書き出し・読み込みなどは、概要の下の<strong>「その他」</strong>にあります。</p>
 <h4>検索・タグで探す</h4><ul><li>検索欄にゲーム名などを入力します。空白で区切ると、すべてのキーワードに一致するゲームを探します。</li><li>検索欄を押すと出る<strong>「絞り込み・並べ替え」</strong>で、形式・作成ツール・タグ・並べ替えを選べます。</li><li>カードやゲーム画面の<strong>タグを押す</strong>と、同じタグが付いたゲームを探せます。ゲーム画面でタグが多いときは、タグの枠をスクロールできます。</li><li><strong>「絞り込みを解除」</strong>で検索条件を戻します。ロゴの「GAME PORTAL」でも、検索条件を解除してホームへ戻れます。</li></ul>
@@ -600,7 +666,7 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 </section>
       <section id="helpMaterials" class="help-section" tabindex="-1"><h3>資料・リアクション</h3>
         <p>資料のある作品ではゲームの横に画像やPDFが表示されます。上の一覧で資料を切り替え、資料側の「全画面表示」で拡大します。「全画面解除」で戻り、ゲームを広く使うときは「資料を閉じる」を押します。</p>
-        <p>ゲームの上の絵文字を押すと、その作品へのリアクションがこの端末で1回増えます。もう一度押すとさらに増えます。一覧の数字はこの端末の回数です。</p>
+        <p>ゲームの上の絵文字を押すと、その作品へのリアクションがこの端末で1回増えます。もう一度押すとさらに増えます。一覧の数字はこの端末の回数です。</p><p><strong>リアクション履歴</strong>　押すたびに端末時計の日時・作品・種類を保存します。集計JSONには端末識別ID、作品ID、1回ごとの明細と日本時間の時間別集計が含まれます。各PCの時計を合わせ、ファイルは集計担当者だけに渡してください。旧版の回数は日時不明です。</p><p><strong>複数PCの集計</strong>　「設定」→「セーブの共有」→「リアクションの書き出し・複数PCの集計」で、各PCのJSONをUSBなどに保存します。同じゲームフォルダーのコピーを開いた1台で全員分を一緒に選びます。5種類の回数を作品別に合計します。集計結果は設定を閉じる前に保存してください。</p><p><strong>更新時の引き継ぎ</strong>　同じPC・同じアプリで元のフォルダーを開くと、通常は回数が残ります。更新前に「設定」→「セーブの共有」→「リアクションの引き継ぎ」で書き出しておくと、保存環境が変わっても復元できます。旧版の「この端末の全作品分を書き出す」で保存したJSONも使えます。引き継ぎ後は新しい環境でだけ押してください。</p>
         <p>作品の編集画面で資料を追加できます。PNG・JPEGとPDFは各10件まで、1件20 MB以内です。複数あるときは順番を調整し、プレイ画面で最初に見せたい資料が先頭に出るか確認します。制作プロジェクトは資料欄に表示されません。</p>
       </section>
       <section id="helpSave" class="help-section" tabindex="-1"><h3>セーブを守る・持ち運ぶ</h3><p>「このPCに保存済み」はPC内への保存完了です。共有先への同期状況は設定で確認してください。「未保存」のまま保存に失敗した場合は、画面を閉じずに空き容量を確認して「保存を再試行」を押します。作品情報が「結果未確認」の場合は再保存せず「保存結果を確認」を使ってください。</p>
@@ -664,6 +730,24 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
     <button id="syncSaves" class="secondary">今すぐセーブを同期</button>
     <p id="sharedSaveStatus" class="hint" role="status">同じ共有フォルダーを使うPCで続きから遊べます。</p>
     <div id="sharedSaveResults"></div>
+    <details class="settings-detail" id="reactionTotals"><summary>リアクションの書き出し・複数PCの集計</summary>
+      <p>① 各PCで記録を保存します。JSONには押した日時・作品・種類・端末識別IDが含まれます。集計担当者だけに渡してください。</p>
+      <label>このPCの名前（任意・32文字以内）<input id="reactionDeviceName" maxlength="32" placeholder="例　教室A-01" autocomplete="off"></label>
+      <p id="reactionDeviceStatus" class="hint" role="status">未入力の場合は識別IDを使用します。個人名は入れないでください。</p>
+      <button id="exportReactionFile" type="button" class="secondary">このPCのリアクションを書き出す（JSON）</button>
+      <p id="exportReactionStatus" role="status" class="hint"></p>
+      <label>② 集計するPCで全員分のJSONをまとめて選択<input id="reactionFiles" type="file" multiple></label>
+      <p class="hint">選んだファイルだけを集計します。このPCの分も含める場合は一緒に選んでください。同じ端末の同じ作品は最新の記録を使います。端末の回数は変更しません。</p>
+      <strong id="reactionReportStatus" role="status"></strong>
+      <div id="reactionTable"></div>
+      <button type="button" hidden id="saveReactionReport">集計結果を保存（JSON）</button>
+    </details>
+    <details class="settings-detail" id="reactionTransfer"><summary>リアクションの引き継ぎ</summary>
+      <p class="hint">同じPC・アプリ・プロフィールで同じゲームフォルダーを使う場合、通常はそのまま引き継がれます。アプリの種類を変える場合は、旧版で書き出し、新しい環境でリアクションを押す前に読み込んでください。</p>
+      <button type="button" id="backupReactions" class="secondary">この端末の全作品分を書き出す</button>
+      <label>旧版のリアクションを読み込む（JSON）<input type="file" id="restoreReactions"></label>
+      <p id="backupReactionsStatus" role="status" class="hint"></p>
+    </details>
   </section>
   <section id="libraryPanel" class="settings-tools settings-card" aria-labelledby="libraryPanelTitle"><h3 id="libraryPanelTitle">作品の管理と共有</h3><div class="buttons settings-folder-actions" id="libraryMaintenanceActions"><button id="gameTrashButton" class="secondary" type="button">削除した作品を見る</button><button id="distributeLibrary" type="button">配布用フォルダーを作る</button><button id="libraryBackupButton" class="secondary" type="button">バックアップ</button></div>
     <button id="inspectButton" class="secondary">ゲームを点検</button>
@@ -737,7 +821,7 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
   <iframe id="attachmentPdf" title="PDFプレビュー" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe>
 </dialog>
 <p hidden role="status" class="notice" id="storageWarning">この端末のブラウザー保存領域が残り10MB未満です。セーブを書き出し、空き容量を確認してください。</p>
-<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button type="button" id="guideToggle" class="secondary" aria-controls="playGuide" aria-expanded="false" hidden>資料を開く</button><button id="fullscreen" title="全画面切り替え（Alt＋Enter）" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M2 2h8L7 5l4 4-2 2-4-4-3 3zM22 2v8l-3-3-4 4-2-2 4-4-3-3zM2 22v-8l3 3 4-4 2 2-4 4 3 3zM22 22h-8l3-3-4-4 2-2 4 4 3-3z"/></svg>全画面</button><button id="reloadPlaying" type="button" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.5a1 1 0 0 1 1.5-.87l15 8.5a1 1 0 0 1 0 1.74l-15 8.5A1 1 0 0 1 5 20.5z"/></svg>ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品管理</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><div id="playReactions" role="group" aria-label="リアクション（この端末の回数）"></div><p id="playReactionNotice" role="status" hidden></p><div id="playLayout"><p id="loadStage" class="notice" role="status" hidden><span class="wait-copy"><strong aria-label="読み込み中"><ruby>読<rt>よ</rt></ruby>み<ruby>込<rt>こ</rt></ruby>み<ruby>中<rt>ちゅう</rt></ruby></strong><span aria-label="少し待ってね"><ruby>少<rt>すこ</rt></ruby>し<ruby>待<rt>ま</rt></ruby>ってね</span></span><span id="loadDetail"></span></p><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe><aside id="playGuide" aria-label="ゲーム資料" hidden><header><strong>資料</strong><button type="button" class="secondary" id="guideFullscreen">全画面表示</button></header><select id="guideSelect" aria-label="表示する資料"></select><p id="guideMessage" role="status" hidden></p><button id="guideRetry" type="button" class="secondary" hidden>資料を再読み込み</button><div id="guideViewer"><img id="guideImage" hidden alt=""><iframe id="guidePdf" title="ゲーム資料 PDF" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe></div></aside></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">資料・ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
+<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button type="button" id="guideToggle" class="secondary" aria-controls="playGuide" aria-expanded="false" hidden>資料を開く</button><button id="fullscreen" title="全画面切り替え（Alt＋Enter）" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M2 2h8L7 5l4 4-2 2-4-4-3 3zM22 2v8l-3-3-4 4-2-2 4-4-3-3zM2 22v-8l3 3 4-4 2 2-4 4 3 3zM22 22h-8l3-3-4-4 2-2 4 4 3-3z"/></svg>全画面</button><button id="reloadPlaying" type="button" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.5a1 1 0 0 1 1.5-.87l15 8.5a1 1 0 0 1 0 1.74l-15 8.5A1 1 0 0 1 5 20.5z"/></svg>ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Alt＋L（MacはOption＋L）／ Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Alt+L Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品管理</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><div id="playReactions" role="group" aria-label="リアクション（この端末の回数）"></div><p id="playReactionNotice" role="status" hidden></p><div id="playLayout"><div id="gameViewport"><p id="loadStage" class="notice" role="status" hidden><span class="wait-copy"><strong aria-label="読み込み中"><ruby>読<rt>よ</rt></ruby>み<ruby>込<rt>こ</rt></ruby>み<ruby>中<rt>ちゅう</rt></ruby></strong><span aria-label="少し待ってね"><ruby>少<rt>すこ</rt></ruby>し<ruby>待<rt>ま</rt></ruby>ってね</span></span><span id="loadDetail"></span></p><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe></div><aside id="playGuide" aria-label="ゲーム資料" hidden><header><strong>資料</strong><button type="button" class="secondary" id="guideFullscreen">全画面表示</button></header><select id="guideSelect" aria-label="表示する資料"></select><p id="guideMessage" role="status" hidden></p><button id="guideRetry" type="button" class="secondary" hidden>資料を再読み込み</button><div id="guideViewer"><img id="guideImage" hidden alt=""><iframe id="guidePdf" title="ゲーム資料 PDF" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe></div></aside></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">資料・ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このPCのChromeに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
 
 <dialog id="saveBackups" class="wide-dialog" aria-labelledby="saveBackupsTitle"><h2 id="saveBackupsTitle">このPCのセーブ履歴</h2><p id="saveBackupTarget" class="notice"></p><p data-dialog-status class="hint" role="status"></p><p class="hint">本体の更新・旧版復元前のセーブを自動退避します。作品ごとに直近10件をこのPCのChrome内へ保持します。セーブを戻す時は、現在のセーブも退避してから置き換えます。本体の版は変更しません。</p><p class="hint">対象はランチャーが保存するlocalStorage相当のセーブです。Pyxel独自ファイルやゲーム固有のIndexedDBは対象外です。ブラウザーの保存データを削除すると履歴も失われます。必要な退避はJSONで書き出してください。</p><p id="saveBackupSummary" class="hint" role="status"></p><div id="saveBackupRows" class="maintenance-list"></div><button class="secondary" data-close>閉じる</button></dialog><dialog id="saveVerification" class="wide-dialog" aria-labelledby="saveVerificationTitle"><h2 id="saveVerificationTitle">保存結果を確認</h2><p class="hint">接続を復旧し、保存した保管フォルダーを指定してください。履歴と現在の設定を読み比べます。確認操作では再保存・自動上書きを行いません。未反映の場合だけ、履歴から明示的に再試行できます。</p><p data-dialog-status role="status" class="hint"></p><div id="saveVerificationResults" class="maintenance-list"></div><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="verifySettingsSaves">保存結果を確認</button></div></dialog><dialog id="inspection" class="wide-dialog" aria-labelledby="inspectionTitle"><h2 id="inspectionTitle">ライブラリ点検</h2><p class="hint">ファイルと設定を読み取って確認します。ゲームを起動したり、ファイルを変更・削除したりしません。</p><p data-dialog-status role="status" class="hint"></p><div class="buttons"><button id="inspectionFolder">フォルダーを選んで点検</button><button id="inspectionAgain" class="secondary" disabled>もう一度点検</button><button id="measureUsage" class="secondary" disabled>使用容量を確認</button><button id="cancelUsage" class="secondary" hidden>容量確認を中止</button></div><details id="usagePanel" class="form-section" hidden><summary>ゲームフォルダー別の使用容量</summary><p id="usageSummary" class="notice" role="status"></p><p class="hint">ファイルサイズの合計です。ディスクの空き容量・実際の占有領域とは異なります。ZIPは圧縮されたファイルのサイズで数えます。直接配置したゲームはフォルダー単位、ルート直下のファイルはまとめて集計します。本体の復元・更新確認に使う保存版も含みます。</p><div class="search-options"><label>表示するフォルダー<select id="usageFilter"><option value="all">すべて</option><option value="versions">保存版がある作品</option><option value="attention">未確認・一部確認の作品</option></select></label><label>並べ替え<select id="usageSort"><option value="size">容量が大きい順</option><option value="name">名前順</option></select></label></div><p id="usageResultsCount" class="hint"></p><div id="usageWarnings" class="notice" hidden></div><div id="usageRows" class="maintenance-list"></div><div class="buttons"><button id="usageMore" class="secondary" hidden>さらに表示</button><button id="exportUsage" class="secondary">結果をJSONに書き出す</button></div></details><p id="inspectionSummary" role="status" class="hint">保管フォルダーを選んでください。</p><label class="inspection-filter">表示する項目<select id="inspectionFilter"><option value="all">すべて</option><option value="missing">ファイル不足</option><option value="config">壊れた設定・初期設定</option><option value="duplicate">重複ID</option><option value="upload">投稿途中</option><option value="package">作品形式・破損</option><option value="unreadable">読み取りエラー</option><option value="limit">点検上限</option></select></label><div id="inspectionResults" class="maintenance-list"></div><button class="secondary close" data-close>閉じる</button></dialog>
 <dialog id="information" class="wide-dialog" aria-labelledby="informationTitle"><h2 id="informationTitle">ゲーム情報を保存</h2><p data-dialog-status class="hint" role="status"></p><p id="informationSummary" class="notice" role="status"></p><p id="informationHelp" class="hint"></p><div class="buttons"><button id="informationSelectAll" class="secondary">すべて選ぶ</button><button id="informationSelectNone" class="secondary">選択を解除</button></div><div id="informationRows" class="maintenance-list information-rows"></div><button id="informationMore" class="secondary" hidden>さらに表示</button><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="cancelInformation" class="secondary" hidden>処理を中止</button><button id="confirmInformationExport">選んだ情報を保存</button><button id="confirmInformationImport" hidden>選んだ情報を読み込む</button></div></dialog><dialog id="history" class="wide-dialog" aria-labelledby="historyTitle"><h2 id="historyTitle">設定履歴から復元</h2><p data-dialog-status role="status" class="hint"></p><p class="hint">各保存の直前にあった名前・タグ・画像・開発環境・概要・操作方法を確認して復元できます。履歴は保存試行の記録です。ゲーム本体とセーブは変更しません。</p><p id="historySummary" class="hint"></p><div class="history-layout"><div id="historyEntries" class="maintenance-list"></div><div id="historyPreview" class="history-preview"></div></div><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button id="restoreHistory" disabled>この設定に戻す</button></div></dialog>
@@ -1285,7 +1369,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.106';
+const LAUNCHER_VERSION = '0.27.107';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -3105,8 +3189,21 @@ function saveHeads(records){return records.filter(a=>!records.some(b=>a!==b&&cov
 const cancelled=signal=>signal?.throwIfAborted();
 async function checkRoot(root,libraryId,tools,signal){if(await readWithSignal(()=>tools.loadLibraryId(root),signal)!==libraryId)throw Error('セーブの共有先IDが変わりました。フォルダーを再接続してください。');}
 async function directory(root,gameId,create=false){try{return await(await(await root.getDirectoryHandle('.gameportal',{create})).getDirectoryHandle('shared-saves',{create})).getDirectoryHandle(gameId,{create});}catch(error){if(!create&&error.name==='NotFoundError')return null;throw error;}}
-async function readRecords(dir,libraryId,gameId,local,signal,read){
+async function readRecords(dir,libraryId,gameId,local,signal,read,parallel=false){
   const records=[];let total=0,count=0;if(!dir)return records;
+  // Launch only: bound simultaneous NAS reads and preserve directory order.
+  // Keep normal synchronization and all writes sequential.
+  const batch=[];
+  async function flushBatch(){
+    const loaded=await Promise.all(batch.map(async entry=>{
+      const file=await read(()=>entry.getFile());total+=file.size;if(file.size>510000||total>16*1024*1024)throw Error('共有セーブの容量が大きすぎます。');
+      const text=await read(()=>file.text());let record;try{record=JSON.parse(text);}catch{throw Error('共有セーブが壊れているか保存途中です。保存したPCで同期を再試行してください。');}
+      if(!validSnapshot(record,libraryId,gameId,local.validSave)||entry.name!==record.revision+'.json')throw Error('共有セーブの形式・作品IDを確認してください。');
+      return record;
+    }));
+    records.push(...loaded);
+    batch.length=0;
+  }
   const iterator=dir.values()[Symbol.asyncIterator]();
   for(;;){
     const next=await read(()=>iterator.next());if(next.done)break;const entry=next.value;
@@ -3119,11 +3216,10 @@ async function readRecords(dir,libraryId,gameId,local,signal,read){
     if(entry.kind==='directory'&&entry.name==='@eaDir')continue;
     if(entry.kind!=='file'||!/^([a-f0-9]{32})\.json$/.test(entry.name))throw Error('共有セーブに不明なファイルがあります。元データを残して確認してください。');
     if(++count>256)throw Error('共有セーブの記録が多すぎます。フォルダーをバックアップして確認してください。');
-    const file=await read(()=>entry.getFile());total+=file.size;if(file.size>510000||total>16*1024*1024)throw Error('共有セーブの容量が大きすぎます。');
-    const text=await read(()=>file.text());let record;try{record=JSON.parse(text);}catch{throw Error('共有セーブが壊れているか保存途中です。保存したPCで同期を再試行してください。');}
-    if(!validSnapshot(record,libraryId,gameId,local.validSave)||entry.name!==record.revision+'.json')throw Error('共有セーブの形式・作品IDを確認してください。');
-    records.push(record);
+    batch.push(entry);
+    if(batch.length===(parallel ? 4 : 1))await flushBatch();
   }
+  if(batch.length)await flushBatch();
   return records;
 }
 async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnly=false,resolution=null,launchRead}={}){
@@ -3181,7 +3277,7 @@ async function syncSave(root,libraryId,gameId,tools,local,{signal,pullOnly=false
   };
   if(current.state.pending)await finish({verifyOnly:pullOnly,preflightSignal:signal});
   cancelled(signal);
-  const records=await readRecords(dir,libraryId,gameId,local,signal,read),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
+  const records=await readRecords(dir,libraryId,gameId,local,signal,read,pullOnly),heads=saveHeads(records),remoteClock=combine(records),clock=combine([...records,{clock:current.state.clock}]),dataText=saveText(current.data),base=current.state.base;
   // A choice describes both sides. Another tab or a save import can change
   // local progress while the conflict panel remains open. Canonicalize keys so
   // equivalent local saves do not produce a spurious stale-choice warning.
@@ -3378,10 +3474,11 @@ async function moveMaterial(root, gameId, expected, index, direction, writeFile)
   const keys = async () => (await listAttachments(root,gameId)).filter(f=>f.kind!=='project').map(f=>f.key);
   const current = await keys();
   const dest = index + direction;
-  if (!folder || Math.abs(direction)!==1 || !current[index] || !current[dest] ||
+  if (!folder || !Number.isInteger(index) || !Number.isInteger(direction) || direction===0 || !current[index] || !current[dest] ||
       expected.length!==current.length || current.some((key,i)=>key!==expected[i]))
     throw new Error('資料が変更されています。資料一覧を開き直してください。');
-  [current[index],current[dest]]=[current[dest],current[index]];
+  const [moved]=current.splice(index,1);
+  current.splice(dest,0,moved);
   const ids = current.map(key=>key.slice(0,32));
   await writeFile(folder,'order.json',JSON.stringify({schema:1,ids}));
   // A missing or truncated order file can yield the same default listing.
@@ -3536,6 +3633,14 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
   const next = document.querySelector('#forward');
   const pages = document.querySelector('main');
   const nearby = new Set();
+  const orientations=new WeakMap();
+  let lastOrientation;
+  function reportOrientation(sheet){
+    const wide=orientations.get(sheet);
+    if(wide===undefined || wide===lastOrientation)return;
+    lastOrientation=wide;
+    parent.postMessage({type:'pdf-orientation',nonce,wide},'*');
+  }
   let busy = false;
 
   async function render(sheet) {
@@ -3551,12 +3656,22 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
       // When a placeholder above the viewport changes from portrait to
       // landscape (or vice versa), keep the same point on the current page.
+      if(viewWidth!==undefined)update();
       const anchor=pages.children[pageNumber-1];
       const above=anchor && Number(sheet.dataset.number)<pageNumber;
       const offset=above ? pages.scrollTop-anchor.offsetTop : 0;
+      const ratio=viewport.width/viewport.height;
+      if(Math.abs(Math.max(ratio,1/ratio)-Math.SQRT2)<0.02){
+        sheet.style.maxWidth='min(1750px, calc(99.8cqh * '+ratio+'))';
+      }else sheet.style.maxWidth='';
+      orientations.set(sheet,ratio>1);
+      if(sheet===anchor && viewWidth!==undefined)reportOrientation(sheet);
       sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
-      if(above)pages.scrollTop=anchor.offsetTop+offset;
       if (nearby.has(sheet)) sheet.replaceChildren(canvas);
+      if(above){
+        pages.scrollTop=anchor.offsetTop+offset;
+        lastScrollTop=pages.scrollTop;
+      }
     } finally {
       page?.cleanup();
     }
@@ -3589,20 +3704,23 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
     } finally { busy = false; }
   }
 
-  let viewWidth, viewHeight;
+  let viewWidth, viewHeight, lastScrollTop;
   function update() {
     // Scroll and intersection notifications can precede the iframe resize event.
     // Reanchor before inferring a page from offsets in the new layout.
     const width=pages.clientWidth, height=pages.clientHeight;
     if (!width || !height) return;
     if (width!==viewWidth || height!==viewHeight) {
-      if (viewWidth!==undefined) {
+      // Keep a newer scroll made before resize delivery, except for end clamping.
+      const clamped=pages.scrollTop < lastScrollTop && pages.scrollTop+height>=pages.scrollHeight-1;
+      if (viewWidth!==undefined && (pages.scrollTop===lastScrollTop || clamped)) {
         const anchor=pages.children[pageNumber-1];
         pages.scrollTop=anchor.offsetTop+pageFraction*anchor.offsetHeight;
       }
       viewWidth=width;
       viewHeight=height;
     }
+    lastScrollTop=pages.scrollTop;
     const point = pages.scrollTop + 2;
     let lo = 0, hi = pages.children.length;
     while (lo + 1 < hi) {
@@ -3611,6 +3729,7 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       else hi = mid;
     }
     const current = pages.children[lo];
+    reportOrientation(current);
     const fraction = Math.min(1,Math.max(0,pages.scrollTop-current.offsetTop)/Math.max(1,current.offsetHeight));
     if(pageNumber!==lo+1 || pageFraction!==fraction){
       pageNumber=lo+1;
@@ -3666,8 +3785,16 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
     }
     for(const sheet of pages.children)observer.observe(sheet);
     pages.onscroll = update;
-    previous.onclick = () => { if(pageNumber<=1)return; pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
-    next.onclick = () => { if(pageNumber>=pdf.numPages)return; pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
+    function turnPage(delta) {
+      // Finish any pending resize before moving. A late reanchor must not undo the click.
+      update();
+      const target=pages.children[pageNumber-1+delta];
+      if(!target)return;
+      pages.scrollTop=target.offsetTop;
+      update();
+    }
+    previous.onclick=()=>turnPage(-1);
+    next.onclick=()=>turnPage(1);
     window.onresize = update;
     update();
   }
@@ -3679,7 +3806,8 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
     if(event.data.playControls)addEventListener('keydown',key=>{
       if(!key.isTrusted||key.isComposing)return;
       const fullscreen=key.altKey&&!key.ctrlKey&&!key.metaKey&&!key.shiftKey&&key.key==='Enter';
-      const list=key.shiftKey&&(key.ctrlKey||key.metaKey)&&!key.altKey&&key.code==='KeyL';
+      const list=key.code === 'KeyL' && !key.isComposing &&
+      (key.altKey ? !key.ctrlKey && !key.metaKey && !key.shiftKey : key.shiftKey && (key.ctrlKey || key.metaKey));
       if(!fullscreen&&!list)return;
       key.preventDefault();
       if(!key.repeat)parent.postMessage({type:'pdf-control',nonce,action:fullscreen?'fullscreen':'list'},'*');
@@ -3725,6 +3853,7 @@ async function showPDFInFrame(frame, blob, signal, position) {
     const remember=event=>{
       const data=event.data;
       if(event.source!==frame.contentWindow||data?.nonce!==nonce)return;
+      if(data.type==='pdf-orientation')position.onOrientation?.(data.wide);
       if(data.type==='pdf-control'&&document.activeElement===frame)position.onControl?.(data.action);
       if(data.type==='pdf-page' &&
           Number.isSafeInteger(data.page) && data.page>0 && Number.isFinite(data.fraction) &&
@@ -3762,7 +3891,7 @@ async function showPDFInFrame(frame, blob, signal, position) {
   });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
-    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;overflow-anchor:none;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
+    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{container-type:size;position:relative;overflow-anchor:none;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><main tabindex="0" aria-label="PDF資料"></main>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
   return rendered;
@@ -4240,7 +4369,8 @@ function installGameControls(port) {
       }
       return;
     }
-    if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
+    if (event.code === 'KeyL' && !event.isComposing &&
+      (event.altKey ? !event.ctrlKey && !event.metaKey && !event.shiftKey : event.shiftKey && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) {
@@ -5581,16 +5711,110 @@ let reactionView=null;
 const reactionWrites=new Set();
 const reactionPrefix=id=>'game-portal.reactions.'+id+'.';
 const collectionKey=id=>'game-portal.reaction-imports.'+id;
+const reactionIdentityKey=id=>'game-portal.reaction-identity.'+id;
+const reactionDeviceKey='game-portal.reaction-device-name';
+const deviceField=$('#reactionDeviceName');
+try{deviceField.value=localStorage.getItem(reactionDeviceKey)||'';}catch{}
+deviceField.oninput=()=>{
+  try{
+    localStorage.setItem(reactionDeviceKey,deviceField.value.trim());
+    $('#reactionDeviceStatus').textContent='端末名を保存しました。書き出し時の名前を全履歴に適用します。';
+  }catch{$('#reactionDeviceStatus').textContent='端末名を保存できません。空き容量を確認してください。';}
+};
 async function reactionActor(id){
+  const actor=localStorage.getItem(reactionIdentityKey(id));
+  if(actor!==null){
+    if(!reactionId.test(actor))throw Error('リアクションの端末記録を確認してください。');
+    return actor;
+  }
   return library.gameId('reactions/'+id+'/'+await localState.saveDeviceId());
 }
+async function restoreReactionBackup(id,packet){
+  validatePacket(packet,id);
+  if(!packet.records.length)throw Error('記録がありません。');
+  const actor=await reactionActor(id);
+  if(localLibrary!==id||!root||activePlay||busy||reactionWrites.size)throw Error('一覧の読み込み完了後にやり直してください。');
+  const prefix=reactionPrefix(id),identity=reactionIdentityKey(id),changes=[];
+  if(actor!==packet.actor){
+    if(localStorage.getItem(identity)!==null||Object.keys(localStorage).some(key=>key.startsWith(prefix)))
+      throw Error('別の端末の記録があるため上書きしません。合計する場合は集計ファイルとして取り込んでください。');
+    changes.push([identity,null,packet.actor]);
+  }
+  let updated=0;
+  for(const record of packet.records){
+    const key=prefix+record.gameId,raw=localStorage.getItem(key),counts=reactionCounts(record);
+    if(raw!==null){
+      const old=parseReaction(raw,{id,game:{id:record.gameId}});
+      const rev=JSON.parse(raw).rev;
+      if(rev>=record.rev && storedReactionKeys.every(k=>old[k]>=counts[k]))continue;
+      if(rev>=record.rev||storedReactionKeys.some(k=>old[k]>counts[k]))throw Error('回数が競合しています。両方の記録を保管してください。');
+    }
+    changes.push([key,raw,reactionText({id,game:{id:record.gameId}},counts,record.rev,record.history,record.title)]);
+    updated++;
+  }
+  const applied=[];
+  try{
+    for(const change of changes){
+      const [key,before,after]=change;
+      if(localStorage.getItem(key)!==before)throw Error('競合');
+      localStorage.setItem(key,after);
+      applied.push(change);
+    }
+  }catch{
+    for(const [key,before,after] of applied.reverse()){
+      if(localStorage.getItem(key)===after){
+        if(before===null)localStorage.removeItem(key);else localStorage.setItem(key,before);
+      }
+    }
+    throw Error('保存できません。ほかの画面を閉じ、空き容量を確認して再試行してください。');
+  }
+  for(const {node,game} of cardCache.values())showReactionStrip(node.querySelector('.react-open'),game);
+  return updated;
+}
+$('#exportReactionFile').onclick=$('#backupReactions').onclick=async event=>{
+  const id=localLibrary,status=event.currentTarget.id==='exportReactionFile'?$('#exportReactionStatus'):$('#backupReactionsStatus');
+  try{
+    if(!root||!reactionId.test(id))throw Error('ゲームのフォルダーを選んでください。');
+    const packet=await reactionPacket(id);
+    if(localLibrary!==id||!packet.records.length)throw Error('この保存先に書き出せる記録がありません。');
+    const data=JSON.stringify(packet);
+    if(new Blob([data]).size>4000000)throw Error('記録が大きすぎます。');
+    reactionDownload('reactions-'+packet.actor+'.json',data);
+    status.textContent=packet.records.length+'作品分を書き出しました。';
+  }catch(error){status.textContent=error.message;}
+};
+$('#restoreReactions').onchange=async event=>{
+  const file=event.target.files[0],id=localLibrary,status=$('#backupReactionsStatus');
+  event.target.value='';
+  if(!file)return;
+  try{
+    if(!root||!reactionId.test(id))throw Error('元と同じゲームのフォルダーを選んでください。');
+    if(file.size>4000000)throw Error('4MB以内の引き継ぎファイルを選んでください。');
+    const packet=JSON.parse(await file.text());
+    validatePacket(packet,id);
+    if(!confirm('このPCの旧版で書き出したリアクションを引き継ぎますか？ 別のPCの集計には使わないでください。'))return;
+    const count=await restoreReactionBackup(id,packet);
+    status.textContent=count?count+'作品分を引き継ぎました。':'同じか新しい記録があるため、回数は変更しませんでした。';
+  }catch(error){status.textContent=error instanceof SyntaxError?'引き継ぎ用JSONを選んでください。':error.message;}
+};
 function validatePacket(packet,id){
+  if(packet?.deviceName!==undefined&&(typeof packet.deviceName!=='string'||packet.deviceName.length>32))throw Error('端末名を確認してください。');
+  if(packet?.exportedAt!==undefined&&(!Number.isSafeInteger(packet.exportedAt)||packet.exportedAt<0||packet.exportedAt>253402268399999))throw Error('出力日時を確認してください。');
   if(packet?.type!=='portal-reactions-v1'||packet.libraryId!==id||typeof packet.actor!=='string'||!reactionId.test(packet.actor)||
      !Array.isArray(packet.records)||packet.records.length>5000)throw Error('同じ保存先のリアクションファイルを選んでください。');
   const seen=new Set();
   for(const record of packet.records){
     if(typeof record?.gameId!=='string'||!reactionId.test(record.gameId)||seen.has(record.gameId))throw Error('作品IDを確認してください。');
-    seen.add(record.gameId);parseReaction(JSON.stringify(record),{id,game:{id:record.gameId}});
+    seen.add(record.gameId);const remaining=parseReaction(JSON.stringify(record),{id,game:{id:record.gameId}});
+    if(record.title!==undefined&&(typeof record.title!=='string'||record.title.length>512))throw Error('作品名を確認してください。');
+    if(record.history===undefined)continue;
+    if(!Array.isArray(record.history)||record.history.length>record.rev)throw Error('履歴件数を確認してください。');
+    for(const entry of record.history){
+      if(!Array.isArray(entry)||entry.length!==2)throw Error('履歴の形式を確認してください。');
+      const [ms,key]=entry;
+      if(!Number.isSafeInteger(ms)||ms<0||ms>253402268399999||
+         !reactionTypes.some(([k])=>k===key)||--remaining[key]<0)throw Error('リアクションの日時・種類・回数を確認してください。');
+    }
   }
 }
 function reactionCollection(id){
@@ -5602,6 +5826,7 @@ function reactionCollection(id){
 function newerReaction(previous,next){
   if(!previous||previous.rev<next.rev)return next;
   if(previous.rev===next.rev&&JSON.stringify(reactionCounts(previous))!==JSON.stringify(reactionCounts(next)))throw Error('同じ端末の記録が競合しています。');
+  if(previous.rev===next.rev && (next.history?.length||0)>(previous.history?.length||0))return next;
   return previous;
 }
 async function reactionPacket(id){
@@ -5611,9 +5836,11 @@ async function reactionPacket(id){
     if(!key?.startsWith(prefix))continue;
     const record=JSON.parse(localStorage.getItem(key));
     if(prefix+record.gameId!==key)throw Error('端末の記録を確認してください。');
-    records.push(record);
+    // Resolve titles from the receiving library, never export local filenames.
+    const {title,...portable}=record;
+    records.push(portable);
   }
-  const packet={type:'portal-reactions-v1',libraryId:id,actor:await reactionActor(id),records};
+  const packet={type:'portal-reactions-v1',libraryId:id,actor:await reactionActor(id),deviceName:deviceField.value.trim(),exportedAt:Date.now(),records};
   validatePacket(packet,id);
   return packet;
 }
@@ -5628,10 +5855,12 @@ async function collectReactions(id,files){
   for(const packet of packets){
     const records=new Map((items.get(packet.actor)?.records||[]).map(record=>[record.gameId,record]));
     for(const record of packet.records){
-      const next={schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record)};
+      const next={schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record),history:record.history,title:record.title};
       records.set(record.gameId,newerReaction(records.get(record.gameId),next));
     }
-    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,records:[...records.values()]};
+    const old=items.get(packet.actor);
+    const metadata=(old?.exportedAt||0)>(packet.exportedAt||0)?old:packet;
+    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,deviceName:metadata.deviceName,exportedAt:metadata.exportedAt,records:[...records.values()]};
     validatePacket(item,id);items.set(packet.actor,item);
   }
   if(items.size>1024||id!==localLibrary)throw Error('集計できません。');
@@ -5661,26 +5890,147 @@ $('#reactionImport').onchange=async event=>{
     await refreshReactions(view);
   }catch{$('#reactionStatus').textContent='取り込めません。同じ保存先のファイル、記録の競合、端末の空き容量を確認してください。';}
 };
+function reactionReport(packets,scope){
+  const rows=new Map(),actors=new Set();
+  for(const packet of packets){
+    actors.add(packet.actor);
+    for(const record of packet.records){
+      if(!rows.has(record.gameId))rows.set(record.gameId,new Map());
+      const byActor=rows.get(record.gameId);
+      byActor.set(packet.actor,newerReaction(byActor.get(packet.actor),record));
+    }
+  }
+  if(!rows.size)throw Error('リアクションの記録がありません。');
+  const labels=reactionTypes.map(([,label])=>label);
+  const empty=()=>Object.fromEntries(labels.map(label=>[label,0]));
+  const report={対象:scope,保存先ID:packets[0].libraryId,集計日時UTC:new Date().toISOString(),履歴:[],時間別:[],日時不明:[],端末数:actors.size,総数:0,種類別:empty(),作品:[]};
+  const devices=new Map();
+  for(const packet of packets){
+    const old=devices.get(packet.actor);
+    if(old&&old.exportedAt>=(packet.exportedAt||0))continue;
+    devices.set(packet.actor,{端末ID:packet.actor,端末名:packet.deviceName?.trim()||'PC-'+packet.actor.slice(0,8),
+      exportedAt:packet.exportedAt||0,出力日時UTC:packet.exportedAt?new Date(packet.exportedAt).toISOString():null,合計:0,集計:empty()});
+  }
+  report.端末別=[...devices.values()];
+  const hours=new Map(),labelByKey=new Map(reactionTypes);
+  const names=new Map(games.map(game=>[game.id,game.title]));
+  for(const [gameId,byActor] of rows){
+    const counts=empty();
+    let total=0;
+    const title=names.get(gameId)||[...byActor.values()].find(r=>r.title)?.title||'一覧にない作品';
+    for(const [actor,record] of byActor){
+      const values=reactionCounts(record),unknown={...values};
+      const device=devices.get(actor);
+      const history=record.history||[];
+      let seq=record.rev-history.length;
+      for(const [ms,key] of history){
+        const time=new Date(ms+9*3600000).toISOString().slice(0,23).replace('T',' ');
+        const label=labelByKey.get(key);
+        report.履歴.push({日時JST:time,端末ID:actor,端末名:device.端末名,作品ID:gameId,作品名:title,種類:label,増加数:1,作品内連番:++seq});
+        unknown[key]--;
+        const hour=time.slice(0,13)+':00',bucket=hour+gameId;
+        if(!hours.has(bucket))hours.set(bucket,{時間JST:hour,作品ID:gameId,作品名:title,合計:0,集計:empty()});
+        const group=hours.get(bucket);
+        group.合計++;
+        group.集計[label]++;
+      }
+      for(const [key,label] of reactionTypes)if(unknown[key])report.日時不明.push({端末ID:actor,端末名:device.端末名,作品ID:gameId,作品名:title,種類:label,回数:unknown[key]});
+      for(const [key,label] of reactionTypes){
+        device.合計+=values[key];
+        device.集計[label]+=values[key];
+        counts[label]+=values[key];
+        report.種類別[label]+=values[key];
+        total+=values[key];
+      }
+    }
+    if(!Number.isSafeInteger(report.総数+total))throw Error('合計が大きすぎます。');
+    report.総数+=total;
+    report.作品.push({作品名:title,作品ID:gameId,合計:total,集計:counts});
+  }
+  report.履歴.sort((a,b)=>a.日時JST.localeCompare(b.日時JST));
+  report.時間別=[...hours.values()].sort((a,b)=>a.時間JST.localeCompare(b.時間JST));
+  report.作品.sort((a,b)=>b.合計-a.合計);
+  return report;
+}
+function renderReactionReport(report){
+  const table=document.createElement('table');
+  const labels=Object.keys(report.種類別);
+  const row=(cells,tag='td')=>{
+    const tr=table.insertRow();
+    for(const value of cells){
+      const cell=document.createElement(tag);
+      cell.textContent=typeof value==='number'?value.toLocaleString('ja-JP'):value;
+      tr.append(cell);
+    }
+  };
+  row(['作品名','合計',...labels],'th');
+  row(['全作品',report.総数,...Object.values(report.種類別)],'th');
+  for(const item of report.作品)row([item.作品名==='一覧にない作品'?item.作品名+' '+item.作品ID.slice(0,8):item.作品名,item.合計,...Object.values(item.集計)]);
+  const details=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='時間別・作品別（日本時間）　履歴 '+report.履歴.length+' 回 ／ 日時不明 '+(report.総数-report.履歴.length)+' 回';
+  details.append(summary);
+  details.ontoggle=()=>{
+    if(!details.open||details.children.length>1)return;
+    const hourly=table.cloneNode(false);
+    const add=cells=>{
+      const tr=hourly.insertRow();
+      for(const value of cells)tr.insertCell().textContent=value;
+    };
+    add(['日本時間','作品名','合計',...labels]);
+    for(const item of report.時間別.slice(-100).reverse())add([item.時間JST,item.作品名,item.合計,...Object.values(item.集計)]);
+    details.append('直近100行を表示。全件と1回ごとの明細は集計結果のJSONに保存されます。',hourly);
+  };
+  const pcs=document.createElement('details'),heading=document.createElement('summary'),list=table.cloneNode(false);
+  heading.textContent='端末別の集計（'+report.端末数+'台）';
+  const line=values=>{
+    const tr=list.insertRow();
+    for(const value of values)tr.insertCell().textContent=value;
+  };
+  line(['端末名','識別ID','合計',...labels]);
+  for(const pc of report.端末別)line([pc.端末名,pc.端末ID.slice(0,8),pc.合計,...Object.values(pc.集計)]);
+  pcs.append(heading,list);
+  $('#reactionTable').replaceChildren(table,pcs,details);
+  $('#reactionReportStatus').textContent=report.端末数+'端末・'+report.作品.length+'作品　合計 '+report.総数.toLocaleString('ja-JP')+' 回';
+  const save=$('#saveReactionReport');
+  save.hidden=false;
+  save.onclick=()=>reactionDownload('reaction-totals.json',JSON.stringify(report,null,2));
+}
+function resetReactionReport(){
+  $('#reactionTable').replaceChildren();
+  $('#reactionReportStatus').textContent='';
+  $('#saveReactionReport').hidden=true;
+  $('#saveReactionReport').onclick=null;
+}
+$('#settings').addEventListener('close',resetReactionReport);
+$('#reactionFiles').onchange=async event=>{
+  const input=event.target,files=[...input.files],id=localLibrary;
+  input.value='';
+  if(!files.length)return;
+  resetReactionReport();
+  input.disabled=true;
+  try{
+    if(!root||!reactionId.test(id))throw Error('ゲームのフォルダーを先に開いてください。');
+    if(files.length>128||files.reduce((n,f)=>n+f.size,0)>16000000)throw Error('128ファイル・合計16MB以内で選択してください。');
+    const packets=[];
+    for(const file of files){
+      const packet=JSON.parse(await file.text());
+      validatePacket(packet,id);
+      packets.push(packet);
+    }
+    if(id!==localLibrary||!$('#settings').open)return;
+    renderReactionReport(reactionReport(packets,'選択したファイルの5種類'));
+  }catch(error){
+    $('#reactionReportStatus').textContent=error instanceof SyntaxError?'各PCで書き出したJSONを選んでください。':error.message;
+  }finally{input.disabled=false;}
+};
 $('#reactionSummary').onclick=async()=>{
   const view=reactionView;
   if(!view||view.blocked)return;
   try{
     const own=await reactionPacket(view.id);
     const packets=[...reactionCollection(view.id),own];
-    const rows=new Map();
-    for(const packet of packets)for(const record of packet.records){
-      if(!rows.has(record.gameId))rows.set(record.gameId,new Map());
-      const byActor=rows.get(record.gameId);
-      byActor.set(packet.actor,newerReaction(byActor.get(packet.actor),record));
-    }
-    const data=[];
-    for(const [gameId,byActor] of rows){
-      const counts=Object.fromEntries(reactionTypes.map(([key,label])=>[label,0]));
-      for(const record of byActor.values()){const values=reactionCounts(record);for(const [key,label] of reactionTypes)counts[label]+=values[key];}
-      data.push({作品名:games.find(game=>game.id===gameId)?.title||'一覧にない作品',作品ID:gameId,集計:counts});
-    }
-    if(!data.length)throw Error('empty');
-    reactionDownload('reaction-totals.json',JSON.stringify({対象:'この端末と取り込み済みの記録',作品:data},null,2));
+    const report=reactionReport(packets,'この端末と取り込み済みの記録');
+    reactionDownload('reaction-totals.json',JSON.stringify(report,null,2));
     $('#reactionStatus').textContent='作品名と合計を書き出しました。共有先だけの反応は含みません。';
   }catch{$('#reactionStatus').textContent='合計を書き出せません。集計ファイルを確認してください。';}
 };
@@ -5712,8 +6062,8 @@ function parseReaction(raw,view){
     throw Error('リアクションの形式を確認してください。');
   return reactionCounts(record);
 }
-function reactionText(view,counts,rev=1){
-  return JSON.stringify({schema:2,libraryId:view.id,gameId:view.game.id,rev,counts});
+function reactionText(view,counts,rev=1,history,title){
+  return JSON.stringify({schema:2,libraryId:view.id,gameId:view.game.id,rev,counts,history,title});
 }
 async function reactionDir(view,create){
   if(view.folder!==root||localLibrary!==view.id||syncPaused||await library.loadLibraryId(view.folder)!==view.id)throw Error('保存先を確認してください。');
@@ -5803,7 +6153,10 @@ window.addEventListener('storage',event=>{
 function addReaction(view,type){
   if(view.game.identityConflict||view.id!==localLibrary||localStorage.getItem(view.key)!==view.raw)return false;
   const counts={...view.counts,[type]:view.counts[type]+1};
-  const raw=reactionText(view,counts,view.raw?JSON.parse(view.raw).rev+1:1);
+  const previous=view.raw?JSON.parse(view.raw):null;
+  const history=previous?.history||[];
+  history.push([Date.now(),type]);
+  const raw=reactionText(view,counts,(previous?.rev||0)+1,history);
   parseReaction(raw,view);
   localStorage.setItem(view.key,raw);
   view.raw=raw;view.counts=counts;
@@ -5929,9 +6282,12 @@ $('#reactionSend').onclick=async()=>{
       newerReaction(prior,JSON.parse(raw));
     }catch(error){if(error.name!=='NotFoundError')throw error;}
     if(view!==reactionView||view.folder!==root||localLibrary!==view.id||syncPaused||view.raw!==raw||localStorage.getItem(view.key)!==raw)throw Error('changed');
-    await library.writeFile(dir,name,raw);
+    // Only publish counters to the shared folder. Timestamped logs travel by explicit export.
+    const {history,title,...summary}=JSON.parse(raw);
+    const shared=JSON.stringify(summary);
+    await library.writeFile(dir,name,shared);
     const saved=await readReactionFile(await dir.getFileHandle(name),view);
-    if(JSON.stringify(saved)!==raw)throw Error('mismatch');
+    if(JSON.stringify(saved)!==shared)throw Error('mismatch');
     if(view===reactionView){
       notice.textContent=view.raw===raw?'この端末と共有先に保存しました。':'最新の変更はこの端末だけに保存されています。';
       void refreshReactions(view);
@@ -6175,24 +6531,12 @@ async function loadCardThumbnails(jobs,folder,controller){
     finally{clearTimeout(timeout);}
   }
 }
-let recordedVersions=[], versionNoticeKey, versionNoticeTimer;
-function updateVersionNotice(){
+let recordedVersions=[];
+function recordVersionsForDiagnostics(){
   recordedVersions=[...new Set(games.map(game=>game.savedWithVersion).filter(Boolean))].sort();
-  const different=recordedVersions.filter(v=>v!==compatibilityTools.LAUNCHER_VERSION);
-  const notice=$('#versionNotice');
-  const key=JSON.stringify([localLibrary,different]);
-  if(key===versionNoticeKey)return;
-  versionNoticeKey=key;
-  clearTimeout(versionNoticeTimer);
-  notice.hidden=!different.length;
-  if(different.length)versionNoticeTimer=setTimeout(()=>{
-    notice.hidden=true;
-    notice.textContent='';
-  },10000);
-  notice.textContent=different.length?'別の版で保存された作品があります（v'+different.slice(0,4).join('、v')+'）。この端末は v'+compatibilityTools.LAUNCHER_VERSION+' です。共有先を使う全PCの版を確認してください。':'';
 }
 async function render() {
-  updateVersionNotice();
+  recordVersionsForDiagnostics();
   const revision = ++renderRevision, folder = root,viewLibrary=localLibrary;
   renderReadAbort?.abort();const thumbnailRead=new AbortController();renderReadAbort=thumbnailRead;
   if(viewsLibrary!==localLibrary){
@@ -6355,7 +6699,7 @@ function updatePlayerInfo(){
   $('#playerMoreTools').hidden=native;$('#saveBackupsButton').hidden=native||temporaryPlay||!!openedGame.noSave;$('#fullscreen').hidden=native;$('#reloadPlaying').hidden=native;
   if(activePlay&&activePlay.game.id===openedGame.id)activePlay.game=openedGame;
   showGameFormat($('#playerEnvironment'),openedGame);
-  $('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
+  $('#playerTitle').title=$('#playerTitle').textContent=openedGame.title;$('#playerEnvironment').textContent=openedGame.developmentEnvironment?'作成ツール：'+openedGame.developmentEnvironment:'';$('#playerEnvironment').hidden=!openedGame.developmentEnvironment;
   const credits = [openedGame.author, openedGame.group].filter(Boolean);
   $('#playerCredits').hidden = !credits.length;
   $('#playerCredits').textContent = credits.join(' ／ ');
@@ -6772,7 +7116,7 @@ async function loadGame(game,task) {
   if(playRevision!==launch||task.cancelled){session.release();return;}
   session.guide=task.guide;
   activePlay = session;openedGame=game;$('#frame').hidden=false;updatePlayerInfo();
-  $('#playerTitle').textContent = game.title; $('#playerStatus').textContent = ''; $('#player').showModal();
+  $('#playerTitle').title=$('#playerTitle').textContent = game.title; $('#playerStatus').textContent = ''; $('#player').showModal();
   const unlock=session.release,loadController=task.controller;let loading=true,releaseRequested=false;
   session.release=()=>{loadController.abort();if(loading)releaseRequested=true;else unlock();};
   try {
@@ -7740,8 +8084,8 @@ function closePlayer(discard = false) {
 }
 $('#closePlayer').onclick = () => closePlayer();
 document.addEventListener('keydown',event=>{
-  if (!$('#player').open || event.repeat || event.code !== 'KeyL' || !event.shiftKey ||
-      !(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]:not(#player)')) return;
+  if (!$('#player').open || event.repeat || !(event.code === 'KeyL' && !event.isComposing &&
+      (event.altKey ? !event.ctrlKey && !event.metaKey && !event.shiftKey : event.shiftKey && (event.ctrlKey || event.metaKey))) || document.querySelector('dialog[open]:not(#player)')) return;
   event.preventDefault();
   void closePlayer();
 });
@@ -8088,6 +8432,7 @@ document.addEventListener('fullscreenchange',guideFullscreenChanged);
 document.addEventListener('webkitfullscreenchange',guideFullscreenChanged);
 function clearPlayGuide(){
   if(guideExpanded()||guideNative())void leaveGuide();
+  delete $('#playGuide').dataset.orientation;
   guideList?.abort();
   guideList=null;
   resetGuideViewer();
@@ -8200,6 +8545,7 @@ async function startPlayGuide(game,previous=activePlay?.guide,recoverMissing=fal
         $('#guidePdf').hidden=false;
         await readLaunchPart(read.signal,signal=>pdfPreview.showPDFInFrame($('#guidePdf'),blob,signal,{
           ...state.pages.get(file.key), lifetime:read.signal,
+          onOrientation:wide=>{if(!read.signal.aborted)panel.dataset.orientation=wide?'landscape':'portrait';},
           onControl:action=>{
             if(read.signal.aborted||panel.hidden||playerRequest||!activePlay||!$('#player').open||
                 document.querySelector('dialog[open]:not(#player)'))return;
@@ -8216,7 +8562,10 @@ async function startPlayGuide(game,previous=activePlay?.guide,recoverMissing=fal
         image.alt=file.name;
         image.src=guideUrl=URL.createObjectURL(blob);
         await readLaunchPart(read.signal,()=>image.decode());
-        if(!read.signal.aborted)image.hidden=false;
+        if(!read.signal.aborted){
+          panel.dataset.orientation=image.naturalWidth>image.naturalHeight?'landscape':'portrait';
+          image.hidden=false;
+        }
       }
       if(!read.signal.aborted)message.hidden=true;
     }catch(error){
@@ -8403,6 +8752,22 @@ async function refreshAttachments(target, signal) {
       }
     }
     section.append(heading);
+    let dragging=null, marked=null;
+    function clearMark(){
+      marked?.classList.remove('insert-before','insert-after');
+      marked=null;
+    }
+    function endDrag(){
+      clearMark();
+      dragging?.row.classList.remove('moving-material');
+      dragging=null;
+    }
+    if(editable && group==='materials' && items.length>1){
+      const hint=document.createElement('p');
+      hint.className='hint';
+      hint.textContent='番号またはファイル名をドラッグして、移動先の行で離すと順番が保存されます。';
+      section.append(hint);
+    }
     if (!items.length) {
       const empty = document.createElement('p');
       empty.className = 'hint';
@@ -8457,7 +8822,48 @@ async function refreshAttachments(target, signal) {
           const index=items.indexOf(file);
           const controls=document.createElement('div');
           controls.className='material-order';
-          controls.append(String(index+1));
+          const grip=document.createElement('strong');
+          grip.textContent='⠿ '+(index+1);
+          controls.append(grip);
+          const canMove=()=>!busy&&!playerRequest&&attachmentTarget===target&&row.isConnected&&attachmentEditingAllowed(target);
+          function moveBy(delta){
+            if(!delta||!canMove())return;
+            return writeAction(async()=>{
+              await checkAttachmentTarget(target);
+              await attachmentTools.moveMaterial(target.folder,target.game.id,items.map(item=>item.key),index,delta,library.writeFile);
+              return afterAttachmentChange(target,'資料の表示順を保存しました。');
+            });
+          }
+          for(const handle of [grip,label]){
+            handle.draggable=true;
+            handle.ondragstart=event=>{
+              if(!canMove())return event.preventDefault();
+              event.dataTransfer.effectAllowed='move';
+              event.dataTransfer.setData('application/x-portal-material',String(index));
+              dragging={row,index,moveBy};
+              row.classList.add('moving-material');
+            };
+            handle.ondragend=endDrag;
+          }
+          row.ondragover=event=>{
+            if(!dragging||!canMove())return;
+            event.preventDefault();
+            clearMark();
+            event.dataTransfer.dropEffect=dragging.row===row?'none':'move';
+            if(dragging.row===row)return;
+            marked=row;
+            row.classList.add(index<dragging.index?'insert-before':'insert-after');
+          };
+          row.ondragleave=event=>{
+            if(marked===row&&!row.contains(event.relatedTarget))clearMark();
+          };
+          row.ondrop=event=>{
+            if(!dragging)return;
+            event.preventDefault();
+            const source=dragging;
+            endDrag();
+            if(canMove())return source.moveBy(index-source.index);
+          };
           for(const direction of [-1,1]){
             const move=document.createElement('button');
             move.type='button';
@@ -8465,11 +8871,7 @@ async function refreshAttachments(target, signal) {
             move.textContent=direction<0?'↑ 上へ':'↓ 下へ';
             move.setAttribute('aria-label',labelText+(direction<0?'を上へ':'を下へ'));
             if(!items[index+direction])move.hidden=true;
-            move.onclick=()=>writeAction(async()=>{
-              await checkAttachmentTarget(target);
-              await attachmentTools.moveMaterial(target.folder,target.game.id,items.map(item=>item.key),index,direction,library.writeFile);
-              return afterAttachmentChange(target,'資料の表示順を保存しました。');
-            });
+            move.onclick=()=>moveBy(direction);
             controls.append(move);
           }
           row.prepend(controls);

@@ -150,10 +150,11 @@ export async function moveMaterial(root, gameId, expected, index, direction, wri
   const keys = async () => (await listAttachments(root,gameId)).filter(f=>f.kind!=='project').map(f=>f.key);
   const current = await keys();
   const dest = index + direction;
-  if (!folder || Math.abs(direction)!==1 || !current[index] || !current[dest] ||
+  if (!folder || !Number.isInteger(index) || !Number.isInteger(direction) || direction===0 || !current[index] || !current[dest] ||
       expected.length!==current.length || current.some((key,i)=>key!==expected[i]))
     throw new Error('資料が変更されています。資料一覧を開き直してください。');
-  [current[index],current[dest]]=[current[dest],current[index]];
+  const [moved]=current.splice(index,1);
+  current.splice(dest,0,moved);
   const ids = current.map(key=>key.slice(0,32));
   await writeFile(folder,'order.json',JSON.stringify({schema:1,ids}));
   // A missing or truncated order file can yield the same default listing.

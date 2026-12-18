@@ -121,7 +121,7 @@ try{
   const packet=await popup.evaluate(()=>reactionPacket(localLibrary));
   assert(!JSON.stringify(packet).includes('Demo'));
   packet.actor='2'.repeat(32);
-  const sample=(rev,picks)=>({name:'reaction.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...packet,records:[{...packet.records[0],schema:1,rev,picks}]}))});
+  const sample=(rev,picks)=>({name:'reaction.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...packet,records:[{libraryId:packet.libraryId,gameId:packet.records[0].gameId,schema:1,rev,picks}]}))});
   await popup.locator('#reactionImport').setInputFiles([sample(1,['like']),sample(1,['like'])]);
   await expect(like.locator('strong')).toHaveText('54');
   await popup.locator('#reactionImport').setInputFiles([sample(2,[]),sample(1,['like'])]);
@@ -137,8 +137,8 @@ try{
   await popup.locator('#reactionClose').click();
   const key=await popup.evaluate(async()=>{
     const game=games[0];
-    game.savedWithVersion='0.27.62';updateVersionNotice();
-    if($('#versionNotice').hidden||teacherReport().includes('Demo.html'))throw Error('version or privacy');
+    game.savedWithVersion='0.27.62';recordVersionsForDiagnostics();
+    if(!teacherReport().includes('0.27.62')||teacherReport().includes('Demo.html'))throw Error('version or privacy');
     const marker='game-portal.playing.'+JSON.stringify([localLibrary,game.id]);
     localStorage.setItem(marker,'1');
     await localState.writeLocalSave('test','test',{value:'old'});

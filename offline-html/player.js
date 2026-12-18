@@ -211,7 +211,8 @@ function installGameControls(port) {
       }
       return;
     }
-    if (event.shiftKey && (event.ctrlKey || event.metaKey) && event.code === 'KeyL') {
+    if (event.code === 'KeyL' && !event.isComposing &&
+      (event.altKey ? !event.ctrlKey && !event.metaKey && !event.shiftKey : event.shiftKey && (event.ctrlKey || event.metaKey))) {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (!event.repeat) {

@@ -6,6 +6,14 @@ function pdfFrame(nonce) {
   const next = document.querySelector('#forward');
   const pages = document.querySelector('main');
   const nearby = new Set();
+  const orientations=new WeakMap();
+  let lastOrientation;
+  function reportOrientation(sheet){
+    const wide=orientations.get(sheet);
+    if(wide===undefined || wide===lastOrientation)return;
+    lastOrientation=wide;
+    parent.postMessage({type:'pdf-orientation',nonce,wide},'*');
+  }
   let busy = false;
 
   async function render(sheet) {
@@ -21,12 +29,22 @@ function pdfFrame(nonce) {
       await page.render({canvas, viewport, annotationMode:0, intent:'print'}).promise;
       // When a placeholder above the viewport changes from portrait to
       // landscape (or vice versa), keep the same point on the current page.
+      if(viewWidth!==undefined)update();
       const anchor=pages.children[pageNumber-1];
       const above=anchor && Number(sheet.dataset.number)<pageNumber;
       const offset=above ? pages.scrollTop-anchor.offsetTop : 0;
+      const ratio=viewport.width/viewport.height;
+      if(Math.abs(Math.max(ratio,1/ratio)-Math.SQRT2)<0.02){
+        sheet.style.maxWidth='min(1750px, calc(99.8cqh * '+ratio+'))';
+      }else sheet.style.maxWidth='';
+      orientations.set(sheet,ratio>1);
+      if(sheet===anchor && viewWidth!==undefined)reportOrientation(sheet);
       sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
-      if(above)pages.scrollTop=anchor.offsetTop+offset;
       if (nearby.has(sheet)) sheet.replaceChildren(canvas);
+      if(above){
+        pages.scrollTop=anchor.offsetTop+offset;
+        lastScrollTop=pages.scrollTop;
+      }
     } finally {
       page?.cleanup();
     }
@@ -59,20 +77,23 @@ function pdfFrame(nonce) {
     } finally { busy = false; }
   }
 
-  let viewWidth, viewHeight;
+  let viewWidth, viewHeight, lastScrollTop;
   function update() {
     // Scroll and intersection notifications can precede the iframe resize event.
     // Reanchor before inferring a page from offsets in the new layout.
     const width=pages.clientWidth, height=pages.clientHeight;
     if (!width || !height) return;
     if (width!==viewWidth || height!==viewHeight) {
-      if (viewWidth!==undefined) {
+      // Keep a newer scroll made before resize delivery, except for end clamping.
+      const clamped=pages.scrollTop < lastScrollTop && pages.scrollTop+height>=pages.scrollHeight-1;
+      if (viewWidth!==undefined && (pages.scrollTop===lastScrollTop || clamped)) {
         const anchor=pages.children[pageNumber-1];
         pages.scrollTop=anchor.offsetTop+pageFraction*anchor.offsetHeight;
       }
       viewWidth=width;
       viewHeight=height;
     }
+    lastScrollTop=pages.scrollTop;
     const point = pages.scrollTop + 2;
     let lo = 0, hi = pages.children.length;
     while (lo + 1 < hi) {
@@ -81,6 +102,7 @@ function pdfFrame(nonce) {
       else hi = mid;
     }
     const current = pages.children[lo];
+    reportOrientation(current);
     const fraction = Math.min(1,Math.max(0,pages.scrollTop-current.offsetTop)/Math.max(1,current.offsetHeight));
     if(pageNumber!==lo+1 || pageFraction!==fraction){
       pageNumber=lo+1;
@@ -136,8 +158,16 @@ function pdfFrame(nonce) {
     }
     for(const sheet of pages.children)observer.observe(sheet);
     pages.onscroll = update;
-    previous.onclick = () => { if(pageNumber<=1)return; pages.scrollTop = pages.children[pageNumber-2].offsetTop; update(); };
-    next.onclick = () => { if(pageNumber>=pdf.numPages)return; pages.scrollTop = pages.children[pageNumber].offsetTop; update(); };
+    function turnPage(delta) {
+      // Finish any pending resize before moving. A late reanchor must not undo the click.
+      update();
+      const target=pages.children[pageNumber-1+delta];
+      if(!target)return;
+      pages.scrollTop=target.offsetTop;
+      update();
+    }
+    previous.onclick=()=>turnPage(-1);
+    next.onclick=()=>turnPage(1);
     window.onresize = update;
     update();
   }
@@ -149,7 +179,8 @@ function pdfFrame(nonce) {
     if(event.data.playControls)addEventListener('keydown',key=>{
       if(!key.isTrusted||key.isComposing)return;
       const fullscreen=key.altKey&&!key.ctrlKey&&!key.metaKey&&!key.shiftKey&&key.key==='Enter';
-      const list=key.shiftKey&&(key.ctrlKey||key.metaKey)&&!key.altKey&&key.code==='KeyL';
+      const list=key.code === 'KeyL' && !key.isComposing &&
+      (key.altKey ? !key.ctrlKey && !key.metaKey && !key.shiftKey : key.shiftKey && (key.ctrlKey || key.metaKey));
       if(!fullscreen&&!list)return;
       key.preventDefault();
       if(!key.repeat)parent.postMessage({type:'pdf-control',nonce,action:fullscreen?'fullscreen':'list'},'*');
@@ -195,6 +226,7 @@ export async function showPDFInFrame(frame, blob, signal, position) {
     const remember=event=>{
       const data=event.data;
       if(event.source!==frame.contentWindow||data?.nonce!==nonce)return;
+      if(data.type==='pdf-orientation')position.onOrientation?.(data.wide);
       if(data.type==='pdf-control'&&document.activeElement===frame)position.onControl?.(data.action);
       if(data.type==='pdf-page' &&
           Number.isSafeInteger(data.page) && data.page>0 && Number.isFinite(data.fraction) &&
@@ -232,7 +264,7 @@ export async function showPDFInFrame(frame, blob, signal, position) {
   });
   frame.srcdoc = '<!doctype html><html lang="ja"><meta charset="utf-8">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos; blob:; worker-src blob:; style-src &apos;unsafe-inline&apos;; img-src blob: data:; font-src blob: data:">' +
-    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{position:relative;overflow-anchor:none;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
+    '<style>body{margin:0;height:100vh;display:flex;flex-direction:column;background:#e7eef1;color:#172029;font:14px system-ui}nav{display:flex;gap:.6em;align-items:center;padding:.65em;background:#fff}button{min-height:36px}main{container-type:size;position:relative;overflow-anchor:none;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}section{width:100%;max-width:1750px;min-width:0;margin:0 auto 10px}section:last-child{min-height:100%;margin-bottom:0}canvas{display:block;width:100%}</style>' +
     '<nav aria-label="ページ"><button id="back" disabled>前</button><button id="forward" disabled>次</button><span id="page" role="status">読み込み中…</span></nav><main tabindex="0" aria-label="PDF資料"></main>' +
     '<script>(' + pdfFrame.toString() + ')(' + JSON.stringify(nonce) + ');</' + 'script></html>';
   return rendered;

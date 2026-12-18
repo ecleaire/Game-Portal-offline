@@ -236,3 +236,24 @@ test('replacing the shared save directory during a write leaves the local receip
   assert(f.dir().files.has(state.pending.revision+'.json'));
   assert.equal(a.peek().state.pending,null);
 });
+
+test('launch bounds parallel history reads and preserves the newest snapshot',async()=>{
+  const f=fixture(), a=client(), b=client('2'.repeat(32));
+  for(let i=1;i<=10;i++){a.edit({level:String(i)});await f.run(a);}
+  const dir=f.dir(),get=dir.getFileHandle.bind(dir);
+  let active=0,peak=0,reads=0;
+  dir.getFileHandle=async name=>{
+    const entry=await get(name),read=entry.getFile;
+    entry.getFile=async()=>{
+      reads++;peak=Math.max(peak,++active);
+      await new Promise(resolve=>setImmediate(resolve));
+      active--;
+      return read();
+    };
+    return entry;
+  };
+  await f.run(b,{pullOnly:true});
+  assert.equal(reads,10);
+  assert.equal(peak,4);
+  assert.deepEqual(b.peek().data,{level:'10'});
+});

@@ -134,6 +134,18 @@ try{
   await dialog.locator('[data-close]').click();
   await creator.locator('#editAttachments').click();
   await expect(dialog.locator('.attachment-row span').nth(1)).toHaveText('説明.pdf');
+  const labels=dialog.locator('.attachment-row span[draggable=true]');
+  const before=await labels.allTextContents();
+  assert.ok(before.length>=3);
+  await dialog.locator('.material-order strong').first().dragTo(labels.nth(2));
+  await expect(labels).toHaveText([before[1],before[2],before[0],...before.slice(3)]);
+  await creator.waitForFunction(()=>!busy);
+  await dialog.locator('[data-close]').click();
+  await creator.locator('#editAttachments').click();
+  await expect(labels.nth(2)).toHaveText(before[0]);
+  await labels.nth(2).dragTo(labels.first());
+  await expect(labels).toHaveText(before);
+  await creator.waitForFunction(()=>!busy);
   // Expire only the post-delete display read. A late response cannot undo the result.
   await creator.evaluate(()=>{
     const list=attachmentTools.listAttachments;
@@ -344,6 +356,23 @@ try{
   assert.ok((await box('#guideImage')).height>200);
   assert.deepEqual(await player.locator('#playReactions').evaluate(el=>[getComputedStyle(el).paddingTop,getComputedStyle(el).paddingBottom]),['30px','30px']);
   const oldSize=player.viewportSize();
+  for(const [width,height] of [[801,600],[820,540],[1280,720],[1920,1080],[1366,768]]){
+    await player.setViewportSize({width,height});
+    for(const open of [true,false,true]){
+      if(await player.locator('#playGuide').isVisible()!==open)await player.locator('#guideToggle').click();
+      const frame=await box('#frame');
+      assert.ok(frame.height>200 && Math.abs(frame.width-frame.height*16/9)<2,JSON.stringify(frame));
+      assert.ok(frame.y+frame.height<=height+1);
+      if(open){
+        const guide=await box('#playGuide');
+        if(width===801){
+          const title=await box('#playerTitle'),toggle=await box('#guideToggle');
+          assert.ok(toggle.y<title.y+title.height && title.y<toggle.y+toggle.height,'toolbar wrapped at 801px');
+        }
+        assert.ok(guide.x>=frame.x+frame.width-1 && guide.y+guide.height<=height+1);
+      }
+    }
+  }
   await player.setViewportSize({width:1900,height:1168});
   await expect.poll(async()=> (await box('#playGuide')).height).toBeGreaterThan(890);
   await player.setViewportSize(oldSize);
@@ -402,6 +431,7 @@ try{
   await expect(pdfView.locator('#page')).toHaveText('2 / 3');
   await pdfView.getByRole('button',{name:'2ページ目を再読み込み'}).click({timeout:10000});
   await expect(pdfView.locator('section').nth(1).locator('canvas')).toBeVisible();
+  await expect(player.locator('#playGuide')).toHaveAttribute('data-orientation','landscape');
   assert.ok(await player.evaluate(()=>window.originalGameFrame===document.querySelector('#frame')));
   for(const expanded of [false,true,false]){
     if(expanded!==await player.locator('#playGuide').evaluate(el=>el.classList.contains('guide-expanded')))await guideButton.click();
@@ -421,6 +451,7 @@ try{
   await expect(pdfView.locator('#page')).toHaveText('3 / 3');
   await expect(pdfView.locator('main')).toBeFocused();
   await expect(pdfView.locator('section').nth(2).locator('canvas')).toBeVisible();
+  await expect(player.locator('#playGuide')).toHaveAttribute('data-orientation','portrait');
   await pdfView.locator('main').evaluate(el=>el.scrollTop=el.children[2].offsetTop+el.children[2].offsetHeight*.25);
   const fraction=()=>pdfView.locator('main').evaluate(el=>(el.scrollTop-el.children[2].offsetTop)/el.children[2].offsetHeight);
   await expect.poll(fraction).toBeGreaterThan(.20);
@@ -551,7 +582,7 @@ try{
   await player.waitForFunction(()=>!guideTransition);
   await expect(player.locator('#player')).toBeVisible();
   await pdfView.locator('#back').focus();
-  await player.keyboard.press('Control+Shift+l');
+  await player.keyboard.press('Alt+l');
   await expect(player.locator('#player')).toBeHidden();
   await player.waitForFunction(()=>!busy&&!closingPlayer);
   await openViewer();
