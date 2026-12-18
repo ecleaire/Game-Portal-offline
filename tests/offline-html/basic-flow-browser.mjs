@@ -95,7 +95,7 @@ try{
  await expect(page.frameLocator('#frame').locator('h1')).toHaveText('Basic game');
  await page.locator('#frame').focus();
  await page.keyboard.press('Alt+Enter');
- await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'),null,{timeout:5000});
+ await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#gameViewport'),null,{timeout:5000});
  await page.keyboard.press('Alt+Enter');
  await page.waitForFunction(()=>!document.fullscreenElement,null,{timeout:5000});
  await page.locator('#closePlayer').click();

@@ -180,11 +180,15 @@ try{
    await popup.setViewportSize({width,height:720});
    await expect(popup.locator('#closePlayer')).toBeInViewport();
    await expect(popup.locator('#reloadPlaying')).toBeInViewport();
-   assert((await popup.locator('#frame').boundingBox()).height>320);
+   const frameBox=await popup.locator('#frame').boundingBox();
+   assert(Math.abs(frameBox.width-frameBox.height*16/9)<2,JSON.stringify(frameBox));
+   // A portrait phone cannot fit a 320px-high 16:9 game. Check usable width instead.
+   if(width===390)assert(frameBox.width>=width*.8 && frameBox.x+frameBox.width<=width+1,JSON.stringify(frameBox));
+   else assert(frameBox.height>320,JSON.stringify(frameBox));
   }
   if(playOnly){
     await popup.locator('#fullscreen').click();
-    await popup.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'),null,{timeout:5000});
+    await popup.waitForFunction(()=>document.fullscreenElement===document.querySelector('#gameViewport'),null,{timeout:5000});
     await popup.evaluate(()=>document.exitFullscreen());
   }else{
     await popup.locator('#focusPlay').click();

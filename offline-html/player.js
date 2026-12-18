@@ -356,6 +356,52 @@ function webBootstrap(nonce) {
         const bytes = files.get('index.html');
         if (!Uint8Array.fromBase64 || !(bytes instanceof Uint8Array) || bytes.length < 1024 * 1024) return;
         const decoder = new TextDecoder();
+        // Multipart Godot exports store WASM and PCK in hundreds of inert
+        // script tags. Decode each chunk before HTML parsing and keep the
+        // original loader for the worklets and game initialization.
+        const firstTag='<script type="application/octet-stream" data-embedded="index.wasm">';
+        const headText=decoder.decode(bytes.subarray(0,524288));
+        if(headText.includes(firstTag)){
+          const packTag=firstTag.replace('index.wasm','index.pck');
+          const markerBytes=new TextEncoder().encode(firstTag);
+          let first=bytes.indexOf(60);
+          while(first!==-1&&first<524288&&!markerBytes.every((b,i)=>bytes[first+i]===b))first=bytes.indexOf(60,first+1);
+          if(first<0||first>=524288)return;
+          try{
+            const parts={'index.wasm':[],'index.pck':[]};
+            let at=first;
+            while(at<bytes.length){
+              const close=bytes.indexOf(62,at);
+              if(close<0||close-at>100)return;
+              const opening=decoder.decode(bytes.subarray(at,close+1));
+              const name=opening===firstTag?'index.wasm':opening===packTag?'index.pck':null;
+              if(!name)break;
+              const end=bytes.indexOf(60,close+1);
+              if(end<0||end-close>8388608||decoder.decode(bytes.subarray(end,end+9))!=='</script>')return;
+              parts[name].push(Uint8Array.fromBase64(decoder.decode(bytes.subarray(close+1,end))));
+              at=end+9;
+              while([9,10,13,32].includes(bytes[at]))at++;
+            }
+            if(!parts['index.wasm'].length||!parts['index.pck'].length||bytes.length-at>2097152)return;
+            const tail=decoder.decode(bytes.subarray(at));
+            const init='const parts = [];';
+            const loader=tail.indexOf('const embeddedFiles = Object.create(null);');
+            const loopAt=tail.indexOf(init);
+            if(loader<0||loopAt<loader||loopAt-loader>1024||
+               !tail.includes('Object.entries({"index.wasm":"application/wasm","index.pck":"application/octet-stream"')||
+               !tail.includes('const base64 = item.textContent;')||
+               !tail.includes('embeddedFiles[name] = URL.createObjectURL(new Blob(parts, {type}));')||
+               !tail.includes('engine.startGame('))return;
+            const replacement='const parts = window.portalGodotParts[name] || []; delete window.portalGodotParts[name];';
+            const encoded=new TextEncoder().encode(tail.replace(init,replacement));
+            const compact=new Uint8Array(first+encoded.length);
+            compact.set(bytes.subarray(0,first));
+            compact.set(encoded,first);
+            window.portalGodotParts=parts;
+            for(const [path,data] of files)if(data===bytes)files.set(path,compact);
+          }catch{ /* Unknown template: preserve the source unmodified. */ }
+          return;
+        }
         const prefix = "const data={'index.wasm':'";
         const middle = "','index.pck':'";
         const end = "'};\n const orig=window.fetch.bind(window);";

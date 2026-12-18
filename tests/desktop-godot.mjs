@@ -48,7 +48,7 @@ try{for(const [role,name]of[['クリエイター用','GAME-PORTAL'],['プレイ�
  await page.evaluate(()=>{window.fetch=normalReadFetch;FileSystemFileHandle.prototype.getFile=originalSnapshot;});
  expect((await page.evaluate(()=>desktopHost.playerWindowState())).instance).toBe(firstWindow.instance);
  await page.frameLocator('#frame').locator('body').evaluate(()=>localStorage.setItem('native-window-save','retained'));await page.waitForFunction(()=>activePlay?.latest?.['native-window-save']==='retained');
- await page.locator('#fullscreen').click();await page.waitForFunction(async()=>document.fullscreenElement===document.getElementById('frame')&&(await desktopHost.playerWindowState()).fullscreen);
+ await page.locator('#fullscreen').click();await page.waitForFunction(async()=>document.fullscreenElement===document.getElementById('gameViewport')&&(await desktopHost.playerWindowState()).fullscreen);
  await page.evaluate(()=>desktopHost.closePlayerWindow());await expect(page.locator('#player')).toBeHidden();await page.waitForFunction(async()=>!(await desktopHost.playerWindowState()).open);
  await expect(page.getByRole('link',{name:'Godot',exact:true})).toBeVisible();
  await expect.poll(async()=> (await page.screenshot()).length,{timeout:10000}).toBeGreaterThan(15000);

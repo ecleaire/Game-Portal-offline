@@ -568,6 +568,8 @@ try{
   await expect(player.locator('#guideSelect')).toBeEnabled();
   const size=player.viewportSize();
   await player.setViewportSize({width:390,height:800});
+  const narrow=await box('#frame');
+  assert.ok(narrow.width>200&&Math.abs(narrow.width-narrow.height*16/9)<2,JSON.stringify(narrow));
   assert.ok((await box('#playGuide')).y>=(await box('#frame')).y+(await box('#frame')).height-1);
   await player.setViewportSize(size);
   await expect(player.locator('#playAttachments')).toBeHidden();

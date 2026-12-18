@@ -1630,6 +1630,14 @@ if(launcherEdition==='player'){
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
 $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset.size=size;requestAnimationFrame(fitCardTags);try{localStorage.setItem('game-portal.card-size',size);}catch{status('表示サイズはこの画面に適用しました。このPCへの記憶はできませんでした。');}};
+document.addEventListener('keydown',event=>{
+  if(event.key!=='/'||event.repeat||event.isComposing||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||
+     document.querySelector('dialog[open]')||event.target.closest?.('input,textarea,select,[contenteditable]')||
+     !$('#search').getClientRects().length||$('#search').disabled)return;
+  event.preventDefault();
+  $('#search').focus();
+  $('#search').select();
+});
 $('#libraryView').onchange=()=>{syncViewSort();renderLimit=cardBatch;render().catch(e=>reportError(e));};
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';$('#forceClosePlayer').hidden=state!=='failed';}
@@ -1751,10 +1759,11 @@ function coverKey(game){
 function defaultCover(game,cover){
   const key=coverKey(game);
   const hue=Array.from(game.title).reduce((n,c)=>(n*31+c.codePointAt(0))%360,200);
-  cover.style.background='linear-gradient(135deg,hsl('+hue+',55%,32%),#10192c)';
+  cover.style.setProperty('--sky',String(hue));
+  cover.style.background='radial-gradient(circle at 75% 33%,#fff9ce 0 8%,transparent 8.5%),linear-gradient(155deg,hsl('+hue+',70%,26%),hsl('+(hue+34)+',75%,57%) 72%,#ffb789)';
   const label=document.createElement('span');
   label.textContent=Array.from(game.title).length>14?Array.from(game.title).slice(0,13).join('')+'…':game.title;
-  label.style.cssText='font:bold clamp(16px,2vw,28px) sans-serif;color:white;text-align:center;overflow-wrap:anywhere';
+  label.className='cover-name';
   cover.replaceChildren(label);
   if(game.kind==='exe'||!localLibrary)return;
   localState.autoCover(key).then(data=>{
@@ -2162,6 +2171,9 @@ async function saveBeforeLeavingPlayer() {
 let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   clearPlayGuide();
+  if((document.fullscreenElement||document.webkitFullscreenElement)===$('#gameViewport')){
+    try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch(()=>{});}catch{}
+  }
   fullscreenGame = null;
   clearTimeout(activePlay?.startupNoticeTimer);
   $('#gameResponse')?.remove();
@@ -3402,7 +3414,7 @@ function focusFullscreenGame() {
   const frame = $('#frame');
   const current = document.fullscreenElement || document.webkitFullscreenElement;
   const returning = !current && fullscreenGame === frame;
-  fullscreenGame = current === frame ? frame : null;
+  fullscreenGame = current === frame || current === $('#gameViewport') ? frame : null;
   if ((returning || fullscreenGame) && activePlay && !playerRequest && $('#player').open &&
       !document.querySelector('dialog[open]:not(#player)')) frame.focus({preventScroll:true});
 }
@@ -3439,13 +3451,14 @@ async function toggleGameFullscreen() {
   frame.focus({preventScroll:true});
   try {
     const current = document.fullscreenElement || document.webkitFullscreenElement;
-    if (current === frame) {
+    const viewport=$('#gameViewport');
+    if (current === frame || current === viewport) {
       await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       return;
     }
-    const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
+    const request = viewport.requestFullscreen || viewport.webkitRequestFullscreen;
     if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
-    await request.call(frame);
+    await request.call(viewport);
   } catch (error) {
     if (frame === $('#frame') && $('#player').open) $('#playerStatus').textContent = recordFailure(error,'FULLSCREEN_FAILED').display;
   }

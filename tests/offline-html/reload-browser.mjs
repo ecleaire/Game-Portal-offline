@@ -62,7 +62,13 @@ try{
   await page.keyboard.press('ArrowDown');
   await expect(body).toHaveAttribute('data-last-key','ArrowDown');
   await page.locator('#fullscreen').click();
-  await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#frame'));
+  await page.waitForFunction(()=>document.fullscreenElement===document.querySelector('#gameViewport'));
+  const originalSize=page.viewportSize();
+  for(const [width,height] of [[1024,768],[1440,600]]){
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>body.evaluate(()=>[innerWidth,innerHeight])).toEqual([Math.round(Math.min(width,height*16/9)),Math.round(Math.min(height,width*9/16))]);
+  }
+  await page.setViewportSize(originalSize);
   await page.keyboard.press('ArrowRight');
   await expect(body).toHaveAttribute('data-last-key','ArrowRight');
   await page.evaluate(()=>document.exitFullscreen());

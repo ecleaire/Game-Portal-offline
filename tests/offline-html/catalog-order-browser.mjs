@@ -55,5 +55,17 @@ try{
   await creator.locator('#refresh').click();
   await creator.waitForFunction(()=>!busy);
   assert.deepEqual(await titles(creator),expected);
+  await player.keyboard.press('/');
+  await expect(player.locator('#search')).toBeFocused();
+  await player.keyboard.press('/');
+  await expect(player.locator('#search')).toHaveValue('/');
+  await player.locator('#search').fill('');
+  await player.locator('.game-title-link').first().click();
+  await expect(player.locator('#player')).toBeVisible();
+  await player.locator('#closePlayer').focus();
+  await player.keyboard.press('/');
+  await expect(player.locator('#search')).not.toBeFocused();
+  await player.locator('#closePlayer').click();
+  await expect(player.locator('#player')).toBeHidden();
   console.log('Folder order passed: drag, player, cancel, refresh');
 }finally{await browser.close();server.close();await rm(profile,{recursive:true,force:true});}

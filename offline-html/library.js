@@ -309,6 +309,9 @@ export function standaloneExport(bytes, requireEmbeddedAssets = false) {
     }
     if (!tail.includes('engine.startGame(') || !tail.includes('GODOT_CONFIG')) return false;
     const prefix = decoder.decode(bytes.subarray(0, 512 * 1024));
+    if(prefix.includes('<script type="application/octet-stream" data-embedded="index.wasm">') &&
+        decoder.decode(bytes.subarray(-524288)).includes('const embeddedFiles = Object.create(null);') &&
+        tail.includes('"index.pck":') && !referencesLocalFiles(bytes))return true;
     if (!prefix.includes("const data={'index.wasm':'H4sI")) return false;
     const loader = decoder.decode(bytes.subarray(-512 * 1024));
     if (!loader.includes('const orig=window.fetch.bind(window);') ||

@@ -593,3 +593,86 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 #orderList li.moving{opacity:.45}
 #orderList li.before{box-shadow:inset 0 3px var(--accent)}
 #orderList li.after{box-shadow:inset 0 -3px var(--accent)}
+
+/* Library actions and quick search */
+.ui-symbol{vertical-align:middle;flex:none}
+button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
+.search-field .search-icon{top:50%;transform:translateY(-50%);line-height:1;display:flex}
+.search-icon .ui-symbol{width:21px;height:21px}
+.search-field:focus-within .search-icon{color:var(--accent)}
+.search-key{position:absolute;right:12px;top:50%;transform:translateY(-50%);font:600 14px/22px system-ui;color:var(--muted);text-align:center;width:23px;border:1px solid var(--line);border-radius:6px;pointer-events:none}
+#search:not(:placeholder-shown)+.search-key,#search:focus+.search-key{display:none}
+#search:placeholder-shown{padding-right:44px}
+#libraryTitle small{border-radius:999px;padding:2px 10px;color:var(--accent);font-variant-numeric:tabular-nums}
+#games .cover:has(>.cover-name){position:relative;isolation:isolate;overflow:hidden}
+#games .cover:has(>.cover-name)::before,#games .cover:has(>.cover-name)::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+#games .cover:has(>.cover-name)::before{background:hsl(var(--sky),52%,26%);opacity:.8;clip-path:polygon(0 55%,15% 35%,32% 59%,49% 46%,59% 58%,75% 38%,91% 56%,100% 49%,100% 100%,0 100%)}
+#games .cover:has(>.cover-name)::after{background:linear-gradient(145deg,hsl(var(--sky),58%,25%),#0d1631);clip-path:polygon(0 54%,15% 66%,27% 57%,50% 80%,68% 63%,78% 68%,100% 42%,100% 100%,0 100%)}
+.cover-name{color:white;font-size:clamp(17px,1.9vw,28px);font-weight:800;text-align:center;line-height:1.28;overflow-wrap:anywhere;text-shadow:0 2px 8px #050922dc,0 1px 2px #050922;max-width:90%}
+@media(min-width:801px){
+  body>header{padding-block:13px}
+  body>main{padding-top:20px}
+  .toolbar>div:first-child{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .toolbar #editingIndicator{order:2;margin:0;font-size:.88rem;padding:4px 10px;border-width:1px}
+  #libraryTitle{margin:0;font-size:1.65rem}
+  #games .cardbody{padding:14px 16px 16px}
+  #games .cardbody h2{margin-block:2px 8px}
+  #games .react-open{font-variant-numeric:tabular-nums}
+  #games .card{border-radius:16px}
+  #games .card:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  #player .playerbar #closePlayer{font-weight:800}
+}
+@media(max-width:960px){button>.ui-symbol,.search-key{display:none}#search:placeholder-shown{padding-right:10px}}
+@media(pointer:coarse){.search-key{display:none}}
+
+/* Match the game's content area to 16:9 even when the outer screen is taller or wider. */
+#games .game-thumb-link .cover{width:100%;aspect-ratio:16/9;min-height:0;overflow:hidden;grid-template: minmax(0,1fr) / minmax(0,1fr)}
+#games .game-thumb-link .cover img{min-height:0;min-width:0}
+@media(max-width:800px){
+  #player[open] #playLayout.with-guide{grid-template-rows:auto max(380px,60vh)}
+  #player[open] #playLayout #gameViewport #frame:not(:fullscreen){
+    display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:0;min-width:0;
+    flex:none;box-sizing:border-box;margin:0;border:0
+  }
+  #player[open] #playLayout #gameViewport #frame[hidden]{display:none}
+}
+#player[open] #playLayout #gameViewport:fullscreen{
+  display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;
+  background:#000;border-radius:0;border:0;padding:0
+}
+#player[open] #playLayout #gameViewport:fullscreen #frame:not([hidden]){
+  grid-area:1/1;place-self:center;box-sizing:border-box;min-width:0;min-height:0;
+  width:min(100vw,177.777778vh);height:min(100vh,56.25vw);
+  border:0;margin:0;padding:0;border-radius:0
+}
+
+/* Widescreen play: leave the panel controls on one line when space permits. */
+@media(min-width:1024px) and (min-aspect-ratio:5/3) and (max-aspect-ratio:2/1){
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="portrait"]){
+    grid-template-columns:minmax(0,2.28fr) minmax(310px,1fr)
+  }
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="landscape"]){
+    grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr)
+  }
+  #playGuide:not([hidden],.guide-expanded):has(#guideSelect option:nth-child(2)):has(#guideMessage[hidden]):has(#guideRetry[hidden]){
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);align-items:center;
+    gap:7px
+  }
+  #playGuide:not(.guide-expanded):has(#guideSelect option:nth-child(2)):has(#guideMessage[hidden]):has(#guideRetry[hidden]) header{display:contents}
+  #playGuide header strong{font-size:1.05rem}
+  #guideFullscreen{grid-area:1/3;padding-inline:9px}
+  #guideSelect{grid-area:1/2;min-height:36px;padding-block:5px}
+  #guideViewer{grid-area:2/1/3/-1;align-self:stretch;min-height:0;min-width:0}
+  #player[open] .playerbar{align-items:center}
+  html[data-edition="player"] #player[open]:has(#frame:not([hidden])) .playerbar{margin:0;padding:0 0 6px}
+  html[data-edition="player"] #player[open]:has(#frame:not([hidden])) #playLayout:not(.with-guide){margin:0}
+  #player[open] .playerbar>.buttons{gap:8px}
+  #player[open] #playReactions button{border-radius:12px}
+}
+@media(min-width:1024px) and (min-aspect-ratio:5/3) and (max-height:850px){
+  #player[open] .playerbar #playerTitle{font-size:1.42rem;-webkit-line-clamp:1}
+  #player[open] .playerbar .buttons button{font-size:1rem;min-height:42px;padding:6px 12px}
+  #player[open] #playReactions button{min-height:42px;font-size:1rem}
+  #player[open] #playLayout.with-guide{gap:8px}
+  #player[open] #playGuide:not(.guide-expanded){padding:6px}
+}

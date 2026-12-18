@@ -39,7 +39,7 @@ try{
  await expect(progress).toHaveAttribute('value','50');
  await expect(page.locator('#loadDetail')).toContainText('50%');
  await expect(page.locator('#fullscreen')).toBeDisabled();
- await page.evaluate(()=>{window.emptyExpand=0;document.querySelector('#frame').requestFullscreen=async()=>{window.emptyExpand++;};});
+ await page.evaluate(()=>{window.emptyExpand=0;document.querySelector('#gameViewport').requestFullscreen=async()=>{window.emptyExpand++;};});
  await page.keyboard.press('Alt+Enter');
  assert.equal(await page.evaluate(()=>window.emptyExpand),0);
  await page.evaluate(()=>finishHtml());

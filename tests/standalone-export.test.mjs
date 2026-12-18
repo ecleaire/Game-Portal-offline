@@ -27,3 +27,13 @@ test('only skip directory reads for recognized embedded WASM/PCK or TurboWarp pr
   assert.equal(bundled("const buffer = projectDecodeBuffer; Scaffolding.JSZip.loadAsync(data); findFileInZip('project.json');"+scratch),true);
   assert.equal(bundled('<script src="index.js"></script>'+game),false);
 });
+
+test('multipart Godot HTML skips directory reads only for embedded exports',()=>{
+  const html='<script type="application/octet-stream" data-embedded="index.wasm">'+
+    'A'.repeat(600000)+'</script><script>const embeddedFiles = Object.create(null);'+
+    'const GODOT_CONFIG={"fileSizes":{"index.pck":10}};engine.startGame({});</script>';
+  const bundled=source=>standaloneExport(new TextEncoder().encode(source),true);
+  assert.equal(bundled(html),true);
+  assert.equal(bundled('<script src="other.js"></script>'+html),false);
+  assert.equal(bundled(html.replace('index.wasm','other.wasm')),false);
+});
