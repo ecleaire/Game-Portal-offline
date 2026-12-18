@@ -104,7 +104,9 @@ export async function saveMetadata(root, data) {
   const current = await loadMetadata(root);
   if (current.revision !== data.revision) throw new Error('別の画面で管理情報が更新されています。「再読み込み」してから編集してください。');
   const next = { ...data, revision: crypto.randomUUID() };
-  await writeFile(root, '.gameportal/library.json', JSON.stringify(next, null, 2));
+  const text=JSON.stringify(next,null,2);
+  if(new Blob([text]).size>2*1024*1024)throw Error('管理情報のサイズが大きすぎます。');
+  await writeFile(root,'.gameportal/library.json',text);
   data.revision = next.revision;
 }
 export function tagsFrom(text) {

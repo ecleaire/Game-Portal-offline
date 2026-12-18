@@ -442,6 +442,7 @@ function writeControls() {
   $('#retryNativeConnection').hidden=!nativeBridge||nativeRetryNeeded||!!root&&!root.nativeReadOnly;
   $('#syncSaves').disabled=!!root?.nativeReadOnly;
   if(openedGame)updatePlayerInfo();else $('#editPlaying').disabled=true;
+  $('#orderGames').hidden=!editingEnabled||launcherEdition==='player'||!root||games.length<2;
   $('#postButton').hidden=!editingEnabled;
   $('#gameTrashButton').disabled = !root || !editingEnabled;
   $('#postButton').disabled = !root || !editingEnabled || settingsReceipts.some(a=>a.libraryId===localLibrary&&a.kind==='post');
@@ -847,6 +848,96 @@ let cardTagWidth=-1;
 new ResizeObserver(entries=>{const width=entries[0]?.contentRect.width;if(width===cardTagWidth)return;cardTagWidth=width;requestAnimationFrame(fitCardTags);}).observe($('#games'));
 let gameViews=new Map(),viewsLibrary=null,viewPreferencesReady=false,viewPreferenceNoticeRevision=0;
 const favoriteWrites=new Set();
+function folderOrder(){
+ const ids=metadata?.gameOrder;
+ return Array.isArray(ids)&&ids.length&&ids.every(id=>typeof id==='string')?ids:null;
+}
+function defaultGameSort(){return folderOrder()?'manual':'name-asc';}
+function applyFolderOrder(list){
+ const rank=new Map((folderOrder()||[]).map((id,index)=>[id,index]));
+ return list.sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
+}
+$('#orderGames').onclick=()=>{
+ if(!editingEnabled||launcherEdition==='player'||busy||!root)return;
+ const dialog=$('#gameOrder'),list=$('#orderList'),folder=root,base=metadata,libraryId=localLibrary;
+ const entries=applyFolderOrder([...games].sort((a,b)=>appCollator.compare(a.title,b.title)));
+ if(entries.some(g=>g.identityConflict||!g.id)||new Set(entries.map(g=>g.id)).size!==entries.length){
+   status('作品IDの重複を解消してから並べ替えてください。');return;
+ }
+ let source,mark;
+ const clear=()=>{mark?.classList.remove('before','after');mark=null;};
+ const end=()=>{clear();source?.classList.remove('moving');source=null;};
+ function number(){
+   [...list.children].forEach((li,i)=>{
+     li.firstChild.textContent='⠿ '+(i+1);
+     li.querySelector('.up').disabled=i===0;
+     li.querySelector('.down').disabled=i===entries.length-1;
+   });
+ }
+ function move(from,to){
+   if(!to||from===to||busy)return;
+   if(from.compareDocumentPosition(to)&Node.DOCUMENT_POSITION_FOLLOWING)to.after(from);
+   else to.before(from);
+   number();
+   from.scrollIntoView({block:'nearest'});
+ }
+ list.replaceChildren();
+ for(const game of entries){
+   const li=document.createElement('li'),label=document.createElement('span');
+   li.dataset.id=game.id;
+   label.textContent=game.title;
+   const path=document.createElement('small');
+   path.textContent=game.path;
+   label.append(path);
+   li.append(document.createElement('strong'),label);
+   for(const key of ['up','down']){
+     const button=document.createElement('button');
+     button.className='secondary '+key;
+     button.textContent=key==='up'?'↑':'↓';
+     button.setAttribute('aria-label',game.title+(key==='up'?'を上へ':'を下へ'));
+     button.onclick=()=>move(li,key==='up'?li.previousElementSibling:li.nextElementSibling);
+     li.append(button);
+   }
+   li.draggable=true;
+   li.ondragstart=e=>{
+     source=li;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-portal-order',game.id);
+     li.classList.add('moving');
+   };
+   li.ondragover=e=>{
+     if(!source)return;
+     e.preventDefault();clear();
+     if(li===source)return;
+     mark=li;
+     li.classList.add(source.compareDocumentPosition(li)&Node.DOCUMENT_POSITION_FOLLOWING?'after':'before');
+   };
+   li.ondragleave=e=>{if(mark===li&&!li.contains(e.relatedTarget))clear();};
+   li.ondragend=end;
+   li.ondrop=e=>{if(source){e.preventDefault();const from=source;end();move(from,li);}};
+   list.append(li);
+ }
+ number();
+ $('#orderCancel').onclick=()=>dialog.close();
+ $('#orderSave').onclick=()=>{
+   if(busy||playerRequest)return;
+   const gameOrder=[...list.children].map(li=>li.dataset.id);
+   dialog.close();
+   return writeAction(async()=>{
+     if(folder!==root||libraryId!==localLibrary||metadata!==base||!libraryId||await library.loadLibraryId(root)!==libraryId)
+       throw Error('保存先が変わりました。一覧を更新してください。');
+     const next={...base,gameOrder};
+     await library.saveMetadata(folder,next);
+     const saved=await library.loadMetadata(folder);
+     if(saved.revision!==next.revision||JSON.stringify(saved.gameOrder)!==JSON.stringify(gameOrder))
+       throw Error('表示順の保存を確認できません。一覧を更新してください。');
+     metadata=saved;
+     resetSearch();
+     await render();
+     return 'ゲームの順番を保存しました。ほかのPCでは一覧を更新してください。';
+   });
+ };
+ dialog.showModal();
+ list.scrollTop=0;
+};
 let sortBeforeRecent='name-asc',sortLibrary=null;
 function syncViewSort(){
  const sort=$('#sortGames');
@@ -1756,15 +1847,21 @@ async function render() {
     gameViews=new Map(values.map(v=>[v.id,v]));viewsLibrary=localLibrary;
   }
   $('#libraryViewTools').hidden=!root;$('#games').dataset.size=$('#cardSize').value;
+  const manual=$('#sortGames option[value=manual]');
+  if(folderOrder()&&(manual.hidden||sortLibrary!==localLibrary)){
+    $('#sortGames').value='manual';
+    sortBeforeRecent='manual';
+  }else if(!folderOrder()&&$('#sortGames').value==='manual')$('#sortGames').value='name-asc';
+  manual.hidden=!folderOrder();
   if(viewPreferencesReady && sortLibrary!==localLibrary){
     sortLibrary=localLibrary;
-    if($('#sortGames').value==='name-asc' && games.some(game=>gameViews.get(game.id)?.pinned))$('#sortGames').value='pinned';
+    if(!folderOrder() && $('#sortGames').value==='name-asc' && games.some(game=>gameViews.get(game.id)?.pinned))$('#sortGames').value='pinned';
   }
   syncViewSort();
   renderCatalogueFilters();
   const keyword = $('#search').value.trim().toLocaleLowerCase();
   let matches;
-  try{matches=await searchTools.searchGamesAsync(games,{query:keyword,scope:$('#searchScope').value,kind:$('#kindFilter').value,environment:$('#environmentFilter').value,tags:selectedTags,tagMatch:$('#tagMatch').value,sort:$('#sortGames').value},{signal:thumbnailRead.signal});}
+  try{matches=await searchTools.searchGamesAsync(games,{query:keyword,scope:$('#searchScope').value,kind:$('#kindFilter').value,environment:$('#environmentFilter').value,tags:selectedTags,tagMatch:$('#tagMatch').value,sort:$('#sortGames').value==='manual'?'name-asc':$('#sortGames').value},{signal:thumbnailRead.signal});}
   catch(error){if(thumbnailRead.signal.aborted)return;throw error;}
   if(thumbnailRead.signal.aborted||revision!==renderRevision||root!==folder||localLibrary!==viewLibrary)return;
   renderFavoriteFolders();
@@ -1774,6 +1871,7 @@ async function render() {
     const preference = gameViews.get(game.id);
     return preference?.favorite && preference.folder === view.slice(7);
   });
+  if($('#sortGames').value==='manual')applyFolderOrder(matches);
   if ($('#sortGames').value === 'pinned') {
     matches.sort((a,b) => Number(!!gameViews.get(b.id)?.pinned) - Number(!!gameViews.get(a.id)?.pinned));
   }
@@ -1789,7 +1887,7 @@ async function render() {
   $('#count').textContent = String(matches.length); $('#emptyState').hidden = matches.length > 0;
   $('#loadMore').hidden=matches.length<=renderLimit;$('#loadMore').textContent=`さらに表示（残り${Math.max(0,matches.length-renderLimit)}件）`;
   const visibleCards=[],thumbnailJobs=[];
-  $('#clearFilters').hidden = !keyword && !selectedTags.size && !$('#tagSearch').value && !$('#tagCategory').value && !$('#kindFilter').value && !$('#environmentFilter').value && $('#searchScope').value==='all' && $('#tagMatch').value==='all' && $('#sortGames').value==='name-asc' && $('#libraryView').value==='all';
+  $('#clearFilters').hidden = !keyword && !selectedTags.size && !$('#tagSearch').value && !$('#tagCategory').value && !$('#kindFilter').value && !$('#environmentFilter').value && $('#searchScope').value==='all' && $('#tagMatch').value==='all' && $('#sortGames').value===defaultGameSort() && $('#libraryView').value==='all';
   $('#searchSummary').textContent=`${games.length}件中 ${matches.length}件を表示`+(matches.length>renderLimit?`・先頭${renderLimit}件（続きは「さらに表示」）`:'')+(selectedTags.size?`・選択タグ ${selectedTags.size}件（${$('#tagMatch').value==='any'?'いずれか一致':'すべて一致'}）`:'');
   $('#count').setAttribute('aria-label',matches.length+'件');
   renderActiveFilters();
@@ -2834,7 +2932,7 @@ function updateEmptyState() {
   $('#emptyEdit').hidden = starting || !canEdit || editingEnabled;
   $('#emptyPost').hidden = starting || !canEdit || !editingEnabled;
 }
-function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBatch;$('#search').value='';$('#tagSearch').value='';$('#tagCategory').value='';selectedTags.clear();$('#searchScope').value='all';$('#kindFilter').value='';$('#environmentFilter').value='';$('#tagMatch').value='all';$('#sortGames').value='name-asc';$('#libraryView').value='all'; }
+function resetSearch(){clearTimeout(searchTimer);tagLimit=120;renderLimit=cardBatch;$('#search').value='';$('#tagSearch').value='';$('#tagCategory').value='';selectedTags.clear();$('#searchScope').value='all';$('#kindFilter').value='';$('#environmentFilter').value='';$('#tagMatch').value='all';$('#sortGames').value=defaultGameSort();$('#libraryView').value='all'; }
 $('#clearFilters').onclick = () => { resetSearch();render().catch(e => reportError(e));$('#search').focus(); };
 $('#emptyReset').onclick=()=>$('#clearFilters').click();
 $('#emptyPost').onclick=()=>$('#postButton').click();
@@ -2848,7 +2946,7 @@ let activeFilterSignature=null;
 function renderActiveFilters(){
   const filters=[];
   if($('#search').value.trim())filters.push(['キーワード：'+$('#search').value.trim(),()=>$('#search').value='']);
-  for(const [id,defaultValue,label]of [['searchScope','all','検索対象'],['kindFilter','','形式'],['environmentFilter','','環境'],['tagMatch','all','タグ条件'],['sortGames','name-asc','並び順'],['libraryView','all','表示']]){
+  for(const [id,defaultValue,label]of [['searchScope','all','検索対象'],['kindFilter','','形式'],['environmentFilter','','環境'],['tagMatch','all','タグ条件'],['sortGames',defaultGameSort(),'並び順'],['libraryView','all','表示']]){
     const input=$('#'+id);if(input.value!==defaultValue&&!(id==='sortGames'&&$('#libraryView').value==='recent'))filters.push([label+'：'+input.selectedOptions[0].textContent,()=>input.value=defaultValue]);
   }
   if($('#tagSearch').value)filters.push(['タグ候補の検索：'+$('#tagSearch').value,()=>$('#tagSearch').value='']);
