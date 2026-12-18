@@ -1,7 +1,11 @@
 import {chromium,expect} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
-const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH||undefined});
+// Chromium 153 can terminate while connecting the OPFS fixture in a detached popup.
+// Run this flow in stable Chrome on the hosted Windows and macOS runners.
+const executablePath=process.env.PLAYWRIGHT_EXECUTABLE_PATH;
+const channel=process.env.PORTAL_WINDOW_TEST_CHANNEL;
+const browser=await chromium.launch(executablePath?{executablePath}:{channel});
 try{
  for(const file of ['GAME-PORTAL.html','GAME-PORTAL-PLAY.html']){
   const context=await browser.newContext();

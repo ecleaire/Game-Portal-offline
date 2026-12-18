@@ -61,6 +61,7 @@ jobs:
       - run: npm run prepare:test-games
       - run: npm run test:browser
         env:
+          PORTAL_WINDOW_TEST_CHANNEL: chrome
           NODE_OPTIONS: --import ./scripts/ci-failure-diagnostics.mjs
       - run: npm run build:windows
         if: matrix.os == 'windows-latest'
