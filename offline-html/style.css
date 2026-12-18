@@ -458,7 +458,7 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
   color:#f5fbff; text-shadow:0 2px 12px #031019;
 }
 #loadStage .wait-copy { display:flex; flex-direction:column; align-items:center; gap:clamp(10px,2.4vh,24px); line-height:1.25; }
-#loadStage .wait-copy > * { white-space:nowrap; font-size:clamp(22px,min(6vw,5vh),44px); font-weight:600; }
+#loadStage .wait-copy > * { white-space:nowrap; font-size:clamp(25px,min(7vw,5.8vh),51px); font-weight:600; }
 #loadStage .wait-copy strong { font-size:clamp(30px,min(9vw,8vh),76px); color:#85f5df; letter-spacing:.04em; }
 #loadStage rt { font-size:.45em; font-weight:500; letter-spacing:0; }
 #loadDetail { display:block; width:min(92%,420px); margin-top:clamp(12px,3vh,32px); color:#d2e3eb; font-size:clamp(13px,1.6vw,17px); line-height:1.45; }
@@ -468,7 +468,7 @@ html[data-edition="player"] #filters:has(#filterDetails[open]) .search-row{grid-
 @media(max-height:480px) {
   #loadStage .wait-copy { gap:5px; }
   #loadStage .wait-copy strong { font-size:26px; }
-  #loadStage .wait-copy span { font-size:19px; }
+  #loadStage .wait-copy span { font-size:22px; }
   #loadDetail { margin-top:6px; font-size:12px; }
 }
 
@@ -675,4 +675,24 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
   #player[open] #playReactions button{min-height:42px;font-size:1rem}
   #player[open] #playLayout.with-guide{gap:8px}
   #player[open] #playGuide:not(.guide-expanded){padding:6px}
+}
+
+/* Keep loading and playback in the same 16:9 slot on stacked layouts. */
+@media (max-width:800px) {
+  #player[open] .playerbar #playerTitle {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    overflow:hidden; font-size:clamp(1.16rem,3.3vw,1.4rem); line-height:1.25;
+  }
+  #player[open] #playReactions:not([hidden]) { padding-block:10px; flex:none; flex-wrap:wrap; gap:5px; }
+  #player[open] #playReactions button { min-height:40px; padding:5px 7px; font-size:.94rem; }
+  #player[open] #playLayout:not(.with-guide):has(#loadStage:not([hidden])) {
+    display:block; flex:none; height:auto; min-height:0; width:100%;
+  }
+  #player[open] #playLayout #gameViewport:has(#loadStage:not([hidden])):not(:fullscreen) {
+    display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr);
+    width:100%; aspect-ratio:16/9; min-height:0; align-self:start;
+  }
+  #player[open] #playLayout #gameViewport:not(:fullscreen) #loadStage:not([hidden]) {
+    height:100%; min-height:0; padding:6px; gap:6px; box-sizing:border-box;
+  }
 }

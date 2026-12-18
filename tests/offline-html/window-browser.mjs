@@ -182,6 +182,14 @@ try{
    await expect(popup.locator('#reloadPlaying')).toBeInViewport();
    const frameBox=await popup.locator('#frame').boundingBox();
    assert(Math.abs(frameBox.width-frameBox.height*16/9)<2,JSON.stringify(frameBox));
+   if(width<=800){
+     const overlay=popup.locator('#loadStage');
+     await overlay.evaluate(el=>el.hidden=false);
+     const rect=await overlay.boundingBox();
+     await overlay.evaluate(el=>el.hidden=true);
+     for(const key of ['x','y','width','height'])
+       assert(Math.abs(rect[key]-frameBox[key])<2,JSON.stringify({rect,frameBox}));
+   }
    // A portrait phone cannot fit a 320px-high 16:9 game. Check usable width instead.
    if(width===390)assert(frameBox.width>=width*.8 && frameBox.x+frameBox.width<=width+1,JSON.stringify(frameBox));
    else assert(frameBox.height>320,JSON.stringify(frameBox));
