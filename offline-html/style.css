@@ -509,3 +509,10 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
  html[data-edition="player"] #player[open]:has(.with-guide) .player-game-info:not(:has(#playerTags button,#playerCredits:not([hidden]),#playerDescription:not(:empty),#playerInstructions:not(:empty),#playerEnvironment:not(:empty))){display:none}
 }
 #guideSelect:has(option:only-child){display:none}
+
+#helpQuery{width:100%;box-sizing:border-box;margin-top:6px;font-size:1rem}
+#helpAnswers details{border:1px solid #42607b;border-radius:10px;margin:8px 0;padding:0 12px}
+#helpAnswers summary{cursor:pointer;padding:12px 0;line-height:1.55}
+#helpAnswers details[open] summary{color:#7de8d6}
+#helpAnswers p{margin:0 0 14px}
+#helpMatches{font-size:.9rem}

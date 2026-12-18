@@ -2359,7 +2359,28 @@ async function launchOpenedNative(){
 }
 const helpTopics=[...document.querySelectorAll('.help-index [data-help-topic]')];
 function markHelpTopic(id){for(const button of helpTopics){if(button.dataset.helpTopic===id)button.setAttribute('aria-current','location');else button.removeAttribute('aria-current');}}
-function resetHelp(){ $('#helpContent').scrollTop=0;$('.help-index').scrollTop=0;$('.help-index').scrollLeft=0;markHelpTopic('helpSetup'); }
+const helpQuery=$('#helpQuery'),helpAnswers=$('#helpAnswers');
+for(const {number,title,hint} of errorTools.errorGuide()){
+  const item=document.createElement('details'),heading=document.createElement('summary'),text=document.createElement('p');
+  heading.textContent=number+'　'+title;
+  text.textContent=hint;
+  item.append(heading,text);
+  helpAnswers.append(item);
+}
+function filterHelp(){
+  const normalize=value=>value.normalize('NFKC').toLowerCase().replace(/[\s-]/g,'');
+  const terms=helpQuery.value.trim().split(/\s+/).map(normalize);
+  let count=0;
+  for(const item of helpAnswers.children){
+    const value=normalize(item.textContent);
+    item.hidden=!terms.every(term=>value.includes(term));
+    if(!item.hidden)count++;
+    item.open=!item.hidden&&!!terms[0];
+  }
+  $('#helpMatches').textContent=count?count+'件　見出しを押すと対処法を開閉できます。':'該当なし。番号の数字だけ、または短い言葉で探してください。';
+}
+helpQuery.oninput=filterHelp;
+function resetHelp(){ helpQuery.value='';filterHelp(); $('#helpContent').scrollTop=0;$('.help-index').scrollTop=0;$('.help-index').scrollLeft=0;markHelpTopic('helpSetup'); }
 for(const id of ['helpButton','playerHelpButton'])$('#'+id).onclick=()=>{if(!$('#help').open){$('#help').showModal();resetHelp();$('#helpTitle').focus({preventScroll:true});}};
 for(const button of document.querySelectorAll('[data-help-topic]'))button.onclick=()=>{
   const section=$('#'+button.dataset.helpTopic),content=$('#helpContent');

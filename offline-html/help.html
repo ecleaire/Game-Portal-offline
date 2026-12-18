@@ -11,9 +11,9 @@
       <button class="secondary" data-help-topic="helpWindows">Windows EXE</button>
       <button class="secondary" data-help-topic="helpUpdate">ゲーム本体を更新</button>
       <button class="secondary" data-help-topic="helpShare">共有・持ち運び</button>
-      <button class="secondary" data-help-topic="helpSave">セーブ</button>
+      <button class="secondary" data-help-topic="helpMaterials">資料・リアクション</button><button class="secondary" data-help-topic="helpSave">セーブ</button>
       <button class="secondary" data-help-topic="helpRemove">ゲームを削除</button>
-      <button class="secondary" data-help-topic="helpTrouble">困ったとき</button>
+      <button class="secondary" data-help-topic="helpTrouble">困ったとき・エラー番号</button>
     </nav>
     <div id="helpContent" class="help-content" role="region" aria-label="操作手順" tabindex="0">
       <section id="helpSetup" class="help-section" tabindex="-1"><h3>はじめに</h3>
@@ -71,6 +71,11 @@
 <details><summary>フォルダー選択を減らす</summary><p>Windows・Macアプリは前回の保存先を記憶します。共有の接続設定がある場合も自動接続を試します。NASへのサインインとOSのアクセス権は各PCで必要です。</p><p>HTMLで起動補助を使う場合は、「設定」→「共有・バージョン」で保存先のパスを入力し、「起動補助の設定ファイルを保存」を押します。保存した<strong>GAME-PORTAL-FOLDER.txt</strong>を配布フォルダーのREADMEと同じ場所に置きます。HTMLの用途別フォルダーだけをコピーした場合はHTMLの横に置いてください。相対パスなら、例えば <code>./ゲーム</code> と指定できます。事前にクリエイター版で保存先を初期設定してください。</p><p>HTMLの横の「起動補助」から、Windowsは「Windowsで起動.cmd」、Macは使う環境に合った「Macで起動.command」または「古いMacで起動.command」を開きます。起動補助による自動接続は<strong>プレイ専用</strong>です。追加・編集・セーブ共有にはChrome画面の「設定」→「保存先を選ぶ」で接続してください。</p></details>
 <details><summary>共有用HTML・バージョンの注意</summary><p>「設定」→「共有・バージョン」→「共有用HTMLを保存」で、案内用パスを含むHTMLを作れます。ゲーム・セーブ・アクセス許可はHTMLに含めません。同じPC・Chromeで同じHTMLを使う場合は、保存先の選択をほかの画面にも通知し、プレイ・編集後に切り替えます。</p><p><strong>共有するPCは同じ最新版へそろえてください。</strong>13個以上のタグにはv0.22.0以降が必要です。全PCのHTMLを先にv0.14.0以降へ交換してください。v0.13.1以前には互換性の判定がないため、古いHTMLやショートカットも交換します。互換性情報を削除しないでください。</p><p>履歴・更新版・旧版を含めてフォルダー全体をコピーし、管理用ファイルを個別に改名しないでください。プレイ中のゲームは他PCの更新で終了せず、開き直すと新版になります。</p></details>
 </section>
+      <section id="helpMaterials" class="help-section" tabindex="-1"><h3>資料・リアクション</h3>
+        <p>資料のある作品ではゲームの横に画像やPDFが表示されます。上の一覧で資料を切り替え、資料側の「全画面表示」で拡大します。「全画面解除」で戻り、ゲームを広く使うときは「資料を閉じる」を押します。</p>
+        <p>ゲームの上の絵文字を押すと、その作品へのリアクションがこの端末で1回増えます。もう一度押すとさらに増えます。一覧の数字はこの端末の回数です。</p>
+        <p>作品の編集画面で資料を追加できます。PNG・JPEGとPDFは各10件まで、1件20 MB以内です。複数あるときは順番を調整し、プレイ画面で最初に見せたい資料が先頭に出るか確認します。制作プロジェクトは資料欄に表示されません。</p>
+      </section>
       <section id="helpSave" class="help-section" tabindex="-1"><h3>セーブを守る・持ち運ぶ</h3><p>「このPCに保存済み」はPC内への保存完了です。共有先への同期状況は設定で確認してください。「未保存」のまま保存に失敗した場合は、画面を閉じずに空き容量を確認して「保存を再試行」を押します。作品情報が「結果未確認」の場合は再保存せず「保存結果を確認」を使ってください。</p>
 <p class="help-lead">対応するWebゲームのセーブを、このPCに保存します。</p>
 <p>WindowsアプリとChromeは別の保存場所を使います。切り替えて続きを遊ぶ場合は、共有セーブを同期するか、JSONに書き出して読み込んでください。</p>
@@ -86,6 +91,19 @@
         <details><summary>直接置いたゲーム・セーブについて</summary><p>直接配置した作品は本体・情報JSON・専用素材が対象です。他作品と共用の素材は削除しないでください。各PCのWebゲームのセーブは、作品フォルダーを削除しても自動削除されません。</p></details>
       </section>
       <section id="helpTrouble" class="help-section" tabindex="-1"><h3>困ったとき</h3>
+        <p class="help-lead">保存中に止まったら、画面を閉じずに元の保存先へ再接続してください。結果を確認するまで、同じ操作を繰り返さないでください。</p>
+        <label for="helpQuery">エラー番号・症状で探す</label>
+        <input id="helpQuery" type="search" placeholder="例　GP-1006、2001、真っ白、PDF" autocomplete="off">
+        <p id="helpMatches" role="status"></p>
+        <div id="helpAnswers">
+          <details><summary>一覧にゲームがない・作品が消えた</summary><p>検索文字とタグを解除し、元のゲームフォルダーを選んで一覧を更新します。別のPCでコピー中なら完了を待ちます。空のフォルダーに保存し直さないでください。</p></details>
+          <details><summary>画面が真っ白・真っ黒・読み込みが遅い</summary><p>大きなGodot作品は初回の準備に時間がかかります。未保存の進行がないことを確認し、「← ゲーム一覧」で戻って開き直します。ほかの作品も開けないときは保存先への接続を確認します。</p></details>
+          <details><summary>Scratchの操作が効かない・音が出ない</summary><p>ゲーム画面の中をクリックし、緑の旗があれば押します。資料を操作した後はゲーム内をもう一度クリックします。音は端末とタブの両方の音量を確認します。</p></details>
+          <details><summary>資料・画像・PDFの2ページ目が見えない</summary><p>資料の中にポインターを置いて下へスクロールするか「次」を押します。表示が切れたら資料側の「全画面表示」を使います。接続が戻ったら資料を閉じて再度開きます。</p></details>
+          <details><summary>セーブが消えた・別のPCで続きが出ない</summary><p>遊んだPCで同じアプリまたは同じブラウザーのプロフィールを開きます。共有前に元のPCで同期結果を確認し、競合時は日時と内容を確認します。ブラウザーのデータは消さないでください。</p></details>
+          <details><summary>WindowsでEXEがブロックされた</summary><p>配布元を確認し、保護設定はそのままで全版ZIPを展開します。HTMLフォルダーの同じ用途のHTMLをPC版Chromeで開けます。EXE版の端末内セーブは自動で移りません。</p></details>
+        </div>
+        <p>解決しないときは、エラー番号、直前の操作、作品名、使用した版を管理者に伝えてください。パスワードや個人情報は送らないでください。</p>
 <details open><summary>保存先に接続できない・待ち続ける</summary><ol><li>待ち続ける場合は<strong>「接続待ちを中止」</strong>を押します。</li><li>NASなら、エクスプローラーやFinderで保存先を開けるか確認します。</li><li>「設定」→「保存先を選ぶ」で選び直すか、設定の枠へフォルダーをドラッグします。Windowsアプリではパス入力も使えます。</li><li>Chromeのアクセス確認が出たら許可します。HTMLはPC版Google Chromeで直接開いてください。</li></ol><p>自動接続は失敗が続くと停止します。キャンセルとアクセス制限はエラー名だけでは区別できないため、ボタンやドラッグで接続し直してください。</p></details>
 <details><summary>一覧にゲームがない・変更が反映されない</summary><p>使っている保存先が正しいか確認し、検索中なら「絞り込みを解除」、続いて<strong>「一覧を更新」</strong>を押します。別々にコピーした保存先には、ほかのPCの変更は届きません。プレイ中や編集中は自動確認を待つため、ホームへ戻ってください。</p></details>
 <details><summary>ゲームを追加・編集できない</summary><p><strong>クリエイター版</strong>を使い、「設定」→「編集モード」をオンにします。書き込み許可と、ボタン付近の案内も確認してください。Macの自動接続では、Chrome画面の「設定」から保存先を選び直して保存を許可します。</p></details>

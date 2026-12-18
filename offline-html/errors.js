@@ -67,3 +67,23 @@ export function recoveryHint(code){
   default:return '保存中の場合は結果を確認してから再操作してください。解決しないときはエラー番号を管理者に伝えてください。';
  }
 }
+
+export function errorGuide(){
+ const titles={
+  ACCESS_DENIED:'フォルダーの許可がない', ACCESS_RESTRICTED:'アクセス制限', FILE_NOT_FOUND:'ファイルが見つからない',
+  READ_FAILED:'読み込みに失敗', WRITE_DENIED:'書き込みができない', CONNECTION_FAILED:'共有フォルダーの切断・通信エラー',
+  RESPONSE_TIMEOUT:'読み込みや保存が終わらない・タイムアウト', STORAGE_UNAVAILABLE:'保存先を使えない',
+  FOLDER_PERMISSION_CONTEXT:'フォルダーを選べない', LIBRARY_ID_CHANGED:'別の保存先に切り替わった',
+  LIBRARY_INCOMPATIBLE:'バージョンが合わない', DESKTOP_READ_FALLBACK_FAILED:'アプリから読み込めない',
+  STORAGE_FULL:'空き容量不足', SETTINGS_SAVE_UNCONFIRMED:'設定の保存結果が不明',
+  CONTENT_UPDATE_UNCONFIRMED:'ゲーム更新の結果が不明', STALE_SAVE_CHOICE:'別のPCでセーブが変わった・競合',
+  LOCAL_SAVE_FAILED:'このPCにセーブできない', UPLOAD_LIMIT:'ゲームが大きすぎる', UPLOAD_TYPE:'未対応の形式',
+  SINGLE_FILE_LIMIT:'ファイルのサイズ超過', ENTRY_MISSING:'起動用HTMLがない', ZIP_INVALID:'ZIPを開けない',
+  DEPENDENCY_MISSING:'素材や関連ファイルがない', ZIP_INCOMPLETE:'ZIPが途中で切れている',
+  ZIP_ENTRY_LIMIT:'ZIPのファイル数が多い', ZIP_ENCRYPTED:'パスワード付きZIP', ZIP_METHOD:'未対応の圧縮方式',
+  ZIP_EXPANDED_LIMIT:'ZIPの展開後の容量超過', PLAYER_RUNTIME:'ゲームが起動しない・実行エラー',
+  FULLSCREEN_FAILED:'全画面にならない', WEBGL_FAILED:'WebGL・3D描画ができない',
+  OPERATION_ABORTED:'操作の中止', OPERATION_FAILED:'その他のエラー'
+ };
+ return Object.entries(numbers).map(([code,id])=>({number:'GP-'+id,title:titles[code],hint:recoveryHint(code)}));
+}

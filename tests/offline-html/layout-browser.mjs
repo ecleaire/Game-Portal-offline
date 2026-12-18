@@ -54,6 +54,11 @@ try{
    if(scenario==='help'&&width===390&&font===15){
     await page.locator('.help-index [data-help-topic=helpTrouble]').click();await expect(page.locator('#helpTrouble')).toBeFocused();
     assert(await page.locator('.help-index').evaluate(e=>e.scrollLeft>0));
+    await page.locator('#helpQuery').fill('ＧＰ－１００６');
+    await expect(page.locator('#helpAnswers details:visible')).toHaveCount(1);
+    await expect(page.locator('#helpAnswers details:visible p')).toContainText('NAS');
+    await page.locator('#helpQuery').fill('真っ白');
+    await expect(page.locator('#helpAnswers details:visible p').first()).toBeVisible();
     await page.locator('#help [data-close]').click();await page.locator('#helpButton').click();
     assert.equal(await page.locator('.help-index').evaluate(e=>e.scrollLeft),0);await expect(page.locator('#helpTitle')).toBeFocused();
     await page.screenshot({path:'offline-release/ui-checks/help-mobile-improved.png'});

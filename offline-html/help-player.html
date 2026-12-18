@@ -1,7 +1,7 @@
 <dialog id="help" class="wide-dialog" aria-labelledby="helpTitle">
   <div class="help-heading"><div><h2 id="helpTitle" tabindex="-1">ヘルプ</h2><p>目次から、知りたい操作を選んでください。</p></div><button class="secondary" data-close>閉じる</button></div>
   <div class="help-layout">
-    <nav class="help-index" aria-label="ヘルプの目次"><span class="help-index-label">目次</span><button class="secondary" data-help-topic="helpSetup" aria-current="location">はじめに</button><button class="secondary" data-help-topic="helpPlay">遊ぶ・ゲームを探す</button><button class="secondary" data-help-topic="helpSave">セーブ</button><button class="secondary" data-help-topic="helpTrouble">困ったとき</button></nav>
+    <nav class="help-index" aria-label="ヘルプの目次"><span class="help-index-label">目次</span><button class="secondary" data-help-topic="helpSetup" aria-current="location">はじめに</button><button class="secondary" data-help-topic="helpPlay">遊ぶ・ゲームを探す</button><button class="secondary" data-help-topic="helpMaterials">資料・リアクション</button><button class="secondary" data-help-topic="helpSave">セーブ</button><button class="secondary" data-help-topic="helpTrouble">困ったとき・エラー番号</button></nav>
     <div id="helpContent" class="help-content" role="region" aria-label="操作手順" tabindex="0">
       <section id="helpSetup" class="help-section" tabindex="-1"><h3>はじめに</h3>
         <p class="help-lead">保存先を選ぶ → ゲームのカードを押す</p>
@@ -11,8 +11,13 @@
       </section>
       <section id="helpPlay" class="help-section" tabindex="-1"><h3>遊ぶ・ゲームを探す</h3>
         <h4>ゲームを開く・一覧に戻る</h4><ol><li><strong>カードの画像かゲーム名</strong>を押します。</li><li>概要と操作方法は、ゲーム画面の下で確認できます。</li><li><strong>「← ゲーム一覧」</strong>で戻ります。読み込み中は読み込みを中止し、プレイ中はセーブを確認してから終了します。「ゲームを再起動」も読み込み中に使えます。続けて操作したときは最後に押した操作を優先します。セーブの保存中だけは完了を待ちます。</li></ol>
-        <p>「全画面」で大きく表示し、Escキーで戻れます。「ゲームを再起動」で今のゲームを開き直せます。保存済みのセーブは引き継ぎますが、ゲーム内で未保存の進行は戻ることがあります。対応作品では、画面上部の「セーブなしで最初から」で試遊でき、「保存済みの進行に戻る」で元のセーブを使ったプレイに戻れます。セーブの操作は、概要の下の<strong>「その他」</strong>にあります。</p>
+        <p>「全画面」で大きく表示し、Escキーで戻れます。「ゲームを再起動」で今のゲームを開き直せます。保存済みのセーブは引き継ぎますが、ゲーム内で未保存の進行は戻ることがあります。セーブの操作は、概要の下の<strong>「その他」</strong>にあります。</p>
         <h4>検索・タグで探す</h4><p>「もっと探す」で表示サイズを変えたり、ランダムで遊んだりできます。</p><ul><li>検索欄にゲーム名などを入力します。空白で区切ると、すべてのキーワードに一致するゲームを探します。</li><li>検索欄を押すと出る<strong>「もっと探す」</strong>で、形式・作成ツール・タグ・並べ替えを選べます。</li><li>カードやゲーム画面の<strong>タグを押す</strong>と、同じタグが付いたゲームを探せます。タグが多い場合は、ゲーム画面のタグ枠をスクロールできます。</li><li><strong>「絞り込みを解除」</strong>で条件を戻します。ロゴの「GAME PORTAL」でも、検索条件を解除してホームへ戻れます。</li></ul>
+      </section>
+      <section id="helpMaterials" class="help-section" tabindex="-1"><h3>資料・リアクション</h3>
+        <p>資料のある作品ではゲームの横に画像やPDFが表示されます。上の一覧で資料を切り替え、資料側の「全画面表示」で拡大します。「全画面解除」で戻り、ゲームを広く使うときは「資料を閉じる」を押します。</p>
+        <p>ゲームの上の絵文字を押すと、その作品へのリアクションがこの端末で1回増えます。もう一度押すとさらに増えます。一覧の数字はこの端末の回数です。</p>
+
       </section>
       <section id="helpSave" class="help-section" tabindex="-1"><h3>セーブ</h3>
         <p>対応するゲームのセーブは、このPCのブラウザーやアプリに保存します。WindowsアプリとChromeは別の保存場所を使います。</p>
@@ -22,6 +27,19 @@
         <details><summary>対応するセーブ・保存データの注意</summary><p>対象はHTML・ZIPのlocalStorage相当のデータです。EXE・Pyxel独自ファイル・ゲーム独自のIndexedDBなどは対象外です。セーブ自体がないゲームでは、続きを保存できません。</p><p>ブラウザーやアプリの保存データを消すと、このPCのセーブと履歴も削除されます。必要なものは先にJSONへ書き出してください。</p></details>
       </section>
       <section id="helpTrouble" class="help-section" tabindex="-1"><h3>困ったとき</h3>
+        <p class="help-lead">保存中に止まったら、画面を閉じずに元の保存先へ再接続してください。結果を確認するまで、同じ操作を繰り返さないでください。</p>
+        <label for="helpQuery">エラー番号・症状で探す</label>
+        <input id="helpQuery" type="search" placeholder="例　GP-1006、2001、真っ白、PDF" autocomplete="off">
+        <p id="helpMatches" role="status"></p>
+        <div id="helpAnswers">
+          <details><summary>一覧にゲームがない・作品が消えた</summary><p>検索文字とタグを解除し、元のゲームフォルダーを選んで一覧を更新します。別のPCでコピー中なら完了を待ちます。空のフォルダーに保存し直さないでください。</p></details>
+          <details><summary>画面が真っ白・真っ黒・読み込みが遅い</summary><p>大きなGodot作品は初回の準備に時間がかかります。未保存の進行がないことを確認し、「← ゲーム一覧」で戻って開き直します。ほかの作品も開けないときは保存先への接続を確認します。</p></details>
+          <details><summary>Scratchの操作が効かない・音が出ない</summary><p>ゲーム画面の中をクリックし、緑の旗があれば押します。資料を操作した後はゲーム内をもう一度クリックします。音は端末とタブの両方の音量を確認します。</p></details>
+          <details><summary>資料・画像・PDFの2ページ目が見えない</summary><p>資料の中にポインターを置いて下へスクロールするか「次」を押します。表示が切れたら資料側の「全画面表示」を使います。接続が戻ったら資料を閉じて再度開きます。</p></details>
+          <details><summary>セーブが消えた・別のPCで続きが出ない</summary><p>遊んだPCで同じアプリまたは同じブラウザーのプロフィールを開きます。共有前に元のPCで同期結果を確認し、競合時は日時と内容を確認します。ブラウザーのデータは消さないでください。</p></details>
+          <details><summary>WindowsでEXEがブロックされた</summary><p>配布元を確認し、保護設定はそのままで全版ZIPを展開します。HTMLフォルダーの同じ用途のHTMLをPC版Chromeで開けます。EXE版の端末内セーブは自動で移りません。</p></details>
+        </div>
+        <p>解決しないときは、エラー番号、直前の操作、作品名、使用した版を管理者に伝えてください。パスワードや個人情報は送らないでください。</p>
         <details open><summary>保存先に接続できない・待ち続ける</summary><ol><li>待ち続ける場合は<strong>「接続待ちを中止」</strong>を押します。</li><li>NASなら先にエクスプローラーやFinderで保存先を開けるか確認します。</li><li>「設定」→「保存先を選ぶ」で選び直すか、設定の枠へフォルダーをドラッグします。Windowsアプリではパス入力も使えます。</li><li>アクセスの確認が出たら許可します。HTMLはPC版Google Chromeで直接開いてください。</li></ol><p>自動接続は失敗が続くと停止します。画面の案内に従って接続し直してください。</p></details>
         <details><summary>ゲームが見つからない・変更が反映されない</summary><p>使っている保存先を確認し、検索中なら<strong>「絞り込みを解除」</strong>、続いて<strong>「一覧を更新」</strong>を押します。同じ共有フォルダーの一覧・作品情報は、ホームで操作が落ち着くと定期的に確認します（通常約30秒、Mojave版は約1分ごと。遅い保存先では間隔を延ばします）。別々にコピーしたフォルダーの間では自動同期しません。</p></details>
         <details><summary>ゲームが起動しない・読み込みが終わらない</summary><p>「← ゲーム一覧」で待機をやめ、保存先との接続を確認してください。接続を戻しても動かない場合は、ゲームを管理する人に確認します。</p><p>WindowsのEXEゲームは、WindowsアプリまたはHTMLのWindows用起動補助が必要です。MacではWindows用EXEは起動できません。</p></details>
