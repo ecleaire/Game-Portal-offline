@@ -595,12 +595,95 @@ html[data-edition="player"] .card-reactions .card-materials { display:none; }
 #orderList li.moving{opacity:.45}
 #orderList li.before{box-shadow:inset 0 3px var(--accent)}
 #orderList li.after{box-shadow:inset 0 -3px var(--accent)}
+
+/* Library actions and quick search */
+.ui-symbol{vertical-align:middle;flex:none}
+button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
+.search-field .search-icon{top:50%;transform:translateY(-50%);line-height:1;display:flex}
+.search-icon .ui-symbol{width:21px;height:21px}
+.search-field:focus-within .search-icon{color:var(--accent)}
+.search-key{position:absolute;right:12px;top:50%;transform:translateY(-50%);font:600 14px/22px system-ui;color:var(--muted);text-align:center;width:23px;border:1px solid var(--line);border-radius:6px;pointer-events:none}
+#search:not(:placeholder-shown)+.search-key,#search:focus+.search-key{display:none}
+#search:placeholder-shown{padding-right:44px}
+#libraryTitle small{border-radius:999px;padding:2px 10px;color:var(--accent);font-variant-numeric:tabular-nums}
+#games .cover:has(>.cover-name){position:relative;isolation:isolate;overflow:hidden}
+#games .cover:has(>.cover-name)::before,#games .cover:has(>.cover-name)::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:-1}
+#games .cover:has(>.cover-name)::before{background:hsl(var(--sky),52%,26%);opacity:.8;clip-path:polygon(0 55%,15% 35%,32% 59%,49% 46%,59% 58%,75% 38%,91% 56%,100% 49%,100% 100%,0 100%)}
+#games .cover:has(>.cover-name)::after{background:linear-gradient(145deg,hsl(var(--sky),58%,25%),#0d1631);clip-path:polygon(0 54%,15% 66%,27% 57%,50% 80%,68% 63%,78% 68%,100% 42%,100% 100%,0 100%)}
+.cover-name{color:white;font-size:clamp(17px,1.9vw,28px);font-weight:800;text-align:center;line-height:1.28;overflow-wrap:anywhere;text-shadow:0 2px 8px #050922dc,0 1px 2px #050922;max-width:90%}
+@media(min-width:801px){
+  body>header{padding-block:13px}
+  body>main{padding-top:20px}
+  .toolbar>div:first-child{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .toolbar #editingIndicator{order:2;margin:0;font-size:.88rem;padding:4px 10px;border-width:1px}
+  #libraryTitle{margin:0;font-size:1.65rem}
+  #games .cardbody{padding:14px 16px 16px}
+  #games .cardbody h2{margin-block:2px 8px}
+  #games .react-open{font-variant-numeric:tabular-nums}
+  #games .card{border-radius:16px}
+  #games .card:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+  #player .playerbar #closePlayer{font-weight:800}
+}
+@media(max-width:960px){button>.ui-symbol,.search-key{display:none}#search:placeholder-shown{padding-right:10px}}
+@media(pointer:coarse){.search-key{display:none}}
+
+/* Match the game's content area to 16:9 even when the outer screen is taller or wider. */
+#games .game-thumb-link .cover{width:100%;aspect-ratio:16/9;min-height:0;overflow:hidden;grid-template: minmax(0,1fr) / minmax(0,1fr)}
+#games .game-thumb-link .cover img{min-height:0;min-width:0}
+@media(max-width:800px){
+  #player[open] #playLayout.with-guide{grid-template-rows:auto max(380px,60vh)}
+  #player[open] #playLayout #gameViewport #frame:not(:fullscreen){
+    display:block;width:100%;height:auto;aspect-ratio:16/9;min-height:0;min-width:0;
+    flex:none;box-sizing:border-box;margin:0;border:0
+  }
+  #player[open] #playLayout #gameViewport #frame[hidden]{display:none}
+}
+#player[open] #playLayout #gameViewport:fullscreen{
+  display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;
+  background:#000;border-radius:0;border:0;padding:0
+}
+#player[open] #playLayout #gameViewport:fullscreen #frame:not([hidden]){
+  grid-area:1/1;place-self:center;box-sizing:border-box;min-width:0;min-height:0;
+  width:min(100vw,177.777778vh);height:min(100vh,56.25vw);
+  border:0;margin:0;padding:0;border-radius:0
+}
+
+/* Widescreen play: leave the panel controls on one line when space permits. */
+@media(min-width:1024px) and (min-aspect-ratio:5/3) and (max-aspect-ratio:2/1){
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="portrait"]){
+    grid-template-columns:minmax(0,2.28fr) minmax(310px,1fr)
+  }
+  #player[open] #playLayout.with-guide:has(#playGuide[data-orientation="landscape"]){
+    grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr)
+  }
+  #playGuide:not([hidden],.guide-expanded):has(#guideSelect option:nth-child(2)):has(#guideMessage[hidden]):has(#guideRetry[hidden]){
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);align-items:center;
+    gap:7px
+  }
+  #playGuide:not(.guide-expanded):has(#guideSelect option:nth-child(2)):has(#guideMessage[hidden]):has(#guideRetry[hidden]) header{display:contents}
+  #playGuide header strong{font-size:1.05rem}
+  #guideFullscreen{grid-area:1/3;padding-inline:9px}
+  #guideSelect{grid-area:1/2;min-height:36px;padding-block:5px}
+  #guideViewer{grid-area:2/1/3/-1;align-self:stretch;min-height:0;min-width:0}
+  #player[open] .playerbar{align-items:center}
+  html[data-edition="player"] #player[open]:has(#frame:not([hidden])) .playerbar{margin:0;padding:0 0 6px}
+  html[data-edition="player"] #player[open]:has(#frame:not([hidden])) #playLayout:not(.with-guide){margin:0}
+  #player[open] .playerbar>.buttons{gap:8px}
+  #player[open] #playReactions button{border-radius:12px}
+}
+@media(min-width:1024px) and (min-aspect-ratio:5/3) and (max-height:850px){
+  #player[open] .playerbar #playerTitle{font-size:1.42rem;-webkit-line-clamp:1}
+  #player[open] .playerbar .buttons button{font-size:1rem;min-height:42px;padding:6px 12px}
+  #player[open] #playReactions button{min-height:42px;font-size:1rem}
+  #player[open] #playLayout.with-guide{gap:8px}
+  #player[open] #playGuide:not(.guide-expanded){padding:6px}
+}
 #player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.107</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary">ヘルプ</button><button id="settingsButton" class="secondary">設定</button></nav></header>
-<a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム一覧 <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary">一覧を更新</button><button id="orderGames" class="secondary" hidden>ゲームの順番を変更</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.108</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12 12 14 M12 17h.01"/></svg>ヘルプ</button><button id="settingsButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>設定</button></nav></header>
+<a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム一覧 <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-2 8 M20 4v6h-6"/></svg>一覧を更新</button><button id="orderGames" class="secondary" hidden><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></svg>ゲームの順番を変更</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
-<section id="filters" class="filters" hidden aria-label="ゲームを探す"><div class="search-row"><label class="search-field"><span class="sr">ゲームを検索</span><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" aria-describedby="searchSummary" placeholder="ゲーム名・タグで検索"></label><button id="clearFilters" class="secondary" hidden>絞り込みを解除</button></div><details id="filterDetails" class="filter-details"><summary>絞り込み・並べ替え <span id="filterCount" class="hint"></span></summary><div class="search-options"><label>検索対象<select id="searchScope"><option value="all">すべて</option><option value="title">ゲーム名</option><option value="tags">タグ</option><option value="environment">開発環境</option><option value="description">概要・操作方法</option></select></label><label>作品形式<select id="kindFilter"><option value="">すべて</option><option value="html">HTML・書き出しフォルダー</option><option value="zip">WebゲームZIP</option><option value="exe">Windows EXE</option><option value="pyxapp">Pyxel PYXAPP</option></select></label><label>作成ツール<select id="environmentFilter"><option value="">すべての開発環境</option></select></label><label>タグの条件<select id="tagMatch"><option value="all">すべてのタグ</option><option value="any">どれかのタグ</option></select></label><label>並べ替え<select id="sortGames"><option value="manual" hidden>保存した順番</option><option value="name-asc">名前：あいうえお順</option><option value="name-desc">名前：逆順</option><option value="updated">設定の更新が新しい順</option><option value="added">追加が新しい順</option><option value="pinned">固定した作品を先に</option><option value="played" hidden>最近遊んだ順</option></select></label></div><p id="searchSummary" class="hint" role="status">0件中 0件を表示</p><p class="hint search-help">空白で区切ったキーワードはすべて一致。形式・開発環境・タグは組み合わせて絞り込めます。</p><div id="tagFilterArea" hidden><p class="filter-label">タグで絞り込み </p><div class="tag-tools"><label><span class="sr">タグを検索</span><input id="tagSearch" type="search" placeholder="タグを検索"></label><label><span class="sr">タグの分類</span><select id="tagCategory"><option value="">すべての分類</option></select></label><span id="tagFilterSummary" class="hint" role="status"></span></div><div id="tagFilters" class="tags" aria-label="タグで絞り込み"></div><button id="tagMore" type="button" class="secondary" hidden>タグをさらに表示</button></div></details><div id="activeFilters" class="active-filters" aria-label="選択中の検索条件" hidden></div></section>
+<section id="filters" class="filters" hidden aria-label="ゲームを探す"><div class="search-row"><label class="search-field"><span class="sr">ゲームを検索</span><span class="search-icon" aria-hidden="true"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg></span><input id="search" aria-keyshortcuts="/" type="search" aria-describedby="searchSummary" placeholder="ゲーム名・タグで検索"><kbd class="search-key" aria-hidden="true">/</kbd></label><button id="clearFilters" class="secondary" hidden>絞り込みを解除</button></div><details id="filterDetails" class="filter-details"><summary>絞り込み・並べ替え <span id="filterCount" class="hint"></span></summary><div class="search-options"><label>検索対象<select id="searchScope"><option value="all">すべて</option><option value="title">ゲーム名</option><option value="tags">タグ</option><option value="environment">開発環境</option><option value="description">概要・操作方法</option></select></label><label>作品形式<select id="kindFilter"><option value="">すべて</option><option value="html">HTML・書き出しフォルダー</option><option value="zip">WebゲームZIP</option><option value="exe">Windows EXE</option><option value="pyxapp">Pyxel PYXAPP</option></select></label><label>作成ツール<select id="environmentFilter"><option value="">すべての開発環境</option></select></label><label>タグの条件<select id="tagMatch"><option value="all">すべてのタグ</option><option value="any">どれかのタグ</option></select></label><label>並べ替え<select id="sortGames"><option value="manual" hidden>保存した順番</option><option value="name-asc">名前：あいうえお順</option><option value="name-desc">名前：逆順</option><option value="updated">設定の更新が新しい順</option><option value="added">追加が新しい順</option><option value="pinned">固定した作品を先に</option><option value="played" hidden>最近遊んだ順</option></select></label></div><p id="searchSummary" class="hint" role="status">0件中 0件を表示</p><p class="hint search-help">空白で区切ったキーワードはすべて一致。形式・開発環境・タグは組み合わせて絞り込めます。</p><div id="tagFilterArea" hidden><p class="filter-label">タグで絞り込み </p><div class="tag-tools"><label><span class="sr">タグを検索</span><input id="tagSearch" type="search" placeholder="タグを検索"></label><label><span class="sr">タグの分類</span><select id="tagCategory"><option value="">すべての分類</option></select></label><span id="tagFilterSummary" class="hint" role="status"></span></div><div id="tagFilters" class="tags" aria-label="タグで絞り込み"></div><button id="tagMore" type="button" class="secondary" hidden>タグをさらに表示</button></div></details><div id="activeFilters" class="active-filters" aria-label="選択中の検索条件" hidden></div></section>
 <div id="libraryViewTools" class="library-view-tools" hidden><label>表示する作品<select id="libraryView"><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="recent">最近遊んだゲーム</option></select></label><label>表示サイズ<select id="cardSize"><option value="normal">標準</option><option value="compact">小さく</option><option value="large">大きく</option></select></label><div class="buttons"><button id="randomGame" title="表示中の作品からランダムに選ぶ" type="button" class="secondary" hidden>ランダムで遊ぶ</button></div></div><div id="viewPreferenceNotice" class="notice" role="status" hidden><span id="viewPreferenceMessage"></span> <button id="retryGameViews" class="secondary">表示設定を再読込</button></div><div id="games" class="grid"></div><div class="load-more"><button id="loadMore" class="secondary" hidden>さらに表示</button></div><div id="emptyState" class="empty-state"><h2 id="emptyTitle">フォルダーを選んで遊ぶ</h2><p id="folderSuggestion" class="hint" hidden></p><p id="empty" class="empty" hidden>ゲームを保存したフォルダーを選んでください。</p><div class="buttons empty-actions"><button id="setupFolder" hidden title="フォルダーをここにドラッグしても接続できます">ゲームのフォルダーを選ぶ</button><button id="emptyHelp" type="button" class="secondary" hidden>はじめての使い方</button><button id="emptyEdit" type="button" hidden>編集モードの設定を開く</button><button id="emptyPost" type="button" hidden>最初のゲームを追加</button><button id="emptyOtherFolder" type="button" class="secondary" hidden>別のフォルダーを選ぶ</button><button id="emptyReset" class="secondary" hidden>検索条件を解除</button></div></div></main>
 <dialog id="help" class="wide-dialog" aria-labelledby="helpTitle">
   <div class="help-heading"><div><h2 id="helpTitle" tabindex="-1">ヘルプ</h2><p>目次から、知りたい操作を選んでください。</p></div><button class="secondary" data-close>閉じる</button></div>
@@ -2242,7 +2325,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.107';
+const LAUNCHER_VERSION = '0.27.108';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -2815,6 +2898,9 @@ function standaloneExport(bytes, requireEmbeddedAssets = false) {
     }
     if (!tail.includes('engine.startGame(') || !tail.includes('GODOT_CONFIG')) return false;
     const prefix = decoder.decode(bytes.subarray(0, 512 * 1024));
+    if(prefix.includes('<script type="application/octet-stream" data-embedded="index.wasm">') &&
+        decoder.decode(bytes.subarray(-524288)).includes('const embeddedFiles = Object.create(null);') &&
+        tail.includes('"index.pck":') && !referencesLocalFiles(bytes))return true;
     if (!prefix.includes("const data={'index.wasm':'H4sI")) return false;
     const loader = decoder.decode(bytes.subarray(-512 * 1024));
     if (!loader.includes('const orig=window.fetch.bind(window);') ||
@@ -5389,6 +5475,52 @@ function webBootstrap(nonce) {
         const bytes = files.get('index.html');
         if (!Uint8Array.fromBase64 || !(bytes instanceof Uint8Array) || bytes.length < 1024 * 1024) return;
         const decoder = new TextDecoder();
+        // Multipart Godot exports store WASM and PCK in hundreds of inert
+        // script tags. Decode each chunk before HTML parsing and keep the
+        // original loader for the worklets and game initialization.
+        const firstTag='<script type="application/octet-stream" data-embedded="index.wasm">';
+        const headText=decoder.decode(bytes.subarray(0,524288));
+        if(headText.includes(firstTag)){
+          const packTag=firstTag.replace('index.wasm','index.pck');
+          const markerBytes=new TextEncoder().encode(firstTag);
+          let first=bytes.indexOf(60);
+          while(first!==-1&&first<524288&&!markerBytes.every((b,i)=>bytes[first+i]===b))first=bytes.indexOf(60,first+1);
+          if(first<0||first>=524288)return;
+          try{
+            const parts={'index.wasm':[],'index.pck':[]};
+            let at=first;
+            while(at<bytes.length){
+              const close=bytes.indexOf(62,at);
+              if(close<0||close-at>100)return;
+              const opening=decoder.decode(bytes.subarray(at,close+1));
+              const name=opening===firstTag?'index.wasm':opening===packTag?'index.pck':null;
+              if(!name)break;
+              const end=bytes.indexOf(60,close+1);
+              if(end<0||end-close>8388608||decoder.decode(bytes.subarray(end,end+9))!=='<\/script>')return;
+              parts[name].push(Uint8Array.fromBase64(decoder.decode(bytes.subarray(close+1,end))));
+              at=end+9;
+              while([9,10,13,32].includes(bytes[at]))at++;
+            }
+            if(!parts['index.wasm'].length||!parts['index.pck'].length||bytes.length-at>2097152)return;
+            const tail=decoder.decode(bytes.subarray(at));
+            const init='const parts = [];';
+            const loader=tail.indexOf('const embeddedFiles = Object.create(null);');
+            const loopAt=tail.indexOf(init);
+            if(loader<0||loopAt<loader||loopAt-loader>1024||
+               !tail.includes('Object.entries({"index.wasm":"application/wasm","index.pck":"application/octet-stream"')||
+               !tail.includes('const base64 = item.textContent;')||
+               !tail.includes('embeddedFiles[name] = URL.createObjectURL(new Blob(parts, {type}));')||
+               !tail.includes('engine.startGame('))return;
+            const replacement='const parts = window.portalGodotParts[name] || []; delete window.portalGodotParts[name];';
+            const encoded=new TextEncoder().encode(tail.replace(init,replacement));
+            const compact=new Uint8Array(first+encoded.length);
+            compact.set(bytes.subarray(0,first));
+            compact.set(encoded,first);
+            window.portalGodotParts=parts;
+            for(const [path,data] of files)if(data===bytes)files.set(path,compact);
+          }catch{ /* Unknown template: preserve the source unmodified. */ }
+          return;
+        }
         const prefix = "const data={'index.wasm':'";
         const middle = "','index.pck':'";
         const end = "'};\n const orig=window.fetch.bind(window);";
@@ -7451,6 +7583,14 @@ if(launcherEdition==='player'){
 }
 try{const size=localStorage.getItem('game-portal.card-size');if(['normal','compact','large'].includes(size))$('#cardSize').value=size;}catch{}
 $('#cardSize').onchange=()=>{const size=$('#cardSize').value;$('#games').dataset.size=size;requestAnimationFrame(fitCardTags);try{localStorage.setItem('game-portal.card-size',size);}catch{status('表示サイズはこの画面に適用しました。このPCへの記憶はできませんでした。');}};
+document.addEventListener('keydown',event=>{
+  if(event.key!=='/'||event.repeat||event.isComposing||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||
+     document.querySelector('dialog[open]')||event.target.closest?.('input,textarea,select,[contenteditable]')||
+     !$('#search').getClientRects().length||$('#search').disabled)return;
+  event.preventDefault();
+  $('#search').focus();
+  $('#search').select();
+});
 $('#libraryView').onchange=()=>{syncViewSort();renderLimit=cardBatch;render().catch(e=>reportError(e));};
 window.addEventListener('focus',()=>{if(root&&!busy&&!$('#player').open){viewsLibrary=null;void render().catch(e=>reportError(e));}});
 function showLocalSave(state,message){$('#playSaveStatus').hidden=false;$('#playSaveStatus').dataset.state=state;$('#playSaveText').textContent=message;$('#retryLocalSave').hidden=state!=='failed';$('#forceClosePlayer').hidden=state!=='failed';}
@@ -7572,10 +7712,11 @@ function coverKey(game){
 function defaultCover(game,cover){
   const key=coverKey(game);
   const hue=Array.from(game.title).reduce((n,c)=>(n*31+c.codePointAt(0))%360,200);
-  cover.style.background='linear-gradient(135deg,hsl('+hue+',55%,32%),#10192c)';
+  cover.style.setProperty('--sky',String(hue));
+  cover.style.background='radial-gradient(circle at 75% 33%,#fff9ce 0 8%,transparent 8.5%),linear-gradient(155deg,hsl('+hue+',70%,26%),hsl('+(hue+34)+',75%,57%) 72%,#ffb789)';
   const label=document.createElement('span');
   label.textContent=Array.from(game.title).length>14?Array.from(game.title).slice(0,13).join('')+'…':game.title;
-  label.style.cssText='font:bold clamp(16px,2vw,28px) sans-serif;color:white;text-align:center;overflow-wrap:anywhere';
+  label.className='cover-name';
   cover.replaceChildren(label);
   if(game.kind==='exe'||!localLibrary)return;
   localState.autoCover(key).then(data=>{
@@ -7983,6 +8124,9 @@ async function saveBeforeLeavingPlayer() {
 let catalogueScroll = 0;
 function stopPlayer(preserveLoad=false, {retainPlayLock=false} = {}) {
   clearPlayGuide();
+  if((document.fullscreenElement||document.webkitFullscreenElement)===$('#gameViewport')){
+    try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)?.catch(()=>{});}catch{}
+  }
   fullscreenGame = null;
   clearTimeout(activePlay?.startupNoticeTimer);
   $('#gameResponse')?.remove();
@@ -9223,7 +9367,7 @@ function focusFullscreenGame() {
   const frame = $('#frame');
   const current = document.fullscreenElement || document.webkitFullscreenElement;
   const returning = !current && fullscreenGame === frame;
-  fullscreenGame = current === frame ? frame : null;
+  fullscreenGame = current === frame || current === $('#gameViewport') ? frame : null;
   if ((returning || fullscreenGame) && activePlay && !playerRequest && $('#player').open &&
       !document.querySelector('dialog[open]:not(#player)')) frame.focus({preventScroll:true});
 }
@@ -9260,13 +9404,14 @@ async function toggleGameFullscreen() {
   frame.focus({preventScroll:true});
   try {
     const current = document.fullscreenElement || document.webkitFullscreenElement;
-    if (current === frame) {
+    const viewport=$('#gameViewport');
+    if (current === frame || current === viewport) {
       await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
       return;
     }
-    const request = frame.requestFullscreen || frame.webkitRequestFullscreen;
+    const request = viewport.requestFullscreen || viewport.webkitRequestFullscreen;
     if (!request) throw new Error('この環境では全画面表示を利用できません。通常サイズで遊べます。');
-    await request.call(frame);
+    await request.call(viewport);
   } catch (error) {
     if (frame === $('#frame') && $('#player').open) $('#playerStatus').textContent = recordFailure(error,'FULLSCREEN_FAILED').display;
   }
