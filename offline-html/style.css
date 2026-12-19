@@ -696,3 +696,15 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
     height:100%; min-height:0; padding:6px; gap:6px; box-sizing:border-box;
   }
 }
+
+.exit-tip { display:none }
+#player[open] #playLayout:has(#frame:not([hidden])) + .exit-tip {
+  display:flex; flex:none; flex-wrap:wrap; align-items:center; justify-content:center;
+  gap:4px 12px; padding:5px 0; border-top:1px solid var(--line);
+  font-size:clamp(14px,1.25vw,18px); font-weight:700; line-height:1.2;
+}
+.exit-tip span { white-space:nowrap }
+.exit-tip rt { font-size:.5em }
+.exit-tip kbd, #exitToList { display:inline-block; font:inherit; padding:4px 9px; border-radius:7px; vertical-align:middle }
+.exit-tip kbd { background:#f8fafc; color:#132134; box-shadow:0 2px #93a3b8 }
+#exitToList { min-height:32px; background:var(--accent); color:#091924; margin:0 4px }

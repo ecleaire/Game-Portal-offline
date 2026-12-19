@@ -3402,6 +3402,7 @@ function closePlayer(discard = false) {
   return playerCloseOperation;
 }
 $('#closePlayer').onclick = () => closePlayer();
+$('#exitToList').onclick = () => $('#closePlayer').click();
 document.addEventListener('keydown',event=>{
   if (!$('#player').open || event.repeat || !(event.code === 'KeyL' && !event.isComposing &&
       (event.altKey ? !event.ctrlKey && !event.metaKey && !event.shiftKey : event.shiftKey && (event.ctrlKey || event.metaKey))) || document.querySelector('dialog[open]:not(#player)')) return;
