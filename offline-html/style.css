@@ -672,7 +672,7 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
 @media(min-width:1024px) and (min-aspect-ratio:5/3) and (max-height:850px){
   #player[open] .playerbar #playerTitle{font-size:1.42rem;-webkit-line-clamp:1}
   #player[open] .playerbar .buttons button{font-size:1rem;min-height:42px;padding:6px 12px}
-  #player[open] #playReactions button{min-height:42px;font-size:1rem}
+  #player[open] #playReactions button{min-height:42px;font-size:1.2rem}
   #player[open] #playLayout.with-guide{gap:8px}
   #player[open] #playGuide:not(.guide-expanded){padding:6px}
 }
@@ -708,3 +708,18 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
 .exit-tip kbd, #exitToList { display:inline-block; font:inherit; padding:4px 9px; border-radius:7px; vertical-align:middle }
 .exit-tip kbd { background:#f8fafc; color:#132134; box-shadow:0 2px #93a3b8 }
 #exitToList { min-height:32px; background:var(--accent); color:#091924; margin:0 4px }
+
+/* Use the reaction row's existing top padding for the prompt. */
+#reactionPrompt { display:none }
+#reactionPrompt:has(+ #playReactions:not([hidden]) button) {
+  display:block; flex:none; min-height:30px; margin-bottom:-30px;
+  text-align:center; font-size:clamp(14px,1.15vw,17px); font-weight:700;
+  line-height:1.25; color:var(--accent); text-wrap:balance; pointer-events:none;
+}
+#reactionPrompt rt { font-size:.5em }
+@media(max-width:800px), (max-height:650px) {
+  #reactionPrompt:has(+ #playReactions:not([hidden]) button) {
+    min-height:24px; margin-bottom:0; font-size:clamp(12px,3.6vw,14px);
+  }
+  #player[open] #reactionPrompt + #playReactions:not([hidden]) { padding-block:2px 5px }
+}

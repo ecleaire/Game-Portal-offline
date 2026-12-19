@@ -65,6 +65,7 @@ await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.g
      window.addEventListener('keydown',event=>commands.push(event.code));
     });
     await expect(playerPage.locator('#playReactions button')).toHaveCount(5);
+    await expect(playerPage.locator('#reactionPrompt')).toBeVisible();
     const sizes=await playerPage.evaluate(()=>['#fullscreen','#playReactions button'].map(sel=>getComputedStyle(document.querySelector(sel)).fontSize));
     assert.equal(sizes[0],sizes[1]);
     const cheer=playerPage.locator('#playReactions [data-key=support]');
@@ -78,6 +79,7 @@ await page.evaluate(async()=>{window.fixtureRoot=await(await navigator.storage.g
       if(!button.disabled)throw Error('Duplicate ID exposed card counts');
       showPlayReactions(conflict);
       const row=document.querySelector('#playReactions');
+      if(document.querySelector('#reactionPrompt').offsetHeight)throw Error('Prompt visible without reactions');
       if(!row.hidden)throw Error('Duplicate ID exposed play counts');
       row.querySelector('[data-key=support]').click();
       showPlayReactions(game);
