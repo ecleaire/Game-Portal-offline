@@ -383,7 +383,11 @@ try{
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideToggle')).toHaveText('資料を開く');
   await expect(player.locator('#playGuide')).toBeHidden();
-  assert.ok((await box('#frame')).width>frameBox.width);
+  // The exit hint can make height the limiting dimension even with the guide open.
+  const expanded=await box('#frame'),available=await box('#gameViewport');
+  assert.ok(available.width>frameBox.width && expanded.width>=frameBox.width-1);
+  assert.ok(Math.abs(expanded.width-Math.min(available.width,available.height*16/9))<2);
+  await expect(player.locator('#exitToList')).toBeInViewport();
   await player.locator('#guideToggle').click();
   await expect(player.locator('#guideImage')).toBeVisible();
   // A late PDF failure cannot replace a newly selected image.

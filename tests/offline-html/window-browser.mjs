@@ -206,7 +206,7 @@ try{
   await expect(result).toBeVisible();
   await popup.locator('#reloadPlaying').click();
   await expect(play).toBeVisible();
-  await popup.locator('#closePlayer').click();
+  await expect(popup.locator('.exit-tip')).toContainText('ESCキー');await popup.locator('#exitToList').click();
   await expect(popup.locator('#player')).toBeHidden();
   assert.equal(await popup.evaluate(k=>localStorage.getItem(k),key),null);
   await popup.close();
