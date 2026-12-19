@@ -12,6 +12,7 @@ if(launcherEdition==='player'){
   const writeSave=library.writeFile;
   library.writeFile=async(directory,name,value)=>{
     const path=directory.nativeDesktop?directory.desktopPath:(await root?.resolve(directory))?.join('/');
+    if(path==='リアクション記録'&&/^reactions-[a-f0-9]{32}\.json$/.test(name))return writeSave(directory,name,value);
     if(!/^\.gameportal\/(?:shared-saves|reactions)\/[a-f0-9]{32}$/.test(path||'')||!/^([a-f0-9]{32})\.json$/.test(name))return deny();
     return writeSave(directory,name,value);
   };
@@ -669,7 +670,7 @@ async function syncLibrary({idle=false,automatic=false}={}){
       const changed=localLibrary!==nextId||!await read(()=>syncTools.sameLibraryView(games,nextGames,{signal:controller.signal}));
       controller.signal.throwIfAborted();
       if(root!==folder||busy||document.hidden||document.querySelector('dialog[open]:not(#player)')||idle&&!homeIsIdle()||automatic&&!homeIsQuiet())return;
-      metadata=nextMetadata;games=nextGames;localLibrary=nextId;
+      metadata=nextMetadata;games=nextGames;localLibrary=nextId;if(changed)queueExistingReactions();else retryReactions();
       if(changed){reconcileSharedSaveIssues();await render();updatePlayerInfo();writeControls();}
       if(idle){controller.signal.throwIfAborted();await syncAllSaves(controller.signal,onProgress);}
       syncStatus('共有フォルダー確認済み：'+new Date().toLocaleTimeString('ja-JP')+(changed?'（変更を反映しました）':''));
@@ -783,7 +784,7 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   showLibraryCompatibility(info);
   $('#sharedFolderPath').value=portableConnection?.path||'';try{$('#sharedFolderPath').value=localStorage.getItem('game-portal.folder-path.'+localLibrary)||$('#sharedFolderPath').value;}catch{}
   if(!preserveSearch)sortLibrary=null;
-  metadata = next; games = nextGames; reconcileSharedSaveIssues(); $('#folderName').textContent = handle.name; $('#settingFolder').textContent = handle.name;
+  metadata = next; games = nextGames; queueExistingReactions(); reconcileSharedSaveIssues(); $('#folderName').textContent = handle.name; $('#settingFolder').textContent = handle.name;
   $('#folderSelectionError').hidden=true;$('#folderSelectionErrorText').textContent='';
   await render(); if(!signal)$('#settings').close();syncStatus(('ゲーム一覧を定期的に自動確認します。セーブの確認はホームで3分操作がないときに行います。')+cacheError);
   return cacheError.trim();
@@ -1018,6 +1019,7 @@ try{deviceField.value=localStorage.getItem(reactionDeviceKey)||'';}catch{}
 deviceField.oninput=()=>{
   try{
     localStorage.setItem(reactionDeviceKey,deviceField.value.trim());
+    queueExistingReactions();
     $('#reactionDeviceStatus').textContent='端末名を保存しました。書き出し時の名前を全履歴に適用します。';
   }catch{$('#reactionDeviceStatus').textContent='端末名を保存できません。空き容量を確認してください。';}
 };
@@ -1069,6 +1071,7 @@ async function restoreReactionBackup(id,packet){
     throw Error('保存できません。ほかの画面を閉じ、空き容量を確認して再試行してください。');
   }
   for(const {node,game} of cardCache.values())showReactionStrip(node.querySelector('.react-open'),game);
+  if(updated)queueExistingReactions();
   return updated;
 }
 $('#exportReactionFile').onclick=$('#backupReactions').onclick=async event=>{
@@ -1450,6 +1453,196 @@ window.addEventListener('storage',event=>{
       showReactionStrip(node.querySelector('.react-open'),game);
   }
 });
+// Rebuild the queue from this profile on every connection, including pre-sync versions.
+const reactionQueue=new Set();
+let reactionRetryTimer,reactionRetryAt=Infinity;
+function queueExistingReactions(){
+  if(!root||!reactionId.test(localLibrary))return;
+  const prefix=reactionPrefix(localLibrary);
+  try{
+    for(const key of Object.keys(localStorage)){
+      if(key.startsWith(prefix)&&reactionId.test(key.slice(prefix.length)))reactionQueue.add(key);
+    }
+    retryReactions();
+  }catch{/* Storage access errors are reported by the reaction controls. */}
+}
+function retryReactions(delay=350){
+  const at=Date.now()+delay;
+  if(at>=reactionRetryAt)return;
+  clearTimeout(reactionRetryTimer);
+  reactionRetryAt=at;
+  reactionRetryTimer=setTimeout(()=>{
+    reactionRetryAt=Infinity;
+    void flushPendingReactions();
+  },delay);
+}
+
+// One importable snapshot per device. Keep the existing per-game counters for live totals.
+async function saveReactionArchive(folder,id){
+  const actor=await reactionActor(id);
+  const name='reactions-'+actor+'.json';
+  async function write(){
+    const check=()=>{if(root!==folder||localLibrary!==id||folder.nativeReadOnly||syncPaused)throw Error('changed');};
+    check();
+    if(await library.loadLibraryId(folder)!==id)throw Error('library');
+    check();
+    const dir=await folder.getDirectoryHandle('リアクション記録',{create:true});
+    const records=new Map();
+    let previous;
+    try{
+      const file=await (await dir.getFileHandle(name)).getFile();
+      if(file.size>4000000)throw Error('size');
+      if(file.size){
+        previous=JSON.parse(await file.text());
+        validatePacket(previous,id);
+        if(previous.actor!==actor)throw Error('device');
+        for(const r of previous.records)records.set(r.gameId,r);
+      }
+    }catch(error){if(error.name!=='NotFoundError')throw error;}
+    let deviceName=localStorage.getItem(reactionDeviceKey)?.trim();
+    if(!deviceName&&folder.deviceName)deviceName=await folder.deviceName().catch(()=>'');
+    deviceName=deviceName||previous?.deviceName||'PC-'+actor.slice(0,8);
+    check();
+    const versions=new Map();
+    for(const game of games){
+      if(game.identityConflict||!reactionId.test(game.id))continue;
+      const raw=localStorage.getItem(reactionPrefix(id)+game.id);
+      if(!raw)continue;
+      const {rev,history}=JSON.parse(raw);
+      const record={schema:2,libraryId:id,gameId:game.id,rev,counts:parseReaction(raw,{id,game}),history,title:game.title?.slice(0,512)};
+      const prior=records.get(game.id);
+      if(prior){
+        const old=reactionCounts(prior);
+        if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>record.counts[k]))continue;
+        newerReaction(prior,record);
+        if((prior.history?.length||0)>(history?.length||0))continue;
+      }
+      records.set(game.id,record);
+      versions.set(game.id,rev);
+    }
+    const packet={type:'portal-reactions-v1',actor,libraryId:id,deviceName,exportedAt:Date.now(),records:[...records.values()]};
+    validatePacket(packet,id);
+    if(!versions.size||previous?.deviceName===deviceName&&JSON.stringify(previous.records)===JSON.stringify(packet.records))return versions;
+    const body=JSON.stringify(packet);
+    if(new Blob([body]).size>4000000)throw Error('size');
+    check();
+    await library.writeFile(dir,name,body);
+    if(await (await (await dir.getFileHandle(name)).getFile()).text()!==body)throw Error('mismatch');
+    return versions;
+  }
+  return navigator.locks?navigator.locks.request('reaction-archive:'+id,write):write();
+}
+
+async function saveReactionCopy(view,raw){
+  const {folder,id,key,game}=view;
+  const counts=parseReaction(raw,view),rev=JSON.parse(raw).rev;
+  const actor=await reactionActor(id),name=actor+'.json';
+  const check=()=>{
+    if(root!==folder||localLibrary!==id||syncPaused||folder.nativeReadOnly||
+       game.identityConflict||localStorage.getItem(key)!==raw)throw Error('changed');
+  };
+  async function write(){
+    check();
+    const dir=await reactionDir(view,true);
+    let prior;
+    try{
+      const handle=await dir.getFileHandle(name);
+      // A failed first createWritable can leave an empty placeholder.
+      if((await handle.getFile()).size)prior=await readReactionFile(handle,view);
+    }catch(error){if(error.name!=='NotFoundError')throw error;}
+    if(prior){
+      const old=reactionCounts(prior);
+      if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>counts[k]))throw Error('newer');
+      newerReaction(prior,{schema:2,rev,counts});
+    }
+    check();
+    if(!prior||prior.rev!==rev){
+      // The live totals index stays compact. Detailed histories belong in the archive.
+      const shared=JSON.stringify({schema:2,libraryId:id,gameId:game.id,rev,counts});
+      await library.writeFile(dir,name,shared);
+      const saved=await readReactionFile(await dir.getFileHandle(name),view);
+      if(JSON.stringify(saved)!==shared)throw Error('mismatch');
+    }
+    check();
+    reactionQueue.delete(key);
+  }
+  if(navigator.locks)await navigator.locks.request('reaction-copy:'+key,write);
+  else await write();
+}
+
+function copyNotice(view,ok){
+  if(view.folder!==root||view.id!==localLibrary)return;
+  const message=view.folder.nativeReadOnly?'このPCに保存済み。書き込み可能なゲームフォルダーに接続すると同期します。':'このPCに保存済み。ゲームフォルダーへの保存は再試行します。';
+  if(reactionView?.key===view.key)
+    $('#reactionStatus').textContent=ok?'この端末とゲームフォルダーに保存しました。':message;
+  if(openedGame?.id!==view.game.id)return;
+  const notice=$('#playReactionNotice');
+  if(ok){
+    if(notice.dataset.pending===view.key){
+      notice.hidden=true;notice.replaceChildren();delete notice.dataset.pending;
+    }
+    return;
+  }
+  if(!notice.hidden)return;
+  notice.dataset.pending=view.key;
+  notice.hidden=false;
+  notice.textContent=message;
+  if(!view.folder.nativeReadOnly){
+    const button=document.createElement('button');
+    button.textContent='書き込みを許可して再試行';
+    button.onclick=async()=>{
+      if(view.folder!==root||localLibrary!==view.id)return;
+      try{if(await requestFolderPermission(root,'readwrite')==='granted')retryReactions(0);}catch{}
+    };
+    notice.append(button);
+  }
+}
+
+async function flushPendingReactions(){
+  const folder=root,id=localLibrary;
+  if(!folder||!reactionId.test(id))return;
+  const prefix=reactionPrefix(id);
+  const keys=[...reactionQueue].filter(key=>key.startsWith(prefix));
+  if(!keys.length)return;
+  const catalog=new Map(games.map(game=>[game.id,game]));
+  if(!keys.some(key=>{const g=catalog.get(key.slice(prefix.length));return g&&!g.identityConflict;}))return;
+  let versions;
+  try{
+    if(syncPaused||folder.nativeReadOnly||await folder.queryPermission({mode:'readwrite'})!=='granted')throw Error('permission');
+    versions=await saveReactionArchive(folder,id);
+  }catch{
+    for(const game of [openedGame,reactionView?.game]){
+      if(game&&keys.includes(prefix+game.id))copyNotice({id,folder,game,key:prefix+game.id},false);
+    }
+    if(folder===root&&localLibrary===id&&!folder.nativeReadOnly)retryReactions(15000);
+    return;
+  }
+  let retry=false;
+  for(const pending of keys){
+    if(root!==folder||localLibrary!==id||syncPaused)return;
+    const game=catalog.get(pending.slice(prefix.length));
+    if(!game||game.identityConflict||!reactionId.test(game.id))continue;
+    const key=reactionPrefix(id)+game.id,view={folder,id,key,game};
+    if(reactionWrites.has(key)){retry=true;continue;}
+    reactionWrites.add(key);
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw){reactionQueue.delete(key);continue;}
+      if(versions.get(game.id)!==JSON.parse(raw).rev)throw Error('changed');
+      await saveReactionCopy(view,raw);
+      copyNotice(view,true);
+    }catch{
+      retry=true;
+      copyNotice(view,false);
+    }finally{
+      reactionWrites.delete(key);
+      if(reactionView?.key===key)drawReactions(reactionView);
+    }
+  }
+  if(retry&&folder===root&&localLibrary===id&&!folder.nativeReadOnly)retryReactions(15000);
+}
+window.addEventListener('online',()=>retryReactions());
+
 function addReaction(view,type){
   if(view.game.identityConflict||view.id!==localLibrary||localStorage.getItem(view.key)!==view.raw)return false;
   const counts={...view.counts,[type]:view.counts[type]+1};
@@ -1460,6 +1653,8 @@ function addReaction(view,type){
   parseReaction(raw,view);
   localStorage.setItem(view.key,raw);
   view.raw=raw;view.counts=counts;
+  reactionQueue.add(view.key);
+  retryReactions();
   showReactionStrip(cardCache.get(view.game.path)?.node.querySelector('.react-open'),view.game,counts);
   return true;
 }
@@ -1467,6 +1662,7 @@ function addReaction(view,type){
 function showPlayReactions(game){
   const row=$('#playReactions'), notice=$('#playReactionNotice');
   const id=localLibrary, key=reactionPrefix(id)+game.id;
+  delete notice.dataset.pending;
   row.hidden=!!game.identityConflict||!reactionId.test(id)||!reactionId.test(game.id);
   notice.hidden=true;
   if(row.hidden)return;
@@ -1553,7 +1749,7 @@ function openReactions(game){
         if(!addReaction(view,type)){notice.textContent='別の画面で変更されました。開き直してください。';return;}
         if(view.totals)view.totals[type]++;
         drawReactions(view);
-        notice.textContent=label+' ＋1（この端末で'+view.counts[type]+'回）。共有には「共有にも保存」を押してください。';
+        notice.textContent=label+' ＋1（この端末で'+view.counts[type]+'回）。ゲームフォルダーにも自動保存します。';
       }catch{notice.textContent='端末に保存できませんでした。空き容量を確認してください。';}
     };
     return button;
@@ -1574,20 +1770,9 @@ $('#reactionSend').onclick=async()=>{
   notice.textContent='共有先に保存中…';
   try{
     if(await requestFolderPermission(view.folder,'readwrite')!=='granted')throw Error('permission');
-    const name=await reactionActor(view.id)+'.json';
-    const dir=await reactionDir(view,true);
-    try{
-      const prior=await readReactionFile(await dir.getFileHandle(name),view);
-      if(prior.rev>JSON.parse(raw).rev)throw Error('newer');
-      newerReaction(prior,JSON.parse(raw));
-    }catch(error){if(error.name!=='NotFoundError')throw error;}
-    if(view!==reactionView||view.folder!==root||localLibrary!==view.id||syncPaused||view.raw!==raw||localStorage.getItem(view.key)!==raw)throw Error('changed');
-    // Only publish counters to the shared folder. Timestamped logs travel by explicit export.
-    const {history,title,...summary}=JSON.parse(raw);
-    const shared=JSON.stringify(summary);
-    await library.writeFile(dir,name,shared);
-    const saved=await readReactionFile(await dir.getFileHandle(name),view);
-    if(JSON.stringify(saved)!==shared)throw Error('mismatch');
+    const versions=await saveReactionArchive(view.folder,view.id);
+    if(versions.get(view.game.id)!==JSON.parse(raw).rev)throw Error('changed');
+    await saveReactionCopy(view,raw);
     if(view===reactionView){
       notice.textContent=view.raw===raw?'この端末と共有先に保存しました。':'最新の変更はこの端末だけに保存されています。';
       void refreshReactions(view);
@@ -2412,6 +2597,7 @@ async function loadGame(game,task) {
       }
       if(root!==folder||playRevision!==requested||task.cancelled)return;
       localLibrary=id;
+      queueExistingReactions();
       await read((signal,onProgress)=>refresh({signal,onProgress}));
       if(playRevision!==requested||task.cancelled)return;
       game=games.find(item=>item.path===path);if(!game)throw new Error('ゲームが移動・削除されています。一覧を更新してください。');

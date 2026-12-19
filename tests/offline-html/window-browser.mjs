@@ -81,7 +81,26 @@ try{
   await popup.locator('.react-open').first().click();
   await expect(popup.locator('#reactionChoices button span')).toHaveText(['👍 いいね','✨ すごい','😆 たのしい','🎮 また遊びたい','📣 おうえん']);
   const support=popup.locator('#reactionChoices [data-key=support]');
+  // Offline votes survive until the game folder is writable. No export button required.
+  await popup.evaluate(()=>{FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'denied';});
   await support.click();
+  await expect(popup.locator('#reactionStatus')).toContainText('再試行');
+  await popup.evaluate(()=>{
+    FileSystemDirectoryHandle.prototype.queryPermission=async()=> 'granted';
+    window.dispatchEvent(new Event('online'));
+  });
+  const archive=()=>popup.evaluate(async()=>{
+    const actor=await reactionActor(localLibrary);
+    const file=await library.getFile(root,'リアクション記録/reactions-'+actor+'.json');
+    return JSON.parse(await file.text());
+  });
+  await expect.poll(()=>archive().then(p=>p.records[0].counts.support).catch(()=>0)).toBe(1);
+  const firstPacket=await archive();
+  assert.equal(firstPacket.records[0].history[0][1],'support');
+  assert.ok(firstPacket.records[0].history[0][0]>0 && firstPacket.deviceName);
+  await popup.evaluate(()=>queueExistingReactions());
+  await expect.poll(()=>popup.evaluate(()=>reactionQueue.size)).toBe(0);
+  assert.deepEqual(await archive(),firstPacket);
   await expect(support.locator('strong')).toHaveText('1');
   assert.deepEqual(await popup.evaluate(()=>reactionCounts({schema:2,counts:{like:2,wow:3,fun:4,cute:5,cool:6,again:7}})),
     {like:2,wow:3,fun:4,cute:5,cool:6,again:7,support:0});
@@ -112,6 +131,9 @@ try{
   await share.click();
   await expect(popup.locator('#reactionStatus')).toContainText('共有先に保存しました');
   await expect(like.locator('strong')).toHaveText('53');
+  const copy=await archive();
+  assert.equal(copy.records[0].history.length,54);
+  assert.equal(copy.records[0].counts.like,52);
   await popup.locator('#reactions summary').click();
   const exportFile=popup.waitForEvent('download',{timeout:5000});
   await popup.locator('#reactionExport').click();

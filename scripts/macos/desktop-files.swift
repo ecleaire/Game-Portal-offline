@@ -340,6 +340,7 @@ final class DesktopFiles {
     }
     func checkWrite(_ path: String, directory: Bool = false) throws {
         if !player { return }
+        if directory ? path == "リアクション記録" : path.range(of: #"\Aリアクション記録/reactions-[a-f0-9]{32}\.json\z"#, options: .regularExpression) != nil { return }
         let allowed = directory ? path == ".gameportal" || path == ".gameportal/shared-saves" || path == ".gameportal/reactions" || path.range(of: "^\\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}$", options: .regularExpression) != nil : path.range(of: "^\\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}/[a-f0-9]{32}\\.json$", options: .regularExpression) != nil
         guard allowed else { throw DesktopError("ゲームの追加・変更はクリエイター版で行ってください。", "NotAllowedError") }
     }

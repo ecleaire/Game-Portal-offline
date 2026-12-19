@@ -421,7 +421,7 @@ export async function scan(root, metadata, {signal,onProgress,includeDeleted=fal
     signal?.throwIfAborted();
     if (!depth) await read(()=>checkLibraryRoot(folder, false));
     else try { await read(()=>folder.getFileHandle('.gameportal-uploading')); return; } catch (error) { if (error.name !== 'NotFoundError') throw error; }
-    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (entry.name === '.gameportal-uploading') { if (!depth) throw incompleteLibrary(); return; } if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
+    const entries = []; for await (const entry of folder.values()) { signal?.throwIfAborted(); if (!depth&&entry.kind==='directory'&&entry.name==='リアクション記録')continue; if (entry.name === '.gameportal-uploading') { if (!depth) throw incompleteLibrary(); return; } if (++visited > 10000) throw new Error('ファイルが多すぎます。ゲーム専用のフォルダーを選択してください。'); if (!entry.name.startsWith('.') && entry.name !== '__MACOSX' && !isLauncherEntry(entry.name) && !(entry.kind === 'directory' && entry.name.startsWith('GAME-PORTAL-backup-'))) entries.push(entry);progress(); }
     if (entries.some(e => e.kind === 'file' && e.name === 'complete.json') &&
         entries.some(e => e.kind === 'directory' && e.name === 'library') &&
         await read(() => isBackupContainer(folder))) {

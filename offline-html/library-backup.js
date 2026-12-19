@@ -26,6 +26,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
       throw new Error('保存途中の作品があります。ライブラリ点検で確認してから再試行してください。');
     }
     const path = prefix + item.name;
+    if(state.distribution && path==='リアクション記録' && item.kind==='directory')continue;
     if (state.distribution && /(?:^|\/)\.gameportal\/(shared-saves|reactions|history|attachment-trash)$/i.test(path)) continue;
     // Production sources attached to a game are not player materials.
     if (state.distribution && item.kind === 'file' &&

@@ -20,7 +20,7 @@ const desktopHost=(()=>{
   const child=(path,name)=>{if(typeof name!=='string'||!name||name==='.'||name==='..'||/[\\/]/.test(name))throw new TypeError('ファイル名を確認してください。');return path?path+'/'+name:name;};
   function handle(root,path,name,kind){
     const key=root.token+'/'+path;if(handles.has(key)&&handles.get(key).kind===kind)return handles.get(key);
-    const h={name,kind,nativeDesktop:true,desktopToken:root.token,queryPermission:async()=> 'granted',requestPermission:async()=> 'granted',isSameEntry:async other=>other?.desktopToken===root.token&&other?.desktopPath===path};
+    const h={name,kind,nativeDesktop:true,deviceName:()=>rpc('reactionDeviceName'),desktopToken:root.token,queryPermission:async()=> 'granted',requestPermission:async()=> 'granted',isSameEntry:async other=>other?.desktopToken===root.token&&other?.desktopPath===path};
     Object.defineProperty(h,'desktopPath',{value:path});handles.set(key,h);
     if(kind==='directory')Object.assign(h,{
       containsBackupDestination: other => other?.nativeDesktop

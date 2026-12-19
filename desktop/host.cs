@@ -18,7 +18,7 @@ internal static class DesktopProgram {
     internal static readonly bool PlayerOnly="__EDITION__"=="player";
     internal static void CheckPlayerWrite(string path,bool directory=false){
         if(!PlayerOnly)return;
-        bool allowed=directory&&(path==".gameportal"||path==".gameportal/shared-saves"||path==".gameportal/reactions"||System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}\z"))||!directory&&System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}/[a-f0-9]{32}\.json\z");
+        bool allowed=directory&&path=="リアクション記録"||!directory&&System.Text.RegularExpressions.Regex.IsMatch(path,@"\Aリアクション記録/reactions-[a-f0-9]{32}\.json\z")||directory&&(path==".gameportal"||path==".gameportal/shared-saves"||path==".gameportal/reactions"||System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}\z"))||!directory&&System.Text.RegularExpressions.Regex.IsMatch(path,@"\A\.gameportal/(?:shared-saves|reactions)/[a-f0-9]{32}/[a-f0-9]{32}\.json\z");
         if(!allowed)throw new UnauthorizedAccessException("ゲームの追加・変更はクリエイター版で行ってください。");
     }
     internal const string AppUrl="https://gameportal.desktop.invalid/index.html";
@@ -148,6 +148,7 @@ internal sealed class DesktopForm : Form {
         }catch(Exception error){if(id>0&&!IsDisposed&&!view.IsDisposed&&view.CoreWebView2!=null)try{view.CoreWebView2.PostWebMessageAsJson(files.Serialize(new {id=id,ok=false,error=new {message=error.Message,name=DesktopFiles.ErrorName(error)}}));}catch{}}
     }
     object Operate(string op,Dictionary<string,object> data){
+        if(op=="reactionDeviceName")return Environment.MachineName;
         if(op=="restore")return files.Record(files.Restore());if(op=="forget"){files.Forget();return true;}
         if(op=="selectPath")return files.Record(files.Register(DesktopFiles.Text(data,"path")));
         if(op=="abortWrite"){var known=files.Known(DesktopFiles.Text(data,"root"));files.AbortWrite(known,DesktopFiles.Text(data,"writer"));return true;}

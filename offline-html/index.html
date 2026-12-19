@@ -31,7 +31,7 @@
     <div id="sharedSaveResults"></div>
     <details class="settings-detail" id="reactionTotals"><summary>リアクションの書き出し・複数PCの集計</summary>
       <p>① 各PCで記録を保存します。JSONには押した日時・作品・種類・端末識別IDが含まれます。集計担当者だけに渡してください。</p>
-      <label>このPCの名前（任意・32文字以内）<input id="reactionDeviceName" maxlength="32" placeholder="例　教室A-01" autocomplete="off"></label>
+      <p class="hint">ゲームフォルダーの「リアクション記録」に端末名・作品名・押した日時と種類・回数を自動保存します。共有先を読める人も確認できます。未設定時はWindows版でPC名、その他は端末IDを使います。</p><label>このPCの名前（任意・32文字以内）<input id="reactionDeviceName" maxlength="32" placeholder="例　教室A-01" autocomplete="off"></label>
       <p id="reactionDeviceStatus" class="hint" role="status">未入力の場合は識別IDを使用します。個人名は入れないでください。</p>
       <button id="exportReactionFile" type="button" class="secondary">このPCのリアクションを書き出す（JSON）</button>
       <p id="exportReactionStatus" role="status" class="hint"></p>

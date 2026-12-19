@@ -1252,12 +1252,14 @@ test('distribution keeps materials and identity but omits shared saves, history 
   const {backupLibrary} = await import('../offline-html/library-backup.js');
   const source = memoryFolder(), target = memoryFolder();
   const id = await ensureLibraryId(source.root);
+  await library.writeFile(source.root,'リアクション記録/reactions-example.json','private');
   for (const dir of ['shared-saves','history','reactions','attachment-trash','attachments']) {
     await library.writeFile(source.root,'.gameportal/' + dir + '/file.pdf','test');
   }
   const result = await backupLibrary(source.root,target.root,library,{distribution:true});
   const copy = target.folders.get(result.name).folders.get('library');
   assert.equal(await library.loadLibraryId(copy.root),id);
+  assert.equal(copy.folders.has('リアクション記録'),false);
   assert.deepEqual([...copy.folders.get('.gameportal').folders.keys()],['attachments']);
   assert.equal(await (await library.getFile(copy.root,'.gameportal/attachments/file.pdf')).text(),'test');
   await library.writeFile(source.root,'Game.html.gameportal.json',JSON.stringify({schema:1,id:'a'.repeat(32),title:'Game',tags:[],thumbnail:null,developmentEnvironment:'',deletedAt:'2026-12-16'}));
