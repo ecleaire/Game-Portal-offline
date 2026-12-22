@@ -725,13 +725,30 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
   }
   #player[open] #reactionPrompt + #playReactions:not([hidden]) { padding-block:2px 5px }
 }
+
+body[data-event-mode] :is(#chooseFolder,#setupFolder,#refresh,#reconnect,#homeReconnect,#openSharedSaves,#appWindow,#postButton,#folderDrop,#editPlaying,#updatePlaying){display:none!important}
+.profile-box{grid-column:1/-1;min-width:0;width:100%}
+.profile-box label{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.profile-box input,.profile-box select,.profile-box button{max-width:100%}
+.profile-box button{margin:5px 6px 5px 0}
+html[data-edition="player"] :is(#eventTools,#displayPanel .settings-option:has(#colorTheme),label:has(#cardSize),label:has(#roster),label:has(#eventDate),#reactionFiles,#reactionTable,#collectionStatus,#csvReport,#saveReactionReport){display:none!important}
+html[data-edition="player"] #reactionTotals :is(label:has(#reactionFiles),label:has(#reactionFiles)+p){display:none!important}
+#player .idle-tip{position:fixed;z-index:100;bottom:12%;left:50%;transform:translateX(-50%);font-size:18px;padding:14px 22px}
+#collectionStatus{max-height:15rem;overflow:auto}
+#roster{max-width:100%}
+
+button[data-screen-lock][aria-pressed=true]{background:#ffdf80;color:#141c28}
+body[data-screen-lock=home] header nav button:not([data-screen-lock]),
+body[data-screen-lock=home] main,
+body[data-screen-lock=play] :is(#exitToList,#closePlayer,#reloadPlaying,#retryPlaying){opacity:.55;pointer-events:none}
+.playerbar>[data-screen-lock]{flex:none;padding:5px 9px;font-size:.88rem}
 #player{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;border-radius:0}#exportSharedLauncher,#downloadFolderConfig,#downloadFolderConfig+p{display:none!important}.desktop-path{margin-top:8px}.desktop-path input{flex:1 1 240px;min-width:0;width:100%}</style><script id="themeBootstrap">try{document.documentElement.dataset.theme=localStorage.getItem("game-portal.offline-theme")==="light"?"light":"dark";}catch{document.documentElement.dataset.theme="dark";}</script></head><body>
-<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.112</span></a><nav aria-label="メインメニュー"><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12 12 14 M12 17h.01"/></svg>ヘルプ</button><button id="settingsButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>設定</button></nav></header>
+<header><a id="homeLink" class="brand" href="#main" aria-label="GAME PORTAL ホームへ戻る"><strong><img class="portal-icon" width="32" height="32" src="data:image/png;base64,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" alt="">GAME<span>PORTAL</span></strong><span id="appVersion" class="app-version" aria-label="バージョン">v0.27.114</span></a><nav aria-label="メインメニュー"><button type="button" class="secondary" id="appFull" aria-pressed="false">アプリ全画面</button><button type="button" class="secondary" data-keep-enabled data-screen-lock aria-pressed="false">ロック</button><button id="appWindow" type="button" class="secondary" title="一覧を別のウィンドウで開く" hidden>専用ウィンドウ ↗</button><button id="helpButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 5 2.2Q12 12 12 14 M12 17h.01"/></svg>ヘルプ</button><button id="settingsButton" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>設定</button></nav></header>
 <a class="skip-link" href="#libraryTitle">ゲーム一覧へ移動</a><main><div class="toolbar"><div><span id="editingIndicator" hidden class="editing-indicator" role="status">追加・編集 オフ</span><h1 id="libraryTitle" tabindex="-1">ゲーム一覧 <small id="count" aria-label="表示件数">0</small></h1></div><div class="buttons"><button id="refresh" class="secondary"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a8 8 0 1 0-2 8 M20 4v6h-6"/></svg>一覧を更新</button><button id="orderGames" class="secondary" hidden><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4"/></svg>ゲームの順番を変更</button><button id="postButton" hidden disabled>＋ ゲームを追加</button></div></div>
 <p id="postReason" hidden class="control-reason" role="status"></p><div id="libraryInfo" class="library-info" hidden><div><span class="info-label">フォルダー</span><p id="folderName" class="muted">未選択</p></div><span id="modeLabel" class="mode-label">あそぶ</span></div>
 <p id="compatibilityNotice" class="notice" role="alert" hidden></p><p id="syncStatus" hidden class="hint" role="status" aria-live="polite"></p><p id="storageNotice" class="notice" hidden>はじめに「設定」で追加・編集をオンにしてください。</p><div id="saveVerificationNotice" class="notice" hidden><span id="saveVerificationNoticeText"></span><button id="openSaveVerification" class="secondary">保存結果を確認</button></div><div id="sharedSaveNotice" class="notice" hidden><span>セーブの共有に確認が必要です。</span> <button id="openSharedSaves" class="secondary">確認する</button></div><div id="reconnectNotice" class="notice" hidden><button id="homeReconnect">保存先に再接続する</button></div><p id="status" tabindex="-1" role="status" aria-live="polite"></p><button id="abortAutomaticBackup" type="button" class="secondary" data-keep-enabled hidden>自動バックアップを中止</button><details id="operationErrorDetail" class="settings-detail" hidden><summary>エラーの詳細</summary><p id="operationErrorText" class="hint game-text"></p></details><button id="cancelConnection" class="secondary" hidden>接続待ちを中止</button>
 <section id="filters" class="filters" hidden aria-label="ゲームを探す"><div class="search-row"><label class="search-field"><span class="sr">ゲームを検索</span><span class="search-icon" aria-hidden="true"><svg class="ui-symbol" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg></span><input id="search" aria-keyshortcuts="/" type="search" aria-describedby="searchSummary" placeholder="ゲーム名・タグで検索"><kbd class="search-key" aria-hidden="true">/</kbd></label><button id="clearFilters" class="secondary" hidden>絞り込みを解除</button></div><details id="filterDetails" class="filter-details"><summary>絞り込み・並べ替え <span id="filterCount" class="hint"></span></summary><div class="search-options"><label>検索対象<select id="searchScope"><option value="all">すべて</option><option value="title">ゲーム名</option><option value="tags">タグ</option><option value="environment">開発環境</option><option value="description">概要・操作方法</option></select></label><label>作品形式<select id="kindFilter"><option value="">すべて</option><option value="html">HTML・書き出しフォルダー</option><option value="zip">WebゲームZIP</option><option value="exe">Windows EXE</option><option value="pyxapp">Pyxel PYXAPP</option></select></label><label>作成ツール<select id="environmentFilter"><option value="">すべての開発環境</option></select></label><label>タグの条件<select id="tagMatch"><option value="all">すべてのタグ</option><option value="any">どれかのタグ</option></select></label><label>並べ替え<select id="sortGames"><option value="manual" hidden>保存した順番</option><option value="name-asc">名前：あいうえお順</option><option value="name-desc">名前：逆順</option><option value="updated">設定の更新が新しい順</option><option value="added">追加が新しい順</option><option value="pinned">固定した作品を先に</option><option value="played" hidden>最近遊んだ順</option></select></label></div><p id="searchSummary" class="hint" role="status">0件中 0件を表示</p><p class="hint search-help">空白で区切ったキーワードはすべて一致。形式・開発環境・タグは組み合わせて絞り込めます。</p><div id="tagFilterArea" hidden><p class="filter-label">タグで絞り込み </p><div class="tag-tools"><label><span class="sr">タグを検索</span><input id="tagSearch" type="search" placeholder="タグを検索"></label><label><span class="sr">タグの分類</span><select id="tagCategory"><option value="">すべての分類</option></select></label><span id="tagFilterSummary" class="hint" role="status"></span></div><div id="tagFilters" class="tags" aria-label="タグで絞り込み"></div><button id="tagMore" type="button" class="secondary" hidden>タグをさらに表示</button></div></details><div id="activeFilters" class="active-filters" aria-label="選択中の検索条件" hidden></div></section>
-<div id="libraryViewTools" class="library-view-tools" hidden><label>表示する作品<select id="libraryView"><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="recent">最近遊んだゲーム</option></select></label><label>表示サイズ<select id="cardSize"><option value="normal">標準</option><option value="compact">小さく</option><option value="large">大きく</option></select></label><div class="buttons"><button id="randomGame" title="表示中の作品からランダムに選ぶ" type="button" class="secondary" hidden>ランダムで遊ぶ</button></div></div><div id="viewPreferenceNotice" class="notice" role="status" hidden><span id="viewPreferenceMessage"></span> <button id="retryGameViews" class="secondary">表示設定を再読込</button></div><div id="games" class="grid"></div><div class="load-more"><button id="loadMore" class="secondary" hidden>さらに表示</button></div><div id="emptyState" class="empty-state"><h2 id="emptyTitle">フォルダーを選んで遊ぶ</h2><p id="folderSuggestion" class="hint" hidden></p><p id="empty" class="empty" hidden>ゲームを保存したフォルダーを選んでください。</p><div class="buttons empty-actions"><button id="setupFolder" hidden title="フォルダーをここにドラッグしても接続できます">ゲームのフォルダーを選ぶ</button><button id="emptyHelp" type="button" class="secondary" hidden>はじめての使い方</button><button id="emptyEdit" type="button" hidden>編集モードの設定を開く</button><button id="emptyPost" type="button" hidden>最初のゲームを追加</button><button id="emptyOtherFolder" type="button" class="secondary" hidden>別のフォルダーを選ぶ</button><button id="emptyReset" class="secondary" hidden>検索条件を解除</button></div></div></main>
+<div id="libraryViewTools" class="library-view-tools" hidden><label>表示する作品<select id="libraryView"><option value="all">すべて</option><option value="favorites">お気に入り</option><option value="unplayed">まだ遊んでいない</option><option value="recent">最近遊んだゲーム</option></select></label><label>表示サイズ<select id="cardSize"><option value="normal">標準</option><option value="compact">小さく</option><option value="large">大きく</option></select></label><div class="buttons"><button id="randomGame" title="表示中の作品からランダムに選ぶ" type="button" class="secondary" hidden>ランダムで遊ぶ</button></div></div><div id="viewPreferenceNotice" class="notice" role="status" hidden><span id="viewPreferenceMessage"></span> <button id="retryGameViews" class="secondary">表示設定を再読込</button></div><div id="games" class="grid"></div><div class="load-more"><button id="loadMore" class="secondary" hidden>さらに表示</button></div><div id="emptyState" class="empty-state"><h2 id="emptyTitle">フォルダーを選んで遊ぶ</h2><p id="folderSuggestion" class="hint" hidden></p><p id="empty" class="empty" hidden>ゲームを保存したフォルダーを選んでください。</p><div class="buttons empty-actions"><button id="setupFolder" hidden title="フォルダーをここにドラッグしても接続できます">ゲームのフォルダーを選ぶ</button><button id="emptyHelp" type="button" class="secondary" hidden>はじめての使い方</button><button id="emptyEdit" type="button" hidden>編集モードの設定を開く</button><button id="emptyPost" type="button" hidden>最初のゲームを追加</button><button id="emptyOtherFolder" type="button" class="secondary" hidden>別のフォルダーを選ぶ</button><button id="emptyReset" class="secondary" hidden>検索条件を解除</button></div></div></main>
 <dialog id="help" class="wide-dialog" aria-labelledby="helpTitle">
   <div class="help-heading"><div><h2 id="helpTitle" tabindex="-1">ヘルプ</h2><p>目次から、知りたい操作を選んでください。</p></div><button class="secondary" data-close>閉じる</button></div>
   <div class="help-layout">
@@ -1656,7 +1673,22 @@ PDF.js
   </section>
   <section id="displayPanel" class="settings-card settings-preferences" aria-label="基本設定">
     <div class="settings-option"><label for="colorTheme">表示モード</label><select id="colorTheme"><option value="dark">ダーク</option><option value="light">ライト</option></select></div>
-    <div class="settings-option settings-editing"><div><label class="check"><input id="enableEditing" type="checkbox" aria-describedby="editingHelp" aria-label="編集モード">編集モード<span id="editingState" class="editing-state" aria-hidden="true">オフ</span></label><p id="editingHelp">クリエイター版では最初からオンです。閲覧だけにするときはオフにできます。</p></div></div>
+    <div class="profile-box">
+<details id="profileEditor" class="settings-detail"><summary>プレイ用に設定を配る</summary>
+<p>ゲーム・資料・セーブ・リアクション・端末名は変更しません。</p>
+<label>表示モード<select id="profileTheme"><option value="dark">ダーク</option><option value="light">ライト</option></select></label>
+<label>一覧の表示サイズ<select id="profileSize"><option value="compact">小さく</option><option value="normal">標準</option><option value="large">大きく</option></select></label>
+<label>開始時の音量<input type="range" id="profileVolume" min="0" max="100" step="5"></label>
+<label><input type="checkbox" id="profileEvent">イベントモードで開始</label>
+<div id="profileTools"></div>
+<button id="publishProfile" type="button">ゲームフォルダーに設定を保存</button>
+<button id="exportProfile" type="button" class="secondary">設定だけ書き出す（JSON）</button>
+</details>
+<div id="profileReader"><strong>プレイ用の設定</strong>
+<p>接続時はゲームフォルダーの設定が優先されます。</p>
+<label>設定を取り込む<input type="file" id="importProfile"></label></div>
+<p id="profileStatus" class="hint" role="status"></p></div>
+<div class="settings-option settings-editing"><div><label class="check"><input id="enableEditing" type="checkbox" aria-describedby="editingHelp" aria-label="編集モード">編集モード<span id="editingState" class="editing-state" aria-hidden="true">オフ</span></label><p id="editingHelp">クリエイター版では最初からオンです。閲覧だけにするときはオフにできます。</p></div></div>
   </section>
   <section id="sharedSavePanel" class="settings-card" aria-labelledby="sharedSaveTitle">
     <h3 id="sharedSaveTitle">セーブの共有</h3>
@@ -1664,16 +1696,24 @@ PDF.js
     <button id="syncSaves" class="secondary">今すぐセーブを同期</button>
     <p id="sharedSaveStatus" class="hint" role="status">同じ共有フォルダーを使うPCで続きから遊べます。</p>
     <div id="sharedSaveResults"></div>
-    <details class="settings-detail" id="reactionTotals"><summary>リアクションの書き出し・複数PCの集計</summary>
-      <p>① 各PCで記録を保存します。JSONには押した日時・作品・種類・端末識別IDが含まれます。集計担当者だけに渡してください。</p>
+    <details class="settings-detail" id="eventTools"><summary>イベント・自動で一覧に戻る</summary>
+<p class="hint">この端末の操作ミス防止用です。設定から解除できます。自動で戻る機能はアプリ内で動くゲームが対象です。</p>
+<label>無操作で戻る<select id="idleMinutes"><option value="0">自動で戻らない</option><option value="3">3分</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option></select></label>
+<label><input type="checkbox" id="warmGames">よく遊ぶ作品の先頭を待機中に読み込む</label>
+</details>
+<details class="settings-detail" id="reactionTotals"><summary>リアクションの書き出し・複数PCの集計</summary>
+      <p>① 各PCで記録を保存します。JSONには押した日時・作品・種類・端末識別IDと全期間の作品別起動回数・秒数が含まれます。集計担当者だけに渡してください。</p>
       <p class="hint">ゲームフォルダーの「リアクション記録」に端末名・作品名・押した日時と種類・回数を自動保存します。共有先を読める人も確認できます。未設定時はWindows版でPC名、その他は端末IDを使います。</p><label>このPCの名前（任意・32文字以内）<input id="reactionDeviceName" maxlength="32" placeholder="例　教室A-01" autocomplete="off"></label>
       <p id="reactionDeviceStatus" class="hint" role="status">未入力の場合は識別IDを使用します。個人名は入れないでください。</p>
-      <button id="exportReactionFile" type="button" class="secondary">このPCのリアクションを書き出す（JSON）</button>
+      <p id="copyHealth" role="status"></p><button type="button" id="retryCopies" class="secondary">再保存・確認</button>
+<label>回収予定の端末名（1行に1台・変更後はJSONを再選択）<textarea id="roster" rows="3" placeholder="PC01&#10;PC02"></textarea></label>
+<label>開催日（日本時間・空欄は全期間）<input id="eventDate" type="date"></label>
+<button id="exportReactionFile" type="button" class="secondary">このPCのリアクションを書き出す（JSON）</button>
       <p id="exportReactionStatus" role="status" class="hint"></p>
       <label>② 集計するPCで全員分のJSONをまとめて選択<input id="reactionFiles" type="file" multiple></label>
       <p class="hint">選んだファイルだけを集計します。このPCの分も含める場合は一緒に選んでください。同じ端末の同じ作品は最新の記録を使います。端末の回数は変更しません。</p>
       <strong id="reactionReportStatus" role="status"></strong>
-      <div id="reactionTable"></div>
+      <div id="collectionStatus" class="hint"></div><button id="csvReport" type="button" hidden>ランキング・時間別集計をCSVで保存</button><div id="reactionTable"></div>
       <button type="button" hidden id="saveReactionReport">集計結果を保存（JSON）</button>
     </details>
     <details class="settings-detail" id="reactionTransfer"><summary>リアクションの引き継ぎ</summary>
@@ -1684,7 +1724,10 @@ PDF.js
     </details>
   </section>
   <section id="libraryPanel" class="settings-tools settings-card" aria-labelledby="libraryPanelTitle"><h3 id="libraryPanelTitle">作品の管理と共有</h3><div class="buttons settings-folder-actions" id="libraryMaintenanceActions"><button id="gameTrashButton" class="secondary" type="button">削除した作品を見る</button><button id="distributeLibrary" type="button">配布用フォルダーを作る</button><button id="libraryBackupButton" class="secondary" type="button">バックアップ</button></div>
-    <button id="inspectButton" class="secondary">ゲームを点検</button>
+    <details class="settings-detail" id="bulkPanel"><summary>作品・資料の一括登録</summary>
+<p>単体HTML・ZIPを複数選択できます。資料は「作品名__資料名.pdf」の形式で一緒に選択してください。PNG・JPEGにも対応します。</p>
+<input type="file" multiple id="batchInput"><button id="batchPost" type="button">まとめて登録</button><p id="batchResult" role="status"></p></details>
+<button id="inspectButton" class="secondary">ゲームを点検</button>
     <details id="informationTools" class="settings-detail"><summary>ゲーム情報の保存・読み込み</summary><p class="hint">名前・タグ・サムネイル・概要・操作方法をJSONファイルに保存します。ゲーム本体・セーブは含みません。</p><div class="buttons"><button id="openInformationExport" class="secondary">情報をファイルに保存</button><button id="openInformationImport" class="secondary">ファイルから読み込む</button><input id="informationFile" type="file" accept=".json,application/json" hidden></div><p id="informationReason" class="hint"></p></details><details id="sharingDetails" class="settings-detail"><summary>共有・バージョン</summary><label>保存先のパス（ほかのPCへの案内・任意）<input id="sharedFolderPath" placeholder="例：\\NAS\Games"></label><p class="hint">別PCでは初回だけフォルダーを選びます。ゲーム・セーブ・アクセス許可はHTMLに含めません。</p><button id="downloadFolderConfig" class="secondary">起動補助の設定ファイルを保存</button><p class="hint">入力したパスをGAME-PORTAL-FOLDER.txtとして保存します。HTML・起動補助と同じ場所に置いてください。</p><button id="exportSharedLauncher" class="secondary" disabled>共有用HTMLを保存</button><p id="sharedConnectionHint" class="hint"></p><div class="settings-version"><p id="compatibilityStatus" class="hint">HTMLの互換性は、保管フォルダーを接続すると確認します。</p><p class="hint">共有する全PCで v0.14.0 以降の対応HTMLを使ってください。v0.13.1以前は互換性チェック非対応のため、自動では停止できません。</p></div></details>
     </section>
   <section id="diagnosisPanel" class="settings-card" aria-labelledby="diagnosisTitle"><h3 id="diagnosisTitle">トラブル時の診断</h3>
@@ -1708,7 +1751,7 @@ PDF.js
 <h2 id="distributionTitle">資料付きでまとめて配布</h2>
 <p>ゲーム保管フォルダー全体をコピーします。画像・PDF・設定も一緒に移せます。</p>
 <p class="hint">削除した資料の復元用コピー、添付した制作ファイル（ZIP・SB3）、共有セーブ、リアクション、設定履歴は除きます。保管先に直接置いたファイルは含まれるため、配布前に確認してください。</p>
-<button type="button" id="makeDistribution">保管先の外に保存先を選んで作成</button>
+<button type="button" id="deltaBase" class="secondary">前回のlibraryを選んで差分だけ作成</button><p id="deltaLabel" class="hint"></p><button type="button" id="makeDistribution">保管先の外に保存先を選んで作成</button>
 <button type="button" id="cancelDistribution" data-keep-enabled hidden>中止</button>
 <p id="distributionResult" role="status" style="overflow-wrap:anywhere"></p>
 <ol id="distributionSteps" hidden><li>作成先の <strong>library</strong> フォルダーを丸ごと各PCにコピーします。隠しフォルダーも必要です。</li><li>各PCのプレイ用を開き、保管先にコピーした <strong>library</strong> を選びます。</li></ol>
@@ -1758,7 +1801,7 @@ PDF.js
 <dialog id="gameOrder" aria-labelledby="orderTitle"><h2 id="orderTitle">ゲームの順番を変更</h2>
 <p>行をドラッグするか、矢印で移動してください。保存すると、このフォルダーを使う全PCの基本の順番になります。新しい作品は末尾に追加されます。</p>
 <ol id="orderList"></ol><div class="buttons"><button id="orderCancel" class="secondary">キャンセル</button><button id="orderSave">順番を保存</button></div></dialog>
-<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><strong id="playerTitle"></strong><div class="buttons"><button type="button" id="guideToggle" class="secondary" aria-controls="playGuide" aria-expanded="false" hidden>資料を開く</button><button id="fullscreen" title="全画面切り替え（Alt＋Enter）" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M2 2h8L7 5l4 4-2 2-4-4-3 3zM22 2v8l-3-3-4 4-2-2 4-4-3-3zM2 22v-8l3 3 4-4 2 2-4 4 3 3zM22 22h-8l3-3-4-4 2-2 4 4 3-3z"/></svg>全画面</button><button id="reloadPlaying" type="button" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.5a1 1 0 0 1 1.5-.87l15 8.5a1 1 0 0 1 0 1.74l-15 8.5A1 1 0 0 1 5 20.5z"/></svg>ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Alt＋L（MacはOption＋L）／ Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Alt+L Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品管理</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><div id="reactionPrompt">ボタンを<ruby>押<rt>お</rt></ruby>して、つくった<ruby>人<rt>ひと</rt></ruby>を<ruby>応援<rt>おうえん</rt></ruby>しよう！</div><div id="playReactions" role="group" aria-label="リアクション（この端末の回数）"></div><p id="playReactionNotice" role="status" hidden></p><div id="playLayout"><div id="gameViewport"><p id="loadStage" class="notice" role="status" hidden><span class="wait-copy"><strong aria-label="読み込み中"><ruby>読<rt>よ</rt></ruby>み<ruby>込<rt>こ</rt></ruby>み<ruby>中<rt>ちゅう</rt></ruby></strong><span aria-label="少し待ってね"><ruby>少<rt>すこ</rt></ruby>し<ruby>待<rt>ま</rt></ruby>ってね</span></span><span id="loadDetail"></span></p><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe></div><aside id="playGuide" aria-label="ゲーム資料" hidden><header><strong>資料</strong><button type="button" class="secondary" id="guideFullscreen">全画面表示</button></header><select id="guideSelect" aria-label="表示する資料"></select><p id="guideMessage" role="status" hidden></p><button id="guideRetry" type="button" class="secondary" hidden>資料を再読み込み</button><div id="guideViewer"><img id="guideImage" hidden alt=""><iframe id="guidePdf" title="ゲーム資料 PDF" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe></div></aside></div><div class="exit-tip"><span>ゲームを<ruby>終<rt>お</rt></ruby>わるときは</span><span><kbd>ESCキー</kbd> → <button id="exitToList" type="button" aria-label="一覧に戻る">← ゲーム<ruby>一覧<rt>いちらん</rt></ruby></button> を<ruby>押<rt>お</rt></ruby>してね</span></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">資料・ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このアプリに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
+<dialog id="player" aria-labelledby="playerTitle"><div class="playerbar"><button type="button" class="secondary" data-keep-enabled data-screen-lock aria-pressed="false">ロック</button><strong id="playerTitle"></strong><div class="buttons"><button type="button" id="guideToggle" class="secondary" aria-controls="playGuide" aria-expanded="false" hidden>資料を開く</button><button id="fullscreen" title="全画面切り替え（Alt＋Enter）" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M2 2h8L7 5l4 4-2 2-4-4-3 3zM22 2v8l-3-3-4 4-2-2 4-4-3-3zM2 22v-8l3 3 4-4 2 2-4 4 3 3zM22 22h-8l3-3-4-4 2-2 4 4 3-3z"/></svg>全画面</button><button id="reloadPlaying" type="button" class="secondary"><svg class="play-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3.5a1 1 0 0 1 1.5-.87l15 8.5a1 1 0 0 1 0 1.74l-15 8.5A1 1 0 0 1 5 20.5z"/></svg>ゲームを再起動</button><button id="nativeLaunch" type="button" class="secondary" hidden>ゲームを起動</button><button id="closePlayer" title="Alt＋L（MacはOption＋L）／ Ctrl＋Shift＋L（Macは⌘＋Shift＋L）" aria-keyshortcuts="Alt+L Control+Shift+L Meta+Shift+L" class="secondary">← ゲーム一覧</button><button id="focusPlay" class="secondary" type="button" aria-pressed="false" hidden>画面を広げる</button></div></div><p id="temporaryPlayNotice" role="status" hidden>試遊中。このプレイの進行は保存されません。</p><div class="player-secondary-actions" aria-label="補助操作"><span class="hint">作品管理</span><div class="buttons"><button type="button" class="secondary" data-verify-settings hidden>保存結果を確認</button><button id="sharePlaying" class="secondary" type="button" hidden>教室用フォルダーに共有</button><button id="editPlaying" hidden class="secondary" aria-describedby="editPlayingReason">編集</button><button id="updatePlaying" hidden class="secondary" aria-describedby="updatePlayingReason">本体を更新</button><button id="captureButton" hidden class="secondary">プレイ画面を撮影</button><button id="deletePlaying" class="secondary" type="button" hidden>作品を削除</button></div></div><p id="updatePlayingReason" class="control-reason" hidden></p><p id="captureReason" class="control-reason"></p><p id="nativeReason" class="hint" hidden></p><div id="playSaveStatus" class="save-state" role="status" hidden><span id="playSaveText"></span> <button id="retryLocalSave" class="secondary" hidden>保存を再試行</button> <button id="forceClosePlayer" type="button" class="secondary" hidden>未保存の進行を破棄して終了</button></div><p id="playerStatus" role="status">読み込んでいます…</p><button id="retryPlaying" class="secondary" hidden>起動を再試行</button><div id="reactionPrompt">ボタンを<ruby>押<rt>お</rt></ruby>して、つくった<ruby>人<rt>ひと</rt></ruby>を<ruby>応援<rt>おうえん</rt></ruby>しよう！</div><div id="playReactions" role="group" aria-label="リアクション（この端末の回数）"></div><p id="playReactionNotice" role="status" hidden></p><div id="playLayout"><div id="gameViewport"><p id="loadStage" class="notice" role="status" hidden><span class="wait-copy"><strong aria-label="読み込み中"><ruby>読<rt>よ</rt></ruby>み<ruby>込<rt>こ</rt></ruby>み<ruby>中<rt>ちゅう</rt></ruby></strong><span aria-label="少し待ってね"><ruby>少<rt>すこ</rt></ruby>し<ruby>待<rt>ま</rt></ruby>ってね</span></span><span id="loadDetail"></span></p><iframe id="frame" title="ゲーム画面" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay" referrerpolicy="no-referrer"></iframe></div><aside id="playGuide" aria-label="ゲーム資料" hidden><header><strong>資料</strong><button type="button" class="secondary" id="guideFullscreen">全画面表示</button></header><select id="guideSelect" aria-label="表示する資料"></select><p id="guideMessage" role="status" hidden></p><button id="guideRetry" type="button" class="secondary" hidden>資料を再読み込み</button><div id="guideViewer"><img id="guideImage" hidden alt=""><iframe id="guidePdf" title="ゲーム資料 PDF" sandbox="allow-scripts" referrerpolicy="no-referrer" hidden></iframe></div></aside></div><div class="exit-tip"><span>ゲームを<ruby>終<rt>お</rt></ruby>わるときは</span><span><kbd>ESCキー</kbd> → <button id="exitToList" type="button" aria-label="一覧に戻る">← ゲーム<ruby>一覧<rt>いちらん</rt></ruby></button> を<ruby>押<rt>お</rt></ruby>してね</span></div><div id="restartOptions" class="restart-options" hidden><p id="restartSaveHint">再起動すると、保存済みの進行を引き継ぎます。</p><button id="restartWithoutSave" type="button" class="secondary">セーブなしで最初から</button></div><section class="player-game-info"><div class="player-meta-heading"><div><p id="playerEnvironment" class="muted"></p><p id="playerCredits" class="muted" hidden></p><p id="playerUsage"  class="muted" hidden></p><div id="playerTags" role="group" aria-label="ゲームのタグ。多いときはスクロールできます" tabindex="0" class="tags"></div></div><p id="editPlayingReason" class="control-reason"></p></div><div class="buttons"><button type="button" class="secondary" id="playAttachments">資料・ファイル</button></div><div class="game-meta"><section class="meta-card"><h2>このゲームについて</h2><p id="playerDescription" class="game-text"></p></section><section class="meta-card"><h2>操作方法</h2><p id="playerInstructions" class="game-text"></p></section></div></section><details id="playerMoreTools" class="player-more-tools"><summary>その他</summary><div class="buttons settings-folder-actions"><label>ゲーム音量 <input type="range" id="gameVolume" min="0" max="100" step="5" value="100"></label><button id="muteGame" type="button" class="secondary" aria-pressed="false">消音</button></div><div class="buttons settings-folder-actions"><button type="button" id="pinGame" class="secondary" aria-pressed="false">一覧の先頭に固定</button><button type="button" id="setFavoriteFolder" class="secondary">お気に入りフォルダー</button></div><div id="saveTools" class="buttons save-tools"><button id="exportSave" class="secondary">セーブ書き出し</button><button id="importSaveButton" class="secondary">セーブ読み込み</button><input id="importSave" type="file" accept=".json,application/json" hidden><span class="hint">このアプリに保存</span></div><div class="buttons"><button id="playerHelpButton" class="secondary">ヘルプ</button><button id="saveBackupsButton" class="secondary">セーブ履歴</button></div></details></dialog>
 
 <dialog id="saveBackups" class="wide-dialog" aria-labelledby="saveBackupsTitle"><h2 id="saveBackupsTitle">このPCのセーブ履歴</h2><p id="saveBackupTarget" class="notice"></p><p data-dialog-status class="hint" role="status"></p><p class="hint">本体の更新・旧版復元前のセーブを自動退避します。作品ごとに直近10件をこのアプリ内へ保持します。セーブを戻す時は、現在のセーブも退避してから置き換えます。本体の版は変更しません。</p><p class="hint">対象はランチャーが保存するlocalStorage相当のセーブです。Pyxel独自ファイルやゲーム固有のIndexedDBは対象外です。ブラウザーの保存データを削除すると履歴も失われます。必要な退避はJSONで書き出してください。</p><p id="saveBackupSummary" class="hint" role="status"></p><div id="saveBackupRows" class="maintenance-list"></div><button class="secondary" data-close>閉じる</button></dialog><dialog id="saveVerification" class="wide-dialog" aria-labelledby="saveVerificationTitle"><h2 id="saveVerificationTitle">保存結果を確認</h2><p class="hint">接続を復旧し、保存した保管フォルダーを指定してください。履歴と現在の設定を読み比べます。確認操作では再保存・自動上書きを行いません。未反映の場合だけ、履歴から明示的に再試行できます。</p><p data-dialog-status role="status" class="hint"></p><div id="saveVerificationResults" class="maintenance-list"></div><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="verifySettingsSaves">保存結果を確認</button></div></dialog><dialog id="inspection" class="wide-dialog" aria-labelledby="inspectionTitle"><h2 id="inspectionTitle">ライブラリ点検</h2><p class="hint">ファイルと設定を読み取って確認します。ゲームを起動したり、ファイルを変更・削除したりしません。</p><p data-dialog-status role="status" class="hint"></p><div class="buttons"><button id="inspectionFolder">フォルダーを選んで点検</button><button id="inspectionAgain" class="secondary" disabled>もう一度点検</button><button id="measureUsage" class="secondary" disabled>使用容量を確認</button><button id="cancelUsage" class="secondary" hidden>容量確認を中止</button></div><details id="usagePanel" class="form-section" hidden><summary>ゲームフォルダー別の使用容量</summary><p id="usageSummary" class="notice" role="status"></p><p class="hint">ファイルサイズの合計です。ディスクの空き容量・実際の占有領域とは異なります。ZIPは圧縮されたファイルのサイズで数えます。直接配置したゲームはフォルダー単位、ルート直下のファイルはまとめて集計します。本体の復元・更新確認に使う保存版も含みます。</p><div class="search-options"><label>表示するフォルダー<select id="usageFilter"><option value="all">すべて</option><option value="versions">保存版がある作品</option><option value="attention">未確認・一部確認の作品</option></select></label><label>並べ替え<select id="usageSort"><option value="size">容量が大きい順</option><option value="name">名前順</option></select></label></div><p id="usageResultsCount" class="hint"></p><div id="usageWarnings" class="notice" hidden></div><div id="usageRows" class="maintenance-list"></div><div class="buttons"><button id="usageMore" class="secondary" hidden>さらに表示</button><button id="exportUsage" class="secondary">結果をJSONに書き出す</button></div></details><p id="inspectionSummary" role="status" class="hint">保管フォルダーを選んでください。</p><label class="inspection-filter">表示する項目<select id="inspectionFilter"><option value="all">すべて</option><option value="missing">ファイル不足</option><option value="config">壊れた設定・初期設定</option><option value="duplicate">重複ID</option><option value="upload">投稿途中</option><option value="package">作品形式・破損</option><option value="unreadable">読み取りエラー</option><option value="limit">点検上限</option></select></label><div id="inspectionResults" class="maintenance-list"></div><button class="secondary close" data-close>閉じる</button></dialog>
 <dialog id="information" class="wide-dialog" aria-labelledby="informationTitle"><h2 id="informationTitle">ゲーム情報を保存</h2><p data-dialog-status class="hint" role="status"></p><p id="informationSummary" class="notice" role="status"></p><p id="informationHelp" class="hint"></p><div class="buttons"><button id="informationSelectAll" class="secondary">すべて選ぶ</button><button id="informationSelectNone" class="secondary">選択を解除</button></div><div id="informationRows" class="maintenance-list information-rows"></div><button id="informationMore" class="secondary" hidden>さらに表示</button><div class="buttons dialog-actions"><button class="secondary" data-close>閉じる</button><button id="cancelInformation" class="secondary" hidden>処理を中止</button><button id="confirmInformationExport">選んだ情報を保存</button><button id="confirmInformationImport" hidden>選んだ情報を読み込む</button></div></dialog><dialog id="history" class="wide-dialog" aria-labelledby="historyTitle"><h2 id="historyTitle">設定履歴から復元</h2><p data-dialog-status role="status" class="hint"></p><p class="hint">各保存の直前にあった名前・タグ・画像・開発環境・概要・操作方法を確認して復元できます。履歴は保存試行の記録です。ゲーム本体とセーブは変更しません。</p><p id="historySummary" class="hint"></p><div class="history-layout"><div id="historyEntries" class="maintenance-list"></div><div id="historyPreview" class="history-preview"></div></div><div class="buttons dialog-actions"><button class="secondary" data-close>キャンセル</button><button id="restoreHistory" disabled>この設定に戻す</button></div></dialog>
@@ -2306,7 +2349,7 @@ function creatorScope(path){
 
 return {connectionInfo,portableLauncher,legacyScope,creatorScope};})();
 const compatibilityTools=(()=>{// Raise the floor only when a library format requires new reader/writer behavior.
-const LAUNCHER_VERSION = '0.27.112';
+const LAUNCHER_VERSION = '0.27.114';
 const MINIMUM_VERSION = '0.14.0';
 const BASE_FEATURES = ['per-game-settings-v1', 'content-selector-v1'];
 const TAG_FEATURES = [...BASE_FEATURES, 'extended-tags-v1'];
@@ -3302,7 +3345,7 @@ function localResources(html, entry) {
   return [...paths];
 }
 
-async function inspectLibrary(root, library, preview) {
+async function inspectLibrary(root, library, preview, onScanned) {
   const issues = [], files = new Map(), ids = new Map(), settingIds = new Set(); let visited = 0, complete = true;
   const add = (kind, path, message, remedy) => { if(issues.length < 1000) issues.push({ kind, path, message, remedy }); else complete=false; };
   async function walk(dir, prefix = '', depth = 0) {
@@ -3350,6 +3393,7 @@ async function inspectLibrary(root, library, preview) {
   for (const paths of ids.values()) if (paths.length > 1) for (const path of paths) add('duplicate', path, '同じ作品IDが' + paths.length + '件あります：' + paths.filter(p => p !== path).slice(0,3).join('、'), '別作品として複製する場合は「投稿」を使用してください。IDを手で変更しないでください。');
   let checked = 0;
   let scanned=[];try{scanned=await library.scan(root,metadata);}catch(error){complete=false;add('unreadable',root.name,error.message,'接続を確認し、もう一度点検してください。');}
+  onScanned?.(scanned);
   const currentContent=new Set(scanned.filter(g=>g.contentRevision||g.contentError).map(g=>g.path));
   for(const game of scanned.filter(canUpdateGame))try{for(const message of await inspectGameContent(root,game,library))add('config',game.path,message,'ゲームを開き、「本体を更新」から結果を確認してください。');}catch(error){add('config',game.path,'更新版のファイル・設定を確認できません：'+error.message,'本体更新のバックアップと接続を確認してください。');}
   for (const [path, handle] of files) {
@@ -4601,7 +4645,7 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       if(viewWidth!==undefined)update();
       const anchor=pages.children[pageNumber-1];
       const above=anchor && Number(sheet.dataset.number)<pageNumber;
-      const offset=above ? pages.scrollTop-anchor.offsetTop : 0;
+      const offset=above ? pageFraction : 0;
       const ratio=viewport.width/viewport.height;
       if(Math.abs(Math.max(ratio,1/ratio)-Math.SQRT2)<0.02){
         sheet.style.maxWidth='min(1750px, calc(99.8cqh * '+ratio+'))';
@@ -4611,7 +4655,7 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
       if (nearby.has(sheet)) sheet.replaceChildren(canvas);
       if(above){
-        pages.scrollTop=anchor.offsetTop+offset;
+        pages.scrollTop=anchor.offsetTop+offset*anchor.offsetHeight;
         lastScrollTop=pages.scrollTop;
       }
     } finally {
@@ -4655,7 +4699,7 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
     if (width!==viewWidth || height!==viewHeight) {
       // Keep a newer scroll made before resize delivery, except for end clamping.
       const clamped=pages.scrollTop < lastScrollTop && pages.scrollTop+height>=pages.scrollHeight-1;
-      if (viewWidth!==undefined && (pages.scrollTop===lastScrollTop || clamped)) {
+      if (viewWidth!==undefined && (Math.abs(pages.scrollTop-lastScrollTop)<2 || clamped || pages.scrollTop===0)) {
         const anchor=pages.children[pageNumber-1];
         pages.scrollTop=anchor.offsetTop+pageFraction*anchor.offsetHeight;
       }
@@ -4732,12 +4776,18 @@ const pdfPreview=(()=>{function pdfFrame(nonce) {
       update();
       const target=pages.children[pageNumber-1+delta];
       if(!target)return;
+      const nextNumber=Number(target.dataset.number);
       pages.scrollTop=target.offsetTop;
       update();
+      if(pageNumber!==nextNumber){
+        // A frame may be between sizes while its guide opens.
+        requestAnimationFrame(()=>{pages.scrollTop=target.offsetTop;update();});
+      }
     }
     previous.onclick=()=>turnPage(-1);
     next.onclick=()=>turnPage(1);
     window.onresize = update;
+    if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(pages);
     update();
   }
 
@@ -4901,7 +4951,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   return records.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes, distribution=false}={}) {
+async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes, distribution=false,base=null}={}) {
   const read = operation => readWithSignal(operation, signal);
   if (!source || !destination || source === destination || await read(() => source.isSameEntry?.(destination)) ||
       await read(() => source.resolve?.(destination)) ||
@@ -4910,16 +4960,33 @@ async function backupLibrary(source, destination, tools, {signal, onProgress, av
   }
   const libraryId = await read(() => tools.loadLibraryId(source));
   if (!libraryId) throw new Error('先にゲームの保存先を初期化してください。');
-  const items = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
+  let items = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
+  const fullItems=items;
+  let removed=[];
+  if(base){
+    if(!distribution||await read(()=>tools.loadLibraryId(base))!==libraryId)throw Error('同じ配布元の旧libraryを選んでください。');
+    const old=await read(()=>snapshot(base,tools,signal,'',{seen:0,distribution}));
+    const prior=new Map(old.filter(v=>v.kind==='file').map(v=>[v.path,v]));
+    const changed=[];
+    for(const item of items){
+      if(item.kind==='directory'){changed.push(item);continue;}
+      const previous=prior.get(item.path);
+      prior.delete(item.path);
+      if(previous?.size===item.size&&await sameFileContents(await tools.getFile(source,item.path,{signal}),await tools.getFile(base,item.path,{signal}),signal))continue;
+      changed.push(item);
+    }
+    removed=[...prior.keys()];
+    items=changed;
+  }
   const files = items.filter(item => item.kind === 'file');
   const bytes = files.reduce((total, item) => total + item.size, 0);
   const estimate = await read(() => availableBytes ? availableBytes(destination) : destination.availableBytes?.());
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
-  const name = 'GAME-PORTAL-backup-' + (distribution ? 'class-' : '') + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
+  const name = 'GAME-PORTAL-backup-' + (base?'delta-':distribution ? 'class-' : '') + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
   const container = await destination.getDirectoryHandle(name, {create:true});
-  const copy = await container.getDirectoryHandle('library', {create:true});
+  const copy = await container.getDirectoryHandle(base?'changes':'library', {create:true});
   await tools.writeFile(copy, '.gameportal-uploading', 'backup in progress');
   const total = files.length;
   let completed = 0;
@@ -4947,12 +5014,12 @@ async function backupLibrary(source, destination, tools, {signal, onProgress, av
     // Check timestamps and membership after content verification. An edit to a
     // file verified earlier must leave this backup incomplete.
     const after = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
-    if (JSON.stringify(items) !== JSON.stringify(after) ||
+    if (JSON.stringify(fullItems) !== JSON.stringify(after) ||
         await read(() => tools.loadLibraryId(source)) !== libraryId) {
       throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
     }
     signal?.throwIfAborted();
-    const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes});
+    const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes,...(base?{delta:true,removed,changed:files.map(f=>f.path)}:{})});
     await tools.writeFile(container, 'complete.json', manifest);
     if (await (await tools.getFile(container, 'complete.json')).text() !== manifest) {
       throw new Error('バックアップの完了記録が一致しません。');
@@ -5269,6 +5336,10 @@ function confirmDelivery(port) {
   });
 }
 function installGameControls(port) {
+    let lastPortalActivity=0;
+    for(const kind of ['pointerdown','pointermove','keydown','wheel','touchstart'])window.addEventListener(kind,()=>{
+      if(Date.now()-lastPortalActivity>=1000){lastPortalActivity=Date.now();port.postMessage({type:'activity'});}
+    },{capture:true,passive:true});
   const held = new Map();
   // Some runtimes catch the context exception and display their own error page.
   // Check only short error text. Never request another GPU context for a probe.
@@ -5340,6 +5411,7 @@ function webBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0];
+
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
     window.installGameControls = () => installGameControls(port);
@@ -5564,6 +5636,7 @@ function pyxelBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
+
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
     installGameControls(port);
@@ -5840,7 +5913,7 @@ const desktopHost=(()=>{
   nativeTools.nativeFolder=async()=> (await current())?.handle||null;
   nativeTools.launchNative=async(connection,libraryId,game)=>rpc('launch',{root:root?.desktopToken,libraryId,gameId:game.id,path:game.path});
   const cancel=()=>{for(const job of [...reads]){const reason=error({name:'NativeReadCancelled',message:'接続待ちを中止しました。もう一度試せます。'});job.cancelled=true;job.cancelWait?.();if(job.controller)job.controller.abort(reason);else{clearTimeout(job.timer);requests.delete(job.id);job.reject(reason);}reads.delete(job);}void rpc('cancelReads').catch(()=>{});notify();};
-  return {current,cancel,playerWindow:(open,title)=>rpc('playerWindow',{open,title}),playerWindowState:()=>rpc('playerWindowState'),closePlayerWindow:()=>rpc('closePlayerWindow'),sharedInfo:folder=>rpc('sharedConnection',{root:folder.desktopToken}),recoverShared:(folder,revision)=>rpc('recoverSharedConnection',{root:folder.desktopToken,revision}),share:async(folder,revision)=>record(await rpc('shareConnection',{root:folder.desktopToken,revision})),fromPath:async path=>desktopHost.attach(record(await rpc('selectPath',{path})).handle),fromDrop:async files=>desktopHost.attach(record(await rpc('dropFolder',{},files)).handle),get pending(){return reads.size;},attach(h){if(!h)return h;h.cancelReads=cancel;Object.defineProperty(h,'pendingReads',{get:()=>reads.size,configurable:true});return h;}};
+  return {current,cancel,appFullscreen:active=>rpc('appFullscreen',{active}),playerWindow:(open,title)=>rpc('playerWindow',{open,title}),playerWindowState:()=>rpc('playerWindowState'),closePlayerWindow:()=>rpc('closePlayerWindow'),sharedInfo:folder=>rpc('sharedConnection',{root:folder.desktopToken}),recoverShared:(folder,revision)=>rpc('recoverSharedConnection',{root:folder.desktopToken,revision}),share:async(folder,revision)=>record(await rpc('shareConnection',{root:folder.desktopToken,revision})),fromPath:async path=>desktopHost.attach(record(await rpc('selectPath',{path})).handle),fromDrop:async files=>desktopHost.attach(record(await rpc('dropFolder',{},files)).handle),get pending(){return reads.size;},attach(h){if(!h)return h;h.cancelReads=cancel;Object.defineProperty(h,'pendingReads',{get:()=>reads.size,configurable:true});return h;}};
 })();
 const desktopOriginalNativeFolder=nativeTools.nativeFolder;
 nativeTools.cancelFolderReads=()=>desktopHost.cancel();
@@ -5883,7 +5956,16 @@ window.desktopCanClose = async () => {
   if (blocked()) return false;
   const session = activePlay, folder = root, revision = interactionRevision;
   try {
-    return await saveBeforeLeavingPlayer() && !blocked() && !pendingSave && !flushing &&
+    if(!await saveBeforeLeavingPlayer())return false;
+    // Drain debounced votes on normal exit. An offline share must not trap the user.
+    if(reactionQueue.size && root && !syncPaused){
+      let timer;
+      try{
+        await Promise.race([flushPendingReactions(),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);
+      }finally{clearTimeout(timer);}
+    }
+    if(freshVotes.size&&!confirm('リアクションはこのPCに保存済みですが、フォルダーへのコピーが未完了です。次の接続時に再試行します。終了しますか？'))return false;
+    return !blocked() && !pendingSave && !flushing &&
       activePlay === session && root === folder && interactionRevision === revision;
   } catch { return false; }
 };
@@ -6379,6 +6461,7 @@ function writeControls() {
   $('#syncSaves').disabled=!!root?.nativeReadOnly;
   if(openedGame)updatePlayerInfo();else $('#editPlaying').disabled=true;
   $('#orderGames').hidden=!editingEnabled||launcherEdition==='player'||!root||games.length<2;
+  $('#bulkPanel').hidden=!editingEnabled||!root||launcherEdition==='player';
   $('#postButton').hidden=!editingEnabled;
   $('#gameTrashButton').disabled = !root || !editingEnabled;
   $('#postButton').disabled = !root || !editingEnabled || settingsReceipts.some(a=>a.libraryId===localLibrary&&a.kind==='post');
@@ -6559,7 +6642,7 @@ async function syncAllSaves(signal,onProgress){
   return $('#sharedSaveStatus').textContent;
 }
 $('#syncSaves').onclick=()=>requestSaveSync(()=>syncAllSaves());
-$('#openSharedSaves').onclick=()=>{$('#settings').showModal();jumpSetting($('#sharedSavePanel'));};
+$('#openSharedSaves').onclick=()=>{if(!unlockEvent())return;$('#settings').showModal();showEventSettings();jumpSetting($('#sharedSavePanel'));};
 let lastHomeActivity=performance.now(),lastHomeSync=0,idleSyncController=null;
 let nextCatalogSync=0,catalogNoticeTimer=null;
 const catalogNoticeIds=new Set();
@@ -6721,6 +6804,7 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   if(!preserveSearch)sortLibrary=null;
   metadata = next; games = nextGames; queueExistingReactions(); reconcileSharedSaveIssues(); $('#folderName').textContent = handle.name; $('#settingFolder').textContent = handle.name;
   $('#folderSelectionError').hidden=true;$('#folderSelectionErrorText').textContent='';
+  await loadFolderProfile(handle,signal);
   await render(); if(!signal)$('#settings').close();syncStatus(('ゲーム一覧を定期的に自動確認します。セーブの確認はホームで3分操作がないときに行います。')+cacheError);
   return cacheError.trim();
 }
@@ -6891,6 +6975,7 @@ async function changeGameView(game,change,id=localLibrary){
  let value;try{value=await localState.updateGameView(id,game.id,change);}catch(error){if(localLibrary!==id)return;throw error;}
  if(localLibrary!==id)return;
  gameViews.set(game.id,value);
+
  // Apply only a successful explicit pin, never a delayed play-history write.
  if(change.pinned===true && value.pinned){
   if($('#sortGames').value==='played')sortBeforeRecent='pinned';
@@ -6979,14 +7064,17 @@ async function restoreReactionBackup(id,packet){
   }
   let updated=0;
   for(const record of packet.records){
-    const key=prefix+record.gameId,raw=localStorage.getItem(key),counts=reactionCounts(record);
+    const key=prefix+record.gameId,raw=localStorage.getItem(key);
+    let merged=record;
     if(raw!==null){
-      const old=parseReaction(raw,{id,game:{id:record.gameId}});
-      const rev=JSON.parse(raw).rev;
-      if(rev>=record.rev && storedReactionKeys.every(k=>old[k]>=counts[k]))continue;
-      if(rev>=record.rev||storedReactionKeys.some(k=>old[k]>counts[k]))throw Error('回数が競合しています。両方の記録を保管してください。');
+      const old=parseReaction(raw,{id,game:{id:record.gameId}}),previous=JSON.parse(raw);
+      const counts=reactionCounts(record);
+      if(storedReactionKeys.some(k=>previous.rev>record.rev?old[k]<counts[k]:old[k]>counts[k]))
+        throw Error('回数が競合しています。両方の記録を保管してください。');
+      merged=newerReaction(previous,record,{protectHistory:true});
+      if(merged.rev===previous.rev&&(merged.history?.length||0)<=(previous.history?.length||0))continue;
     }
-    changes.push([key,raw,reactionText({id,game:{id:record.gameId}},counts,record.rev,record.history,record.title)]);
+    changes.push([key,raw,reactionText({id,game:{id:record.gameId}},reactionCounts(merged),merged.rev,merged.history,merged.title)]);
     updated++;
   }
   const applied=[];
@@ -7010,15 +7098,15 @@ async function restoreReactionBackup(id,packet){
   return updated;
 }
 $('#exportReactionFile').onclick=$('#backupReactions').onclick=async event=>{
-  const id=localLibrary,status=event.currentTarget.id==='exportReactionFile'?$('#exportReactionStatus'):$('#backupReactionsStatus');
+  const id=localLibrary,exportAll=event.currentTarget.id==='exportReactionFile',status=exportAll?$('#exportReactionStatus'):$('#backupReactionsStatus');
   try{
     if(!root||!reactionId.test(id))throw Error('ゲームのフォルダーを選んでください。');
     const packet=await reactionPacket(id);
-    if(localLibrary!==id||!packet.records.length)throw Error('この保存先に書き出せる記録がありません。');
+    if(localLibrary!==id||(!packet.records.length&&!(exportAll&&packet.plays?.length)))throw Error('この保存先に書き出せる記録がありません。');
     const data=JSON.stringify(packet);
     if(new Blob([data]).size>4000000)throw Error('記録が大きすぎます。');
     reactionDownload('reactions-'+packet.actor+'.json',data);
-    status.textContent=packet.records.length+'作品分を書き出しました。';
+    status.textContent=packet.records.length+'作品分を書き出しました。'+(packet.plays?.length?' 起動履歴 '+packet.plays.length+'作品。':'');
   }catch(error){status.textContent=error.message;}
 };
 $('#restoreReactions').onchange=async event=>{
@@ -7061,11 +7149,31 @@ function reactionCollection(id){
   for(const item of items)validatePacket(item,id);
   return items;
 }
-function newerReaction(previous,next){
-  if(!previous||previous.rev<next.rev)return next;
-  if(previous.rev===next.rev&&JSON.stringify(reactionCounts(previous))!==JSON.stringify(reactionCounts(next)))throw Error('同じ端末の記録が競合しています。');
-  if(previous.rev===next.rev && (next.history?.length||0)>(previous.history?.length||0))return next;
-  return previous;
+// Each history is a suffix ending at rev. Match by sequence, not timestamp:
+// multiple presses can have the same millisecond even on one device.
+function newerReaction(previous,next,{protectHistory=false}={}){
+  if(!previous)return next;
+  const [older,latest]=previous.rev<=next.rev?[previous,next]:[next,previous];
+  const before=reactionCounts(older),after=reactionCounts(latest);
+  const delta=latest.rev-older.rev;
+  if(!delta&&storedReactionKeys.some(k=>before[k]!==after[k]))throw Error('同じ端末の記録が競合しています。');
+  const left=older.history||[],right=latest.history||[];
+  if(!left.length)return latest;
+  if(delta>right.length){
+    if(protectHistory&&latest===next)throw Error('履歴に空白があります。途中の記録から順に読み込んでください。');
+    return latest;
+  }
+  const overlap=Math.min(left.length,right.length-delta);
+  for(let i=1;i<=overlap;i++){
+    const [time,type]=left[left.length-i],other=right[right.length-delta-i];
+    if(time!==other[0]||type!==other[1])throw Error('日時の記録が競合しています。両方の記録を保管してください。');
+  }
+  if(delta){
+    for(let i=right.length-delta;i<right.length;i++)before[right[i][1]]++;
+    if(storedReactionKeys.some(k=>before[k]!==after[k]))throw Error('回数と履歴が一致しません。');
+  }
+  if(overlap===left.length)return latest;
+  return {...latest,history:left.slice(0,left.length-overlap).concat(right)};
 }
 async function reactionPacket(id){
   const prefix=reactionPrefix(id),records=[];
@@ -7079,6 +7187,7 @@ async function reactionPacket(id){
     records.push(portable);
   }
   const packet={type:'portal-reactions-v1',libraryId:id,actor:await reactionActor(id),deviceName:deviceField.value.trim(),exportedAt:Date.now(),records};
+  packet.plays=playSnapshot(id);
   validatePacket(packet,id);
   return packet;
 }
@@ -7089,23 +7198,17 @@ async function collectReactions(id,files){
     const packet=JSON.parse(await file.text());
     validatePacket(packet,id);packets.push(packet);
   }
-  const items=new Map(reactionCollection(id).map(item=>[item.actor,item]));
-  for(const packet of packets){
-    const records=new Map((items.get(packet.actor)?.records||[]).map(record=>[record.gameId,record]));
-    for(const record of packet.records){
-      const next={schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record),history:record.history,title:record.title};
-      records.set(record.gameId,newerReaction(records.get(record.gameId),next));
-    }
-    const old=items.get(packet.actor);
-    const metadata=(old?.exportedAt||0)>(packet.exportedAt||0)?old:packet;
-    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,deviceName:metadata.deviceName,exportedAt:metadata.exportedAt,records:[...records.values()]};
+  const items=new Map();
+  for(const packet of mergeReactionPackets([...reactionCollection(id),...packets])){
+    const records=packet.records.map(record=>({schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record),history:record.history,title:record.title}));
+    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,deviceName:packet.deviceName,exportedAt:packet.exportedAt,records};
     validatePacket(item,id);items.set(packet.actor,item);
   }
   if(items.size>1024||id!==localLibrary)throw Error('集計できません。');
   localStorage.setItem(collectionKey(id),JSON.stringify([...items.values()]));
 }
 function reactionDownload(name,body){
-  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([body],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json'}));
   const a=document.createElement('a');a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -7128,17 +7231,39 @@ $('#reactionImport').onchange=async event=>{
     await refreshReactions(view);
   }catch{$('#reactionStatus').textContent='取り込めません。同じ保存先のファイル、記録の競合、端末の空き容量を確認してください。';}
 };
+// Fold each device's snapshots in revision order even when files arrive out of order.
+function mergeReactionPackets(packets){
+  const groups=new Map();
+  for(const packet of packets){
+    if(!groups.has(packet.actor))groups.set(packet.actor,{metadata:packet,games:new Map()});
+    const group=groups.get(packet.actor);
+    if((packet.exportedAt||0)>=(group.metadata.exportedAt||0))group.metadata=packet;
+    for(const r of packet.records){
+      if(!group.games.has(r.gameId))group.games.set(r.gameId,[]);
+      group.games.get(r.gameId).push(r);
+    }
+  }
+  return [...groups.values()].map(({metadata,games})=>{
+    const records=[];
+    for(const revisions of games.values()){
+      revisions.sort((a,b)=>a.rev-b.rev||(b.history?.length||0)-(a.history?.length||0));
+      records.push(revisions.reduce((prior,r)=>newerReaction(prior,r)));
+    }
+    return {...metadata,records};
+  });
+}
 function reactionReport(packets,scope){
+  packets=mergeReactionPackets(packets);
   const rows=new Map(),actors=new Set();
   for(const packet of packets){
     actors.add(packet.actor);
     for(const record of packet.records){
       if(!rows.has(record.gameId))rows.set(record.gameId,new Map());
       const byActor=rows.get(record.gameId);
-      byActor.set(packet.actor,newerReaction(byActor.get(packet.actor),record));
+      byActor.set(packet.actor,record);
     }
   }
-  if(!rows.size)throw Error('リアクションの記録がありません。');
+  if(!rows.size&&!packets.some(p=>p.plays?.length))throw Error('リアクションの記録がありません。');
   const labels=reactionTypes.map(([,label])=>label);
   const empty=()=>Object.fromEntries(labels.map(label=>[label,0]));
   const report={対象:scope,保存先ID:packets[0].libraryId,集計日時UTC:new Date().toISOString(),履歴:[],時間別:[],日時不明:[],端末数:actors.size,総数:0,種類別:empty(),作品:[]};
@@ -7234,6 +7359,7 @@ function renderReactionReport(report){
   save.onclick=()=>reactionDownload('reaction-totals.json',JSON.stringify(report,null,2));
 }
 function resetReactionReport(){
+  $('#csvReport').hidden=true;$('#csvReport').onclick=null;$('#collectionStatus').textContent='';
   $('#reactionTable').replaceChildren();
   $('#reactionReportStatus').textContent='';
   $('#saveReactionReport').hidden=true;
@@ -7256,7 +7382,7 @@ $('#reactionFiles').onchange=async event=>{
       packets.push(packet);
     }
     if(id!==localLibrary||!$('#settings').open)return;
-    renderReactionReport(reactionReport(packets,'選択したファイルの5種類'));
+    eventReport(packets,id);
   }catch(error){
     $('#reactionReportStatus').textContent=error instanceof SyntaxError?'各PCで書き出したJSONを選んでください。':error.message;
   }finally{input.disabled=false;}
@@ -7389,7 +7515,7 @@ window.addEventListener('storage',event=>{
   }
 });
 // Rebuild the queue from this profile on every connection, including pre-sync versions.
-const reactionQueue=new Set();
+const reactionQueue=new Set(),freshVotes=new Set();
 let reactionRetryTimer,reactionRetryAt=Infinity;
 function queueExistingReactions(){
   if(!root||!reactionId.test(localLibrary))return;
@@ -7427,13 +7553,30 @@ async function saveReactionArchive(folder,id){
     try{
       const file=await (await dir.getFileHandle(name)).getFile();
       if(file.size>4000000)throw Error('size');
+      if(!file.size)throw new SyntaxError('empty');
       if(file.size){
         previous=JSON.parse(await file.text());
         validatePacket(previous,id);
         if(previous.actor!==actor)throw Error('device');
         for(const r of previous.records)records.set(r.gameId,r);
       }
-    }catch(error){if(error.name!=='NotFoundError')throw error;}
+    }catch(error){
+      if(error instanceof SyntaxError){
+        const broken=await (await dir.getFileHandle(name)).getFile();
+        if(broken.size>4000000)throw error;
+        const raw=await broken.text();
+        if(raw){try{JSON.parse(raw);throw Error('changed');}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+        const verified=await eventBackup(id+actor);
+        if(verified){
+          previous=JSON.parse(verified);
+          validatePacket(previous,id);
+          if(previous.actor!==actor)throw error;
+          for(const r of previous.records)records.set(r.gameId,r);
+        }else if(raw)throw error;
+        if(raw)await eventBackup('broken-'+id+actor,raw);
+        previous=undefined;
+      }else if(error.name!=='NotFoundError')throw error;
+    }
     let deviceName=localStorage.getItem(reactionDeviceKey)?.trim();
     if(!deviceName&&folder.deviceName)deviceName=await folder.deviceName().catch(()=>'');
     deviceName=deviceName||previous?.deviceName||'PC-'+actor.slice(0,8);
@@ -7443,24 +7586,33 @@ async function saveReactionArchive(folder,id){
       if(game.identityConflict||!reactionId.test(game.id))continue;
       const raw=localStorage.getItem(reactionPrefix(id)+game.id);
       if(!raw)continue;
-      const {rev,history}=JSON.parse(raw);
-      const record={schema:2,libraryId:id,gameId:game.id,rev,counts:parseReaction(raw,{id,game}),history,title:game.title?.slice(0,512)};
+      // Isolate invalid PC records. Keep the last verified folder copy for that game.
+      let record;
+      try{
+        const {rev,history}=JSON.parse(raw);
+        record={schema:2,libraryId:id,gameId:game.id,rev,counts:parseReaction(raw,{id,game}),history,title:game.title?.slice(0,512)};
+        validatePacket({type:'portal-reactions-v1',actor,libraryId:id,records:[record]},id);
+      }catch{continue;}
+      const {rev,counts}=record;
       const prior=records.get(game.id);
       if(prior){
         const old=reactionCounts(prior);
-        if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>record.counts[k]))continue;
-        newerReaction(prior,record);
-        if((prior.history?.length||0)>(history?.length||0))continue;
+        if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>counts[k]||prior.rev===rev&&old[k]!==counts[k]))continue;
+        try{record=newerReaction(prior,record,{protectHistory:true});}catch{continue;}
       }
       records.set(game.id,record);
       versions.set(game.id,rev);
     }
     const packet={type:'portal-reactions-v1',actor,libraryId:id,deviceName,exportedAt:Date.now(),records:[...records.values()]};
     validatePacket(packet,id);
-    if(!versions.size||previous?.deviceName===deviceName&&JSON.stringify(previous.records)===JSON.stringify(packet.records))return versions;
+    if(!versions.size)return versions;
+    const unchanged=previous?.deviceName===deviceName&&JSON.stringify(previous.records)===JSON.stringify(packet.records);
     const body=JSON.stringify(packet);
     if(new Blob([body]).size>4000000)throw Error('size');
     check();
+    try{if(await eventBackup(id+actor,body)!==body)throw Error('backup');}catch{ /* Folder copy still works when IndexedDB is full. */ }
+    check();
+    if(unchanged)return versions;
     await library.writeFile(dir,name,body);
     if(await (await (await dir.getFileHandle(name)).getFile()).text()!==body)throw Error('mismatch');
     return versions;
@@ -7499,7 +7651,7 @@ async function saveReactionCopy(view,raw){
       if(JSON.stringify(saved)!==shared)throw Error('mismatch');
     }
     check();
-    reactionQueue.delete(key);
+    if(localStorage.getItem(key)===raw){reactionQueue.delete(key);freshVotes.delete(key);}else retryReactions();
   }
   if(navigator.locks)await navigator.locks.request('reaction-copy:'+key,write);
   else await write();
@@ -7533,7 +7685,18 @@ function copyNotice(view,ok){
   }
 }
 
+let reactionFlush;
 async function flushPendingReactions(){
+  if(reactionFlush){
+    await reactionFlush;
+    if(reactionFlush)return reactionFlush;
+  }
+  clearTimeout(reactionRetryTimer);
+  reactionRetryAt=Infinity;
+  reactionFlush=writePendingReactions();
+  try{await reactionFlush;}finally{reactionFlush=null;showCopyHealth();}
+}
+async function writePendingReactions(){
   const folder=root,id=localLibrary;
   if(!folder||!reactionId.test(id))return;
   const prefix=reactionPrefix(id);
@@ -7589,6 +7752,7 @@ function addReaction(view,type){
   localStorage.setItem(view.key,raw);
   view.raw=raw;view.counts=counts;
   reactionQueue.add(view.key);
+  freshVotes.add(view.key);
   retryReactions();
   showReactionStrip(cardCache.get(view.game.path)?.node.querySelector('.react-open'),view.game,counts);
   return true;
@@ -7995,6 +8159,7 @@ async function render() {
   if(thumbnailRead.signal.aborted||revision!==renderRevision||root!==folder||localLibrary!==viewLibrary)return;
   renderFavoriteFolders();
   $('#libraryView').disabled=!viewPreferencesReady;const view=viewPreferencesReady?$('#libraryView').value:'all';$('#sortGames').disabled=view==='recent';$('#sortGames option[value=played]').hidden=view!=='recent';
+  if(view==='unplayed')matches=matches.filter(g=>!gameViews.get(g.id)?.playCount);
   if(view==='favorites')matches=matches.filter(g=>gameViews.get(g.id)?.favorite);
   if (view.startsWith('folder:')) matches = matches.filter(game => {
     const preference = gameViews.get(game.id);
@@ -8418,10 +8583,12 @@ function runPlayerReloads(){
   return playerReloadWorker;
 }
 function reloadPlayer(){
+  if(window.portalScreenLock)return;
   if(!openedGame||openedGame.kind==='exe' && $('#retryPlaying').hidden)return;
   requestPlayerOperation('reload');return runPlayerReloads();
 }
 async function playGame(game,{refreshFirst=false,temporary=false,guide}={}){
+  if(window.portalScreenLock==='home')return;
   const focusRevision=interactionRevision;
   if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
@@ -8698,6 +8865,10 @@ async function loadGame(game,task) {
     warning.setAttribute('role','status');
     warning.hidden = true;
     warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
+    const emergency=document.createElement('button');
+    emergency.textContent='強制終了して一覧へ';
+    emergency.onclick=()=>{if(activePlay===session&&!flushing&&confirm('未保存の進行を破棄して一覧へ戻りますか？'))void closePlayer(true);};
+    warning.append(emergency);
     $('#playLayout').before(warning);
     markPlaying(session);
     let deferredStartup=null;
@@ -8712,6 +8883,7 @@ async function loadGame(game,task) {
       else $('#loadStage').hidden=false;
     };
     function onPlayerMessage(message){
+      if(message?.type==='activity'){if(activePlay===session)eventInput();return;}
       if (activePlay !== session) return;
       // Keep accepting saves during the checkpoint, but never record a
       // launch or steal focus for a game the user is already leaving.
@@ -8875,7 +9047,9 @@ function jumpSetting(panel){
 for(const link of settingLinks)link.onclick=()=>jumpSetting(document.getElementById(link.getAttribute('aria-controls')));
 settingsDialog.addEventListener('scroll',selectSettingSection,{passive:true});
 $('#settingsButton').onclick=()=>{
+  if(!unlockEvent())return;
   settingsDialog.showModal();
+  showEventSettings();
   settingsJump=null;
   settingsDialog.scrollTop=0;
   selectSettingSection();
@@ -9484,6 +9658,7 @@ $('#editForm').onsubmit = event => { event.preventDefault();if(busy)return;addEn
   await requireLibraryConnection(true);await library.saveGameSettings(root, editing, { ...values,thumbnail: image || null }); $('#edit').close();return savedResult('作品情報を保存しました。');
 }); };
 function closePlayer(discard = false) {
+  if(window.portalScreenLock==='play')return Promise.resolve(false);
   const requested = requestPlayerOperation('close');
   requested.discard = discard;
   if(playerCloseOperation)return playerCloseOperation;
@@ -9646,9 +9821,9 @@ $('#enableEditing').onchange = () => {
   if (root) await render(); writeControls();
   });
 };
-window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy) { event.preventDefault(); event.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
-window.addEventListener('pagehide', () => { if (pendingSave) void flushSave(); });
+window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy || freshVotes.size) { event.preventDefault(); event.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) {flushSave();if(reactionQueue.size)void flushPendingReactions();} });
+window.addEventListener('pagehide', () => { if (pendingSave) void flushSave();if(reactionQueue.size)void flushPendingReactions(); });
 writeControls();
 
 $('#exportSave').onclick = () => action(async () => {
@@ -9721,7 +9896,26 @@ function renderInspection() {
 async function runInspection(handle) {
   usageReport=null;usageLimit=60;$('#usagePanel').hidden=true;$('#usageRows').replaceChildren();
   inspectionRoot=handle;inspectionReport=null;$('#inspectionResults').replaceChildren();$('#inspectionSummary').textContent='点検しています…';
-  inspectionReport=await maintenance.inspectLibrary(handle,library,preview);renderInspection();
+  let all=[];
+  const report=await maintenance.inspectLibrary(handle,library,preview,list=>{all=list;});
+  for(const game of all){
+    if(!$('#inspection').open)return;
+    try{
+      for(const row of await attachmentTools.listAttachments(handle,game.id)){
+        if(row.kind==='project')continue;
+        const file=await attachmentTools.readAttachment(handle,game.id,row.key,library.getFile);
+        if(row.kind==='pdf'){
+          if(!(await file.slice(-4096).text()).includes('%%EOF'))throw Error(row.name+' のPDF末尾がありません');
+        }else if(typeof createImageBitmap==='function'){
+          (await createImageBitmap(file,{resizeWidth:64})).close();
+        }
+      }
+    }catch(e){
+      report.complete=false;
+      if(report.issues.length<1000)report.issues.push({kind:'unreadable',path:game.path,message:'資料：'+e.message,remedy:'資料を確認し、必要なら登録し直してください。'});
+    }
+  }
+  inspectionReport=report;renderInspection();
 }
 $('#inspectButton').onclick=()=>{ $('#settings').close(); $('#inspection').showModal();if(root)action(()=>runInspection(root)); };
 $('#inspectionFolder').onclick=()=>action(async()=>{
@@ -10831,7 +11025,17 @@ $('#distributeLibrary').onclick = () => {
   if (!root) return reportError(new Error('先にゲームの保管フォルダーに接続してください。'));
   distributionResult.textContent = '';
   distributionSteps.hidden = true;
-  $('#distribution').showModal();
+  deltaBase=null;$('#deltaLabel').textContent='';$('#distribution').showModal();
+};
+let deltaBase=null;
+$('#deltaBase').onclick=async()=>{
+  if(backupOperation)return;
+  try{
+    const base=await window.showDirectoryPicker({mode:'read',id:'portal-old'});
+    if(!$('#distribution').open||backupOperation)return;
+    deltaBase=base;
+    $('#deltaLabel').textContent='比較元：'+base.name+'。次に保存先を選んでください。通常配布に戻すには閉じて開き直してください。';
+  }catch(e){if(e.name!=='AbortError')distributionResult.textContent=e.message;}
 };
 $('#cancelDistribution').onclick = () => backupOperation?.abort();
 $('#makeDistribution').onclick = async () => {
@@ -10850,13 +11054,14 @@ $('#makeDistribution').onclick = async () => {
       try {
         await requireLibraryConnection(false, controller.signal);
         const result = await libraryBackup.backupLibrary(source, destination, library, {
-          distribution:true, signal:controller.signal,
+          distribution:true, base:deltaBase, signal:controller.signal,
           onProgress({phase, completed, total}) {
             distributionResult.textContent = (phase === 'copy' ? 'コピー中 ' : '照合中 ') + completed + ' / ' + total;
           },
         });
         distributionResult.textContent = '作成完了（' + result.files + 'ファイル照合済み） ' + destination.name + ' / ' + result.name + ' / library';
-        distributionSteps.hidden = false;
+        if(deltaBase)distributionResult.textContent+=' ／ 差分のみ。配布先のバックアップ後、changes の中身を元の library に重ねてください。削除候補は complete.json の removed を確認してください。';
+        distributionSteps.hidden = !!deltaBase;
         return '配布用フォルダーを作成しました。';
       } catch (error) {
         distributionResult.textContent = '未完了です。作成途中のフォルダーは配布しないでください。';
@@ -10936,4 +11141,365 @@ if (launcherEdition !== 'player') {
     updateBackupControls();
   }, 30000);
 }
-</script></body></html>
+
+// Local event operations. Imported totals never change this device's counters.
+// Keep a recoverable snapshot in the launcher profile, outside shared folders.
+async function eventBackup(key,value){
+  const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('portal-vote-recovery',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('verified');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx=db.transaction('verified',value===undefined?'readonly':'readwrite');
+      const table=tx.objectStore('verified');
+      if(value!==undefined)table.put(value,key);
+      const check=table.get(key);
+      tx.oncomplete=()=>resolve(check.result);
+      tx.onabort=()=>reject(tx.error);
+    });
+  }finally{db.close();}
+}
+function playSnapshot(id){
+  if(!viewPreferencesReady||viewsLibrary!==id)return;
+  return games.filter(g=>!g.identityConflict&&reactionId.test(g.id)&&gameViews.get(g.id)?.playCount).map(g=>{
+    const v=gameViews.get(g.id);
+    return [g.id,v.playCount,v.playSeconds||0];
+  });
+}
+function showCopyHealth(){
+  if(!localLibrary)return $('#copyHealth').textContent='ゲームフォルダーを開いてください。';
+  const prefix=reactionPrefix(localLibrary);
+  try{
+    const count=Object.keys(localStorage).filter(k=>k.startsWith(prefix)).length;
+    const pending=[...reactionQueue].filter(k=>k.startsWith(prefix)).length;
+    $('#copyHealth').textContent='このPCの記録 '+count+'作品 ／ フォルダーへの保存待ち '+pending+'作品'+(root?.nativeReadOnly?'（読み取り専用）':'');
+  }catch{$('#copyHealth').textContent='端末の保存状態を確認できません。';}
+}
+$('#retryCopies').onclick=async()=>{
+  queueExistingReactions();
+  showCopyHealth();
+  await flushPendingReactions();
+  showCopyHealth();
+};
+function csvCell(v){
+  let s=String(v??'');
+  if(/^[\s\u0000-\u001f]*[=+@\-＝＋＠－]/u.test(s))s="'"+s;
+  return '"'+s.replaceAll('"','""')+'"';
+}
+function eventReport(packets,id){
+  const merged=mergeReactionPackets(packets),day=$('#eventDate').value;
+  const report=reactionReport(merged,'選択したファイルの5種類');
+  const expected=new Set($('#roster').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean));
+  const names=new Map(games.map(g=>[g.id,g.title]));
+  const plays=new Map(),last=new Map(),seen=new Set(),ambiguous=new Set();
+  for(const p of merged){
+    const ids=new Set();
+    if(p.plays!==undefined&&(!Array.isArray(p.plays)||p.plays.length>10000))throw Error('起動記録を確認してください。');
+    for(const item of p.plays||[]){
+      if(!Array.isArray(item)||item.length!==3||typeof item[0]!=='string'||!reactionId.test(item[0])||ids.has(item[0])||!item.slice(1).every(x=>Number.isSafeInteger(x)&&x>=0))throw Error('起動記録が不正です。');
+      const [gid,n,s]=item;ids.add(gid);
+      const total=plays.get(gid)||[0,0];
+      total[0]+=n;total[1]+=s;
+      if(!total.every(Number.isSafeInteger))throw Error('起動記録の合計が大きすぎます。');
+      plays.set(gid,total);
+    }
+  }
+  for(const e of report.履歴)last.set(e.端末ID,e.日時JST);
+  for(const pc of report.端末別){
+    if(seen.has(pc.端末名))ambiguous.add(pc.端末名);
+    seen.add(pc.端末名);expected.delete(pc.端末名);
+    pc.最終反応JST=last.get(pc.端末ID)||'日時不明';
+  }
+  report.未回収=[...expected];
+  report.起動累計=[...plays].map(([gid,[n,s]])=>({作品ID:gid,作品名:names.get(gid)||gid,起動回数:n,秒:s}));
+  if(day){
+    report.対象=day+' JST（日時不明分を除外）';
+    report.履歴=report.履歴.filter(e=>e.日時JST.startsWith(day));
+    report.時間別=report.時間別.filter(e=>e.時間JST.startsWith(day));
+    report.日時不明=[];
+    const clear=obj=>Object.keys(obj).forEach(k=>obj[k]=0);
+    clear(report.種類別);report.総数=report.履歴.length;
+    for(const r of [...report.作品,...report.端末別]){r.合計=0;clear(r.集計);}
+    const works=new Map(report.作品.map(r=>[r.作品ID,r])),pcs=new Map(report.端末別.map(r=>[r.端末ID,r]));
+    for(const e of report.履歴){
+      report.種類別[e.種類]++;
+      for(const r of [works.get(e.作品ID),pcs.get(e.端末ID)]){r.合計++;r.集計[e.種類]++;}
+    }
+    report.作品.sort((a,b)=>b.合計-a.合計);
+  }
+  renderReactionReport(report);
+  const status=$('#collectionStatus');
+  status.style.whiteSpace='pre-wrap';
+  status.textContent=[report.対象,'回収済み '+seen.size+'名称 ／ 未回収 '+([...expected].join('、')||($('#roster').value.trim()?'なし':'予定未設定')),
+    ...[...ambiguous].map(n=>'端末名が重複しています：'+n),...report.端末別.map(p=>p.端末名+' ／ 最終反応（全期間） '+p.最終反応JST),
+    '起動・時間は全期間（記録のある端末のみ）',...report.起動累計.slice(0,100).map(r=>r.作品名+'　'+r.起動回数+'回 ／ '+r.秒+'秒')].join('\n');
+  const csv=$('#csvReport');csv.hidden=false;
+  csv.onclick=()=>{
+    const rows=[[report.対象],['順位','作品名','作品ID','合計',...Object.keys(report.種類別)],...report.作品.map((r,i)=>[i+1,r.作品名,r.作品ID,r.合計,...Object.values(r.集計)]),
+      ['時間JST','作品名','作品ID','合計',...Object.keys(report.種類別)],...report.時間別.map(r=>[r.時間JST,r.作品名,r.作品ID,r.合計,...Object.values(r.集計)]),
+      ['全期間','作品ID','起動回数','秒'],...report.起動累計.map(r=>[r.作品名,r.作品ID,r.起動回数,r.秒])];
+    reactionDownload('ranking-'+(day||'all')+'.csv','\uFEFF'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n'));
+  };
+}
+$('#eventDate').onchange=resetReactionReport;
+$('#roster').oninput=()=>{
+  resetReactionReport();
+  try{localStorage.setItem('gp.roster.'+localLibrary,$('#roster').value);}catch{}
+};
+
+function eventPref(key,def=''){
+  try{return localStorage.getItem('gp.event.'+key)??def;}catch{return def;}
+}
+function showEventSettings(){
+  showCopyHealth();
+  try{$('#roster').value=localStorage.getItem('gp.roster.'+localLibrary)||'';}catch{}
+  $('#bulkPanel').hidden=launcherEdition==='player'||!editingEnabled;
+
+}
+function unlockEvent(){
+  if(!document.body.hasAttribute('data-event-mode'))return true;
+  if(!confirm('イベントモードを解除して設定を変更しますか？'))return false;
+  document.body.removeAttribute('data-event-mode');
+  return true;
+}
+
+for(const key of ['idleMinutes','warmGames']){
+  const field=$('#'+key);
+  if(key==='warmGames')field.checked=eventPref(key)==='true';
+  else field.value=eventPref(key,'0');
+  field.onchange=()=>{try{localStorage.setItem('gp.event.'+key,key==='warmGames'?String(field.checked):field.value);}catch{status('次回の設定を保存できません。');}};
+}
+let eventActiveAt=Date.now(),warmedLibrary=null,warming=false;
+const idleTip=document.createElement('button');
+idleTip.className='idle-tip';idleTip.hidden=true;
+$('#player').append(idleTip);
+function eventInput(){eventActiveAt=Date.now();idleTip.hidden=true;}
+for(const key of ['pointerdown','pointermove','keydown','wheel'])window.addEventListener(key,eventInput,{capture:true,passive:true});
+idleTip.onclick=eventInput;
+setInterval(()=>{
+  if(window.portalScreenLock){eventInput();return;}
+  const limit=Number($('#idleMinutes').value)*60000;
+  if(launcherEdition!=='player'||!limit||!activePlay?.startedAt||busy||playerRequest||!$('#player').open||document.querySelector('dialog[open]:not(#player)'))return eventInput();
+  if(navigator.getGamepads)try{
+    if(Array.from(navigator.getGamepads()).some(g=>g&&(g.buttons.some(b=>b.pressed)||g.axes.some(a=>Math.abs(a)>.25))))return eventInput();
+  }catch{}
+  const left=Math.ceil((limit-(Date.now()-eventActiveAt))/1000);
+  if(left<=0){eventInput();void closePlayer();}
+  else if(left<=20){idleTip.textContent='あと'+left+'秒で一覧に戻ります。続ける';idleTip.hidden=false;}
+},1000);
+setInterval(async()=>{
+  if(launcherEdition!=='player'||warming||!root||warmedLibrary===root||!$('#warmGames').checked||!homeIsQuiet()||busy||!viewPreferencesReady||viewsLibrary!==localLibrary)return;
+  const popular=games.filter(g=>!g.settingsError&&g.kind!=='exe'&&gameViews.get(g.id)?.playCount)
+    .sort((a,b)=>gameViews.get(b.id).playCount-gameViews.get(a.id).playCount).slice(0,3);
+  if(!popular.length)return;
+  warming=true;warmedLibrary=root;
+  try{
+    for(const game of popular){
+      if(root!==warmedLibrary||!homeIsQuiet()||busy||!$('#warmGames').checked)break;
+      if(game.handle.nativeDesktop){
+        const info=await game.handle.getFileInfo();
+        if(!Number.isSafeInteger(info.size)||info.size>2097152)continue;
+      }
+      const file=await game.handle.getFile();
+      await file.slice(0,524288).arrayBuffer();
+    }
+  }catch{}finally{warming=false;}
+},15000);
+$('#batchPost').onclick=()=>writeAction(async()=>{
+  if(settingsReceipts.some(a=>a.libraryId===localLibrary))throw Error('先に保存結果を確認してください。');
+  const field=$('#batchInput'),result=$('#batchResult'),files=[...field.files];
+  if(!editingEnabled||launcherEdition==='player'||!root)throw Error('編集モードを有効にしてください。');
+  const jobs=new Map(),stem=f=>f.name.replace(/\.[^.]+$/,'').normalize('NFC').toLowerCase();
+  for(const f of files.filter(f=>/\.(html?|zip)$/i.test(f.name))){
+    if(jobs.has(stem(f))||games.some(g=>g.title.normalize('NFC').toLowerCase()===stem(f)))throw Error('同名の作品があります：'+f.name);
+    jobs.set(stem(f),{file:f,docs:[]});
+  }
+  if(!jobs.size)throw Error('HTML・ZIPを選んでください。');
+  for(const f of files.filter(f=>!/\.(html?|zip)$/i.test(f.name))){
+    const job=jobs.get(stem(f).split('__')[0]);
+    if(!job||!f.name.includes('__')||!/\.(pdf|png|jpe?g)$/i.test(f.name))throw Error('資料名を確認してください：'+f.name);
+    job.docs.push(f);
+  }
+  for(const job of jobs.values())await attachmentTools.validateAttachments(job.docs);
+  if(!confirm(jobs.size+'作品を追加しますか？'))return;
+  let done=0;
+  field.value='';
+  try{
+  for(const {file,docs} of jobs.values()){
+    result.textContent=done+'件登録済み ／ 処理中：'+file.name;
+    await requireLibraryConnection(true);
+    const path=await library.postGame(root,[file],preview,()=>{});
+    announceCatalogChange();
+    const game=(await library.loadGameSettings(root,path)).data;
+    if(!game?.id)throw Error('登録済みの作品を確認してください。');
+    result.textContent=++done+'作品を追加しました。';
+    if(docs.length){
+      result.textContent+=' 資料の追加中：'+file.name;
+      await attachmentTools.addAttachments(root,game.id,docs,library.writeFile);
+      result.textContent=done+'作品と関連資料を追加しました。';
+    }
+  }
+  }catch(e){result.textContent+=' ／ 中断：'+e.message;throw e;}
+  finally{await refresh();}
+});
+
+// A standalone profile is intentionally independent of libraries, users and device IDs.
+const profilePath='.gameportal/player-settings.json';
+const profileKey='game-portal.player-settings.v1';
+const profileStatus=$('#profileStatus');
+function validateProfile(p){
+ const fields=['type','theme','size','volume','idle','warm','event'];
+ if(!p||p.type!=='game-portal-player-v1'||Object.keys(p).length!==fields.length||
+    !fields.every(k=>Object.hasOwn(p,k))||!['dark','light'].includes(p.theme)||
+    !['normal','compact','large'].includes(p.size)||!Number.isInteger(p.volume)||
+    p.volume<0||p.volume>100||p.volume%5||!['0','3','5','10','15'].includes(p.idle)||
+    typeof p.warm!=='boolean'||typeof p.event!=='boolean')throw Error('プレイ用設定ファイルの形式を確認してください。');
+ return p;
+}
+async function readProfile(file){
+ if(!file.size||file.size>4096)throw Error('4KB以内の設定JSONを選んでください。');
+ return validateProfile(JSON.parse(await file.text()));
+}
+function currentProfile(){
+ return validateProfile({type:'game-portal-player-v1',theme:$('#colorTheme').value,size:$('#cardSize').value,
+  volume:Math.round(currentGameVolume()*100),idle:$('#idleMinutes').value,warm:$('#warmGames').checked,event:false});
+}
+function applyProfile(p,source){
+ if(launcherEdition!=='player')return;
+ validateProfile(p);
+ applyTheme(p.theme);
+ $('#cardSize').value=p.size;
+ $('#games').dataset.size=p.size;
+ $('#gameVolume').value=p.volume;
+ $('#muteGame').setAttribute('aria-pressed',String(p.volume===0));
+ $('#idleMinutes').value=p.idle;
+ $('#warmGames').checked=p.warm;
+ document.body.toggleAttribute('data-event-mode',p.event);
+ profileStatus.textContent=source+' ／ '+(p.theme==='light'?'ライト':'ダーク')+'・音量 '+p.volume+'%・'+(p.idle==='0'?'自動復帰なし':p.idle+'分で一覧へ')+(p.event?'・イベント中':'');
+}
+const defaultProfile=currentProfile();
+let localProfile=defaultProfile;
+async function loadFolderProfile(handle,signal){
+ if(launcherEdition!=='player')return;
+ let value=localProfile,source=value===defaultProfile?'端末の初期設定':'取り込んだ設定';
+ try{
+  value=await readProfile(await library.getFile(handle,profilePath,{signal}));
+  source='フォルダーの設定';
+ }catch(e){
+  if(e.name!=='NotFoundError')source='共有設定を読み込めません。'+source+'を使用';
+ }
+ if(root===handle&&!signal?.aborted)applyProfile(value,source);
+}
+if(launcherEdition==='player'){
+ $('#profileEditor').remove();
+ $('#eventTools').hidden=true;
+ $('#colorTheme').closest('.settings-option').hidden=true;
+ $('#cardSize').closest('label').hidden=true;
+ try{
+  const saved=localStorage.getItem(profileKey);
+  if(saved)localProfile=validateProfile(JSON.parse(saved));
+ }catch{}
+ applyProfile(localProfile,localProfile===defaultProfile?'端末の初期設定':'取り込んだ設定');
+ $('#importProfile').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+   const next=await readProfile(file);
+   if(busy||activePlay)throw Error('一覧で操作してください。');
+   localStorage.setItem(profileKey,JSON.stringify(next));
+   localProfile=next;
+   applyProfile(next,'設定を適用しました');
+   if(root)await render();
+  }catch(error){profileStatus.textContent='取り込み失敗：'+error.message;}
+ };
+}else{
+ $('#profileReader').remove();
+ const editor=$('#profileEditor');
+ editor.querySelector('#profileTools').append($('#eventTools'));
+ $('#eventTools summary').textContent='自動復帰・先読み';
+ $('#eventTools p').textContent='自動復帰はアプリ内ゲームが対象です。';
+ const key=profileKey+'.creator';
+ function collect(){
+  return validateProfile({type:'game-portal-player-v1',theme:$('#profileTheme').value,size:$('#profileSize').value,
+   volume:Number($('#profileVolume').value),idle:$('#idleMinutes').value,warm:$('#warmGames').checked,event:$('#profileEvent').checked});
+ }
+ function profileBody(){
+  const body=JSON.stringify(collect(),null,2);
+  try{localStorage.setItem(key,body);}catch{}
+  return body;
+ }
+ let initial=defaultProfile;
+ try{initial=validateProfile(JSON.parse(localStorage.getItem(key)));}catch{}
+ $('#profileTheme').value=initial.theme;$('#profileSize').value=initial.size;
+ $('#profileVolume').value=initial.volume;$('#profileEvent').checked=initial.event;
+ $('#idleMinutes').value=initial.idle;$('#warmGames').checked=initial.warm;
+ editor.addEventListener('change',profileBody);
+ $('#exportProfile').onclick=()=>{
+  reactionDownload('GAME-PORTAL-settings.json',profileBody());
+  profileStatus.textContent='プレイ用の「設定を取り込む」でこのJSONを選んでください。';
+ };
+ $('#publishProfile').onclick=()=>writeAction(async()=>{
+  const folder=root,body=profileBody();
+  try{
+   await requireLibraryConnection(true);
+   if(folder!==root)throw Error('保存先が変わりました。');
+   await library.writeFile(folder,profilePath,body);
+   if(await (await library.getFile(folder,profilePath)).text()!==body)throw Error('保存内容を照合できません。');
+   profileStatus.textContent='保存しました。プレイ用は次回のフォルダー接続時に反映します。';
+  }catch(e){profileStatus.textContent='保存を確認できません：'+e.message;throw e;}
+ });
+}
+
+// Session-only controls. Never import them from shared settings.
+(()=>{
+  const player=$('#player'), full=$('#appFull');
+  const native=typeof desktopHost!=='undefined' && typeof window.__portalSend!=='function';
+  let active=false;
+  function showFull(on){
+    active=!!on;
+    full.textContent=active?'全画面解除':'アプリ全画面';
+    full.setAttribute('aria-pressed',String(active));
+  }
+  full.hidden=!native&&!document.documentElement.requestFullscreen;
+  document.addEventListener('fullscreenchange',()=>{
+    if(!native)showFull(document.fullscreenElement===document.documentElement);
+  });
+  full.onclick=async()=>{
+    if(full.disabled||window.portalScreenLock)return;
+    full.disabled=true;
+    try{
+      if(native)showFull(await desktopHost.appFullscreen(!active));
+      else if(active)await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{alert('全画面に切り替えられませんでした。');}
+    finally{full.disabled=false;}
+  };
+  function lock(mode){
+    window.portalScreenLock=mode;
+    for(const button of document.querySelectorAll('button[data-screen-lock]')){
+      button.textContent=mode?'ロック解除':'ロック';
+      button.setAttribute('aria-pressed',String(!!mode));
+    }
+    document.body.dataset.screenLock=mode;
+    if(typeof eventInput==='function')eventInput();
+  }
+  for(const button of document.querySelectorAll('button[data-screen-lock]')){
+    button.onclick=()=>lock(window.portalScreenLock?'':player.open?'play':'home');
+  }
+  player.addEventListener('close',()=>{if(!player.open)lock('');});
+  function prevent(e){
+    const mode=window.portalScreenLock;
+    if(!mode||e.target.closest?.('button[data-screen-lock]'))return;
+    if(mode==='home'||e.target.closest?.('#exitToList,#closePlayer,#reloadPlaying,#retryPlaying,#player details')){
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  }
+  for(const type of ['click','dblclick','drop','dragover','contextmenu'])window.addEventListener(type,prevent,true);
+  window.addEventListener('keydown',e=>{
+    if(window.portalScreenLock==='home'&&e.key!=='Tab')prevent(e);
+  },true);
+  lock('');
+})();</script></body></html>
