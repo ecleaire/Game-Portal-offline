@@ -13,7 +13,7 @@ try{
  await expect(page.locator('#editingIndicator')).toBeHidden();await expect(page.locator('#editingState')).toHaveText('オフ');await expect(page.locator('#postButton')).toBeHidden();await expect(page.locator('header #inspectButton')).toHaveCount(0);const theme=()=>page.evaluate(()=>({accent:getComputedStyle(document.body).getPropertyValue('--accent').trim(),background:getComputedStyle(document.body).backgroundColor,header:getComputedStyle(document.querySelector('header')).backgroundColor,button:getComputedStyle(document.querySelector('#postButton')).backgroundColor}));const normalTheme=await theme();
  await page.locator('#settingsButton').click();await expect(page.locator('#rememberFolder,#autoSync')).toHaveCount(0);await expect(page.locator('#inspectButton')).toBeVisible();
  await expect(page.locator('#sharingDetails')).not.toHaveAttribute('open','');await expect(page.locator('#folderMemoryDetails')).not.toHaveAttribute('open','');await expect(page.locator('#forgetFolder')).toBeHidden();await expect(page.locator('#enableEditing')).toHaveAccessibleName('編集モード');assert((await page.locator('#enableEditing').boundingBox()).width>=26);await expect(page.locator('#editingHelp')).toHaveText('クリエイター版では最初からオンです。閲覧だけにするときはオフにできます。');
- for(const id of ['displayPanel','sharedSavePanel','libraryPanel','diagnosisPanel','folderPanel']){
+ for(const id of ['displayPanel','sharedSavePanel','reactionPanel','libraryPanel','diagnosisPanel','folderPanel']){
   await page.locator('.settings-nav [aria-controls="'+id+'"]').click();
   await expect(page.locator('.settings-nav [aria-current]')).toHaveAttribute('aria-controls',id);
   await expect(page.locator('#'+id)).toBeFocused();

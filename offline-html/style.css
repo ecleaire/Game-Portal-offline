@@ -740,3 +740,43 @@ body[data-screen-lock=home] header nav button:not([data-screen-lock]),
 body[data-screen-lock=home] main,
 body[data-screen-lock=play] :is(#exitToList,#closePlayer,#reloadPlaying,#retryPlaying){opacity:.55;pointer-events:none}
 .playerbar>[data-screen-lock]{flex:none;padding:5px 9px;font-size:.88rem}
+
+/* Settings navigation stays visible as the current section changes. */
+#settings{max-width:800px;scrollbar-gutter:stable}
+#settings .settings-nav{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+#settings .settings-nav button{border-radius:9px;font-weight:650}
+#settings .settings-card{border-radius:16px;overflow-wrap:anywhere}
+#settings .settings-card>h3{display:flex;align-items:center;gap:10px;line-height:1.5}
+#settings .settings-card>h3::before{content:"";height:1em;width:4px;border-radius:3px;background:var(--accent)}
+#settings #settingFolder{background:var(--bg);padding:12px 14px;border-radius:10px;line-height:1.6}
+#settings .settings-detail>summary{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:42px;list-style:none;font-weight:600}
+#settings .settings-detail>summary::-webkit-details-marker{display:none}
+#settings .settings-detail>summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 7px 4px;flex:none}
+#settings .settings-detail[open]>summary::after{transform:rotate(225deg);margin-block:5px 0}
+#settings .settings-detail[open]>summary{color:var(--accent)}
+#settings .settings-detail{padding-top:10px}
+#settings #displayPanel{padding:18px}
+#settings .settings-option{padding:14px 0}
+#settings #displayPanel .settings-option:not(.settings-editing):not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}
+#settings #colorTheme{max-width:55%}
+#settings .profile-box{border-radius:12px;background:var(--bg);padding:12px 16px;margin-top:10px}
+#settings #profileEditor{margin:0;padding:0;border:0}
+#settings #profileStatus:empty{display:none}
+#settings .profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+#settings .profile-fields label{margin:0;align-content:center;font-weight:600}
+#settings .profile-fields :is(select,input[type=range]){width:100%;margin:0;accent-color:var(--accent)}
+#volumeValue{margin-left:auto;color:var(--accent);font-variant-numeric:tabular-nums}
+#settings .profile-box p{font-size:.92rem;line-height:1.65;color:var(--muted)}
+#settings input[type=file]{max-width:100%;min-width:0}
+@media(max-width:600px){
+ #settings .settings-nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+ #settings .settings-nav button{min-height:36px}
+ #settings .profile-fields{grid-template-columns:1fr}
+ #settings #displayPanel{padding:14px}
+ #settings .profile-box{padding:10px}
+ #settings .profile-box button{width:100%;margin-inline:0}
+}
+#settings #profileEditor input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);flex:none}
+#settings #profileReader{border-top:1px solid var(--line);padding-top:14px}
+#settings #profileStatus:not(:empty){font-size:1rem;line-height:1.65;color:var(--text);margin:4px 0 14px}
+#settings #profileEditor .profile-fields label{display:flex;gap:8px}

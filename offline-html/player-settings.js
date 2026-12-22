@@ -47,6 +47,10 @@ async function loadFolderProfile(handle,signal){
 }
 if(launcherEdition==='player'){
  $('#profileEditor').remove();
+ $('#preferencesTitle').textContent='プレイ用の設定';
+ $('#profileReader').before(profileStatus);
+ $('#profileReader strong').textContent='設定ファイルを使う';
+ $('#reactionTotals summary').textContent='端末名・記録の書き出し';
  $('#eventTools').hidden=true;
  $('#colorTheme').closest('.settings-option').hidden=true;
  $('#cardSize').closest('label').hidden=true;
@@ -88,6 +92,10 @@ if(launcherEdition==='player'){
  $('#profileTheme').value=initial.theme;$('#profileSize').value=initial.size;
  $('#profileVolume').value=initial.volume;$('#profileEvent').checked=initial.event;
  $('#idleMinutes').value=initial.idle;$('#warmGames').checked=initial.warm;
+ const volume=$('#profileVolume');
+ const showVolume=()=>{$('#volumeValue').value=volume.value+'%';};
+ volume.addEventListener('input',showVolume);
+ showVolume();
  editor.addEventListener('change',profileBody);
  $('#exportProfile').onclick=()=>{
   reactionDownload('GAME-PORTAL-settings.json',profileBody());

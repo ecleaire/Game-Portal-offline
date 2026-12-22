@@ -1,6 +1,6 @@
 # GAME PORTAL
 
-バージョン：**0.27.114**
+バージョン：**0.27.115**
 
 ゲーム一覧の「📄 資料」で、ゲームを起動せずに画像やPDFを確認できます。
 
@@ -13,7 +13,7 @@
 - PCごとに保管している場合は「設定だけ書き出す」で作った GAME-PORTAL-settings.json だけを渡し、プレイ用の「設定を取り込む」で選びます。取り込んだ設定は端末に残ります。次回接続時はフォルダー内の有効な設定が優先されます。
 - 作品、資料、セーブ、投票記録、端末名、接続先、編集権限は設定ファイルに含みません。プレイ用でも音量調整と端末名の指定ができます。集計はクリエイター用で行います。
 
-## v0.27.114　イベントで使う
+## v0.27.115　イベントで使う
 
 1. 各PCで同じ保管フォルダーを複製し、設定のリアクション欄で PC01 など異なる名前を登録します。個人名は使わないでください。
 2. クリエイター用でイベントモードを指定できます。設定を開く際に解除を確認する誤操作防止機能です。管理者認証やOSの制限はありません。自動復帰は既定でオフです。アプリ内のゲームで3・5・10・15分を指定し、終了20秒前に続行を選べます。外部EXEには適用されません。応答停止時の強制終了は未保存の進行を失います。
@@ -48,11 +48,11 @@ Intel Macは **macOS 10.14以降**、AppleシリコンはmacOS 11以降に対応
 
 ## ダウンロードして使う
 
-**[v0.27.114のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.114.zip)**
+**[v0.27.115のZIPをダウンロード](https://github.com/ecleaire/Game-Portal-offline/archive/refs/tags/v0.27.115.zip)**
 
-展開すると **`Game-Portal-offline-0.27.114`** フォルダーになります。
+展開すると **`Game-Portal-offline-0.27.115`** フォルダーになります。
 
-GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.114`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
+GitHubの **Code → Download ZIP** を使う場合は、先にタグ **`v0.27.115`** を選んでください。[リリース情報](https://github.com/ecleaire/Game-Portal-offline/releases/latest)で変更内容を確認できます。インストール・ビルド・Actionsの操作は不要です。Mac用エンジンを含むためZIPは約800MBあります。ダウンロード完了後、**ZIP全体を展開してから**起動してください。
 
 **ゲーム本体はZIPに含まれていません。** 遊ぶゲームを保存したフォルダーを用意してください。
 
@@ -192,7 +192,7 @@ GAME PORTAL Offline の独自コードとドキュメントは [MIT License](LIC
 
 ## Code signing policy
 
-Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.114 の EXE は未署名です。
+Windows 版の署名対象はクリエイター用 GAME-PORTAL.exe とプレイ用 GAME-PORTAL-PLAY.exe です。開発・レビューと署名の承認は[リポジトリの管理者](https://github.com/ecleaire/Game-Portal-offline)が担当します。GitHub Actions でソースからビルドし、テストを通過した両版をリリースごとに確認します。v0.27.115 の EXE は未署名です。
 
 ## Privacy policy
 
