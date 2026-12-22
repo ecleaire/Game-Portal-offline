@@ -444,6 +444,7 @@ function writeControls() {
   $('#syncSaves').disabled=!!root?.nativeReadOnly;
   if(openedGame)updatePlayerInfo();else $('#editPlaying').disabled=true;
   $('#orderGames').hidden=!editingEnabled||launcherEdition==='player'||!root||games.length<2;
+  $('#bulkPanel').hidden=!editingEnabled||!root||launcherEdition==='player';
   $('#postButton').hidden=!editingEnabled;
   $('#gameTrashButton').disabled = !root || !editingEnabled;
   $('#postButton').disabled = !root || !editingEnabled || settingsReceipts.some(a=>a.libraryId===localLibrary&&a.kind==='post');
@@ -624,7 +625,7 @@ async function syncAllSaves(signal,onProgress){
   return $('#sharedSaveStatus').textContent;
 }
 $('#syncSaves').onclick=()=>requestSaveSync(()=>syncAllSaves());
-$('#openSharedSaves').onclick=()=>{$('#settings').showModal();jumpSetting($('#sharedSavePanel'));};
+$('#openSharedSaves').onclick=()=>{if(!unlockEvent())return;$('#settings').showModal();showEventSettings();jumpSetting($('#sharedSavePanel'));};
 let lastHomeActivity=performance.now(),lastHomeSync=0,idleSyncController=null;
 let nextCatalogSync=0,catalogNoticeTimer=null;
 const catalogNoticeIds=new Set();
@@ -786,6 +787,7 @@ async function connectFolder(handle, request = false, restoring = false, shared 
   if(!preserveSearch)sortLibrary=null;
   metadata = next; games = nextGames; queueExistingReactions(); reconcileSharedSaveIssues(); $('#folderName').textContent = handle.name; $('#settingFolder').textContent = handle.name;
   $('#folderSelectionError').hidden=true;$('#folderSelectionErrorText').textContent='';
+  await loadFolderProfile(handle,signal);
   await render(); if(!signal)$('#settings').close();syncStatus(('ゲーム一覧を定期的に自動確認します。セーブの確認はホームで3分操作がないときに行います。')+cacheError);
   return cacheError.trim();
 }
@@ -956,6 +958,7 @@ async function changeGameView(game,change,id=localLibrary){
  let value;try{value=await localState.updateGameView(id,game.id,change);}catch(error){if(localLibrary!==id)return;throw error;}
  if(localLibrary!==id)return;
  gameViews.set(game.id,value);
+
  // Apply only a successful explicit pin, never a delayed play-history write.
  if(change.pinned===true && value.pinned){
   if($('#sortGames').value==='played')sortBeforeRecent='pinned';
@@ -1044,14 +1047,17 @@ async function restoreReactionBackup(id,packet){
   }
   let updated=0;
   for(const record of packet.records){
-    const key=prefix+record.gameId,raw=localStorage.getItem(key),counts=reactionCounts(record);
+    const key=prefix+record.gameId,raw=localStorage.getItem(key);
+    let merged=record;
     if(raw!==null){
-      const old=parseReaction(raw,{id,game:{id:record.gameId}});
-      const rev=JSON.parse(raw).rev;
-      if(rev>=record.rev && storedReactionKeys.every(k=>old[k]>=counts[k]))continue;
-      if(rev>=record.rev||storedReactionKeys.some(k=>old[k]>counts[k]))throw Error('回数が競合しています。両方の記録を保管してください。');
+      const old=parseReaction(raw,{id,game:{id:record.gameId}}),previous=JSON.parse(raw);
+      const counts=reactionCounts(record);
+      if(storedReactionKeys.some(k=>previous.rev>record.rev?old[k]<counts[k]:old[k]>counts[k]))
+        throw Error('回数が競合しています。両方の記録を保管してください。');
+      merged=newerReaction(previous,record,{protectHistory:true});
+      if(merged.rev===previous.rev&&(merged.history?.length||0)<=(previous.history?.length||0))continue;
     }
-    changes.push([key,raw,reactionText({id,game:{id:record.gameId}},counts,record.rev,record.history,record.title)]);
+    changes.push([key,raw,reactionText({id,game:{id:record.gameId}},reactionCounts(merged),merged.rev,merged.history,merged.title)]);
     updated++;
   }
   const applied=[];
@@ -1075,15 +1081,15 @@ async function restoreReactionBackup(id,packet){
   return updated;
 }
 $('#exportReactionFile').onclick=$('#backupReactions').onclick=async event=>{
-  const id=localLibrary,status=event.currentTarget.id==='exportReactionFile'?$('#exportReactionStatus'):$('#backupReactionsStatus');
+  const id=localLibrary,exportAll=event.currentTarget.id==='exportReactionFile',status=exportAll?$('#exportReactionStatus'):$('#backupReactionsStatus');
   try{
     if(!root||!reactionId.test(id))throw Error('ゲームのフォルダーを選んでください。');
     const packet=await reactionPacket(id);
-    if(localLibrary!==id||!packet.records.length)throw Error('この保存先に書き出せる記録がありません。');
+    if(localLibrary!==id||(!packet.records.length&&!(exportAll&&packet.plays?.length)))throw Error('この保存先に書き出せる記録がありません。');
     const data=JSON.stringify(packet);
     if(new Blob([data]).size>4000000)throw Error('記録が大きすぎます。');
     reactionDownload('reactions-'+packet.actor+'.json',data);
-    status.textContent=packet.records.length+'作品分を書き出しました。';
+    status.textContent=packet.records.length+'作品分を書き出しました。'+(packet.plays?.length?' 起動履歴 '+packet.plays.length+'作品。':'');
   }catch(error){status.textContent=error.message;}
 };
 $('#restoreReactions').onchange=async event=>{
@@ -1126,11 +1132,31 @@ function reactionCollection(id){
   for(const item of items)validatePacket(item,id);
   return items;
 }
-function newerReaction(previous,next){
-  if(!previous||previous.rev<next.rev)return next;
-  if(previous.rev===next.rev&&JSON.stringify(reactionCounts(previous))!==JSON.stringify(reactionCounts(next)))throw Error('同じ端末の記録が競合しています。');
-  if(previous.rev===next.rev && (next.history?.length||0)>(previous.history?.length||0))return next;
-  return previous;
+// Each history is a suffix ending at rev. Match by sequence, not timestamp:
+// multiple presses can have the same millisecond even on one device.
+function newerReaction(previous,next,{protectHistory=false}={}){
+  if(!previous)return next;
+  const [older,latest]=previous.rev<=next.rev?[previous,next]:[next,previous];
+  const before=reactionCounts(older),after=reactionCounts(latest);
+  const delta=latest.rev-older.rev;
+  if(!delta&&storedReactionKeys.some(k=>before[k]!==after[k]))throw Error('同じ端末の記録が競合しています。');
+  const left=older.history||[],right=latest.history||[];
+  if(!left.length)return latest;
+  if(delta>right.length){
+    if(protectHistory&&latest===next)throw Error('履歴に空白があります。途中の記録から順に読み込んでください。');
+    return latest;
+  }
+  const overlap=Math.min(left.length,right.length-delta);
+  for(let i=1;i<=overlap;i++){
+    const [time,type]=left[left.length-i],other=right[right.length-delta-i];
+    if(time!==other[0]||type!==other[1])throw Error('日時の記録が競合しています。両方の記録を保管してください。');
+  }
+  if(delta){
+    for(let i=right.length-delta;i<right.length;i++)before[right[i][1]]++;
+    if(storedReactionKeys.some(k=>before[k]!==after[k]))throw Error('回数と履歴が一致しません。');
+  }
+  if(overlap===left.length)return latest;
+  return {...latest,history:left.slice(0,left.length-overlap).concat(right)};
 }
 async function reactionPacket(id){
   const prefix=reactionPrefix(id),records=[];
@@ -1144,6 +1170,7 @@ async function reactionPacket(id){
     records.push(portable);
   }
   const packet={type:'portal-reactions-v1',libraryId:id,actor:await reactionActor(id),deviceName:deviceField.value.trim(),exportedAt:Date.now(),records};
+  packet.plays=playSnapshot(id);
   validatePacket(packet,id);
   return packet;
 }
@@ -1154,23 +1181,17 @@ async function collectReactions(id,files){
     const packet=JSON.parse(await file.text());
     validatePacket(packet,id);packets.push(packet);
   }
-  const items=new Map(reactionCollection(id).map(item=>[item.actor,item]));
-  for(const packet of packets){
-    const records=new Map((items.get(packet.actor)?.records||[]).map(record=>[record.gameId,record]));
-    for(const record of packet.records){
-      const next={schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record),history:record.history,title:record.title};
-      records.set(record.gameId,newerReaction(records.get(record.gameId),next));
-    }
-    const old=items.get(packet.actor);
-    const metadata=(old?.exportedAt||0)>(packet.exportedAt||0)?old:packet;
-    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,deviceName:metadata.deviceName,exportedAt:metadata.exportedAt,records:[...records.values()]};
+  const items=new Map();
+  for(const packet of mergeReactionPackets([...reactionCollection(id),...packets])){
+    const records=packet.records.map(record=>({schema:2,libraryId:id,gameId:record.gameId,rev:record.rev,counts:reactionCounts(record),history:record.history,title:record.title}));
+    const item={type:'portal-reactions-v1',actor:packet.actor,libraryId:id,deviceName:packet.deviceName,exportedAt:packet.exportedAt,records};
     validatePacket(item,id);items.set(packet.actor,item);
   }
   if(items.size>1024||id!==localLibrary)throw Error('集計できません。');
   localStorage.setItem(collectionKey(id),JSON.stringify([...items.values()]));
 }
 function reactionDownload(name,body){
-  const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+  const url=URL.createObjectURL(new Blob([body],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/json'}));
   const a=document.createElement('a');a.href=url;a.download=name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
@@ -1193,17 +1214,39 @@ $('#reactionImport').onchange=async event=>{
     await refreshReactions(view);
   }catch{$('#reactionStatus').textContent='取り込めません。同じ保存先のファイル、記録の競合、端末の空き容量を確認してください。';}
 };
+// Fold each device's snapshots in revision order even when files arrive out of order.
+function mergeReactionPackets(packets){
+  const groups=new Map();
+  for(const packet of packets){
+    if(!groups.has(packet.actor))groups.set(packet.actor,{metadata:packet,games:new Map()});
+    const group=groups.get(packet.actor);
+    if((packet.exportedAt||0)>=(group.metadata.exportedAt||0))group.metadata=packet;
+    for(const r of packet.records){
+      if(!group.games.has(r.gameId))group.games.set(r.gameId,[]);
+      group.games.get(r.gameId).push(r);
+    }
+  }
+  return [...groups.values()].map(({metadata,games})=>{
+    const records=[];
+    for(const revisions of games.values()){
+      revisions.sort((a,b)=>a.rev-b.rev||(b.history?.length||0)-(a.history?.length||0));
+      records.push(revisions.reduce((prior,r)=>newerReaction(prior,r)));
+    }
+    return {...metadata,records};
+  });
+}
 function reactionReport(packets,scope){
+  packets=mergeReactionPackets(packets);
   const rows=new Map(),actors=new Set();
   for(const packet of packets){
     actors.add(packet.actor);
     for(const record of packet.records){
       if(!rows.has(record.gameId))rows.set(record.gameId,new Map());
       const byActor=rows.get(record.gameId);
-      byActor.set(packet.actor,newerReaction(byActor.get(packet.actor),record));
+      byActor.set(packet.actor,record);
     }
   }
-  if(!rows.size)throw Error('リアクションの記録がありません。');
+  if(!rows.size&&!packets.some(p=>p.plays?.length))throw Error('リアクションの記録がありません。');
   const labels=reactionTypes.map(([,label])=>label);
   const empty=()=>Object.fromEntries(labels.map(label=>[label,0]));
   const report={対象:scope,保存先ID:packets[0].libraryId,集計日時UTC:new Date().toISOString(),履歴:[],時間別:[],日時不明:[],端末数:actors.size,総数:0,種類別:empty(),作品:[]};
@@ -1299,6 +1342,7 @@ function renderReactionReport(report){
   save.onclick=()=>reactionDownload('reaction-totals.json',JSON.stringify(report,null,2));
 }
 function resetReactionReport(){
+  $('#csvReport').hidden=true;$('#csvReport').onclick=null;$('#collectionStatus').textContent='';
   $('#reactionTable').replaceChildren();
   $('#reactionReportStatus').textContent='';
   $('#saveReactionReport').hidden=true;
@@ -1321,7 +1365,7 @@ $('#reactionFiles').onchange=async event=>{
       packets.push(packet);
     }
     if(id!==localLibrary||!$('#settings').open)return;
-    renderReactionReport(reactionReport(packets,'選択したファイルの5種類'));
+    eventReport(packets,id);
   }catch(error){
     $('#reactionReportStatus').textContent=error instanceof SyntaxError?'各PCで書き出したJSONを選んでください。':error.message;
   }finally{input.disabled=false;}
@@ -1454,7 +1498,7 @@ window.addEventListener('storage',event=>{
   }
 });
 // Rebuild the queue from this profile on every connection, including pre-sync versions.
-const reactionQueue=new Set();
+const reactionQueue=new Set(),freshVotes=new Set();
 let reactionRetryTimer,reactionRetryAt=Infinity;
 function queueExistingReactions(){
   if(!root||!reactionId.test(localLibrary))return;
@@ -1492,13 +1536,30 @@ async function saveReactionArchive(folder,id){
     try{
       const file=await (await dir.getFileHandle(name)).getFile();
       if(file.size>4000000)throw Error('size');
+      if(!file.size)throw new SyntaxError('empty');
       if(file.size){
         previous=JSON.parse(await file.text());
         validatePacket(previous,id);
         if(previous.actor!==actor)throw Error('device');
         for(const r of previous.records)records.set(r.gameId,r);
       }
-    }catch(error){if(error.name!=='NotFoundError')throw error;}
+    }catch(error){
+      if(error instanceof SyntaxError){
+        const broken=await (await dir.getFileHandle(name)).getFile();
+        if(broken.size>4000000)throw error;
+        const raw=await broken.text();
+        if(raw){try{JSON.parse(raw);throw Error('changed');}catch(e){if(!(e instanceof SyntaxError))throw e;}}
+        const verified=await eventBackup(id+actor);
+        if(verified){
+          previous=JSON.parse(verified);
+          validatePacket(previous,id);
+          if(previous.actor!==actor)throw error;
+          for(const r of previous.records)records.set(r.gameId,r);
+        }else if(raw)throw error;
+        if(raw)await eventBackup('broken-'+id+actor,raw);
+        previous=undefined;
+      }else if(error.name!=='NotFoundError')throw error;
+    }
     let deviceName=localStorage.getItem(reactionDeviceKey)?.trim();
     if(!deviceName&&folder.deviceName)deviceName=await folder.deviceName().catch(()=>'');
     deviceName=deviceName||previous?.deviceName||'PC-'+actor.slice(0,8);
@@ -1508,24 +1569,33 @@ async function saveReactionArchive(folder,id){
       if(game.identityConflict||!reactionId.test(game.id))continue;
       const raw=localStorage.getItem(reactionPrefix(id)+game.id);
       if(!raw)continue;
-      const {rev,history}=JSON.parse(raw);
-      const record={schema:2,libraryId:id,gameId:game.id,rev,counts:parseReaction(raw,{id,game}),history,title:game.title?.slice(0,512)};
+      // Isolate invalid PC records. Keep the last verified folder copy for that game.
+      let record;
+      try{
+        const {rev,history}=JSON.parse(raw);
+        record={schema:2,libraryId:id,gameId:game.id,rev,counts:parseReaction(raw,{id,game}),history,title:game.title?.slice(0,512)};
+        validatePacket({type:'portal-reactions-v1',actor,libraryId:id,records:[record]},id);
+      }catch{continue;}
+      const {rev,counts}=record;
       const prior=records.get(game.id);
       if(prior){
         const old=reactionCounts(prior);
-        if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>record.counts[k]))continue;
-        newerReaction(prior,record);
-        if((prior.history?.length||0)>(history?.length||0))continue;
+        if(prior.rev>rev||storedReactionKeys.some(k=>old[k]>counts[k]||prior.rev===rev&&old[k]!==counts[k]))continue;
+        try{record=newerReaction(prior,record,{protectHistory:true});}catch{continue;}
       }
       records.set(game.id,record);
       versions.set(game.id,rev);
     }
     const packet={type:'portal-reactions-v1',actor,libraryId:id,deviceName,exportedAt:Date.now(),records:[...records.values()]};
     validatePacket(packet,id);
-    if(!versions.size||previous?.deviceName===deviceName&&JSON.stringify(previous.records)===JSON.stringify(packet.records))return versions;
+    if(!versions.size)return versions;
+    const unchanged=previous?.deviceName===deviceName&&JSON.stringify(previous.records)===JSON.stringify(packet.records);
     const body=JSON.stringify(packet);
     if(new Blob([body]).size>4000000)throw Error('size');
     check();
+    try{if(await eventBackup(id+actor,body)!==body)throw Error('backup');}catch{ /* Folder copy still works when IndexedDB is full. */ }
+    check();
+    if(unchanged)return versions;
     await library.writeFile(dir,name,body);
     if(await (await (await dir.getFileHandle(name)).getFile()).text()!==body)throw Error('mismatch');
     return versions;
@@ -1564,7 +1634,7 @@ async function saveReactionCopy(view,raw){
       if(JSON.stringify(saved)!==shared)throw Error('mismatch');
     }
     check();
-    reactionQueue.delete(key);
+    if(localStorage.getItem(key)===raw){reactionQueue.delete(key);freshVotes.delete(key);}else retryReactions();
   }
   if(navigator.locks)await navigator.locks.request('reaction-copy:'+key,write);
   else await write();
@@ -1598,7 +1668,18 @@ function copyNotice(view,ok){
   }
 }
 
+let reactionFlush;
 async function flushPendingReactions(){
+  if(reactionFlush){
+    await reactionFlush;
+    if(reactionFlush)return reactionFlush;
+  }
+  clearTimeout(reactionRetryTimer);
+  reactionRetryAt=Infinity;
+  reactionFlush=writePendingReactions();
+  try{await reactionFlush;}finally{reactionFlush=null;showCopyHealth();}
+}
+async function writePendingReactions(){
   const folder=root,id=localLibrary;
   if(!folder||!reactionId.test(id))return;
   const prefix=reactionPrefix(id);
@@ -1654,6 +1735,7 @@ function addReaction(view,type){
   localStorage.setItem(view.key,raw);
   view.raw=raw;view.counts=counts;
   reactionQueue.add(view.key);
+  freshVotes.add(view.key);
   retryReactions();
   showReactionStrip(cardCache.get(view.game.path)?.node.querySelector('.react-open'),view.game,counts);
   return true;
@@ -2060,6 +2142,7 @@ async function render() {
   if(thumbnailRead.signal.aborted||revision!==renderRevision||root!==folder||localLibrary!==viewLibrary)return;
   renderFavoriteFolders();
   $('#libraryView').disabled=!viewPreferencesReady;const view=viewPreferencesReady?$('#libraryView').value:'all';$('#sortGames').disabled=view==='recent';$('#sortGames option[value=played]').hidden=view!=='recent';
+  if(view==='unplayed')matches=matches.filter(g=>!gameViews.get(g.id)?.playCount);
   if(view==='favorites')matches=matches.filter(g=>gameViews.get(g.id)?.favorite);
   if (view.startsWith('folder:')) matches = matches.filter(game => {
     const preference = gameViews.get(game.id);
@@ -2483,10 +2566,12 @@ function runPlayerReloads(){
   return playerReloadWorker;
 }
 function reloadPlayer(){
+  if(window.portalScreenLock)return;
   if(!openedGame||openedGame.kind==='exe' && $('#retryPlaying').hidden)return;
   requestPlayerOperation('reload');return runPlayerReloads();
 }
 async function playGame(game,{refreshFirst=false,temporary=false,guide}={}){
+  if(window.portalScreenLock==='home')return;
   const focusRevision=interactionRevision;
   if (!$('#player').open) catalogueScroll = window.scrollY;
   if(!await flushSave())return;
@@ -2763,6 +2848,10 @@ async function loadGame(game,task) {
     warning.setAttribute('role','status');
     warning.hidden = true;
     warning.textContent = 'ゲームの応答を待っています。動かない場合は「ゲームを再起動」か「← ゲーム一覧」を押してください。';
+    const emergency=document.createElement('button');
+    emergency.textContent='強制終了して一覧へ';
+    emergency.onclick=()=>{if(activePlay===session&&!flushing&&confirm('未保存の進行を破棄して一覧へ戻りますか？'))void closePlayer(true);};
+    warning.append(emergency);
     $('#playLayout').before(warning);
     markPlaying(session);
     let deferredStartup=null;
@@ -2777,6 +2866,7 @@ async function loadGame(game,task) {
       else $('#loadStage').hidden=false;
     };
     function onPlayerMessage(message){
+      if(message?.type==='activity'){if(activePlay===session)eventInput();return;}
       if (activePlay !== session) return;
       // Keep accepting saves during the checkpoint, but never record a
       // launch or steal focus for a game the user is already leaving.
@@ -2940,7 +3030,9 @@ function jumpSetting(panel){
 for(const link of settingLinks)link.onclick=()=>jumpSetting(document.getElementById(link.getAttribute('aria-controls')));
 settingsDialog.addEventListener('scroll',selectSettingSection,{passive:true});
 $('#settingsButton').onclick=()=>{
+  if(!unlockEvent())return;
   settingsDialog.showModal();
+  showEventSettings();
   settingsJump=null;
   settingsDialog.scrollTop=0;
   selectSettingSection();
@@ -3549,6 +3641,7 @@ $('#editForm').onsubmit = event => { event.preventDefault();if(busy)return;addEn
   await requireLibraryConnection(true);await library.saveGameSettings(root, editing, { ...values,thumbnail: image || null }); $('#edit').close();return savedResult('作品情報を保存しました。');
 }); };
 function closePlayer(discard = false) {
+  if(window.portalScreenLock==='play')return Promise.resolve(false);
   const requested = requestPlayerOperation('close');
   requested.discard = discard;
   if(playerCloseOperation)return playerCloseOperation;
@@ -3711,9 +3804,9 @@ $('#enableEditing').onchange = () => {
   if (root) await render(); writeControls();
   });
 };
-window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy) { event.preventDefault(); event.returnValue = ''; } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
-window.addEventListener('pagehide', () => { if (pendingSave) void flushSave(); });
+window.addEventListener('beforeunload', event => { if (pendingSave || flushing || hasEditChanges() || busy || freshVotes.size) { event.preventDefault(); event.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) {flushSave();if(reactionQueue.size)void flushPendingReactions();} });
+window.addEventListener('pagehide', () => { if (pendingSave) void flushSave();if(reactionQueue.size)void flushPendingReactions(); });
 writeControls();
 
 $('#exportSave').onclick = () => action(async () => {
@@ -3786,7 +3879,26 @@ function renderInspection() {
 async function runInspection(handle) {
   usageReport=null;usageLimit=60;$('#usagePanel').hidden=true;$('#usageRows').replaceChildren();
   inspectionRoot=handle;inspectionReport=null;$('#inspectionResults').replaceChildren();$('#inspectionSummary').textContent='点検しています…';
-  inspectionReport=await maintenance.inspectLibrary(handle,library,preview);renderInspection();
+  let all=[];
+  const report=await maintenance.inspectLibrary(handle,library,preview,list=>{all=list;});
+  for(const game of all){
+    if(!$('#inspection').open)return;
+    try{
+      for(const row of await attachmentTools.listAttachments(handle,game.id)){
+        if(row.kind==='project')continue;
+        const file=await attachmentTools.readAttachment(handle,game.id,row.key,library.getFile);
+        if(row.kind==='pdf'){
+          if(!(await file.slice(-4096).text()).includes('%%EOF'))throw Error(row.name+' のPDF末尾がありません');
+        }else if(typeof createImageBitmap==='function'){
+          (await createImageBitmap(file,{resizeWidth:64})).close();
+        }
+      }
+    }catch(e){
+      report.complete=false;
+      if(report.issues.length<1000)report.issues.push({kind:'unreadable',path:game.path,message:'資料：'+e.message,remedy:'資料を確認し、必要なら登録し直してください。'});
+    }
+  }
+  inspectionReport=report;renderInspection();
 }
 $('#inspectButton').onclick=()=>{ $('#settings').close(); $('#inspection').showModal();if(root)action(()=>runInspection(root)); };
 $('#inspectionFolder').onclick=()=>action(async()=>{

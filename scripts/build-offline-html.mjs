@@ -60,6 +60,9 @@ const script = [
   await source('offline-html/app.js'),
   await source('offline-html/information-ui.js'),
   await source('offline-html/backup-ui.js'),
+  await source('offline-html/events.js'),
+  await source('offline-html/player-settings.js'),
+  await source('offline-html/screen.js'),
 ].join('\n').replaceAll('</script', '<\\/script');
 const pdfPackage = 'node_modules/pdfjs-dist/';
 const pdfRuntime = Object.fromEntries(await Promise.all([

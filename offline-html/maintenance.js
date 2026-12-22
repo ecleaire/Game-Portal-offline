@@ -23,7 +23,7 @@ export function localResources(html, entry) {
   return [...paths];
 }
 
-export async function inspectLibrary(root, library, preview) {
+export async function inspectLibrary(root, library, preview, onScanned) {
   const issues = [], files = new Map(), ids = new Map(), settingIds = new Set(); let visited = 0, complete = true;
   const add = (kind, path, message, remedy) => { if(issues.length < 1000) issues.push({ kind, path, message, remedy }); else complete=false; };
   async function walk(dir, prefix = '', depth = 0) {
@@ -71,6 +71,7 @@ export async function inspectLibrary(root, library, preview) {
   for (const paths of ids.values()) if (paths.length > 1) for (const path of paths) add('duplicate', path, '同じ作品IDが' + paths.length + '件あります：' + paths.filter(p => p !== path).slice(0,3).join('、'), '別作品として複製する場合は「投稿」を使用してください。IDを手で変更しないでください。');
   let checked = 0;
   let scanned=[];try{scanned=await library.scan(root,metadata);}catch(error){complete=false;add('unreadable',root.name,error.message,'接続を確認し、もう一度点検してください。');}
+  onScanned?.(scanned);
   const currentContent=new Set(scanned.filter(g=>g.contentRevision||g.contentError).map(g=>g.path));
   for(const game of scanned.filter(canUpdateGame))try{for(const message of await inspectGameContent(root,game,library))add('config',game.path,message,'ゲームを開き、「本体を更新」から結果を確認してください。');}catch(error){add('config',game.path,'更新版のファイル・設定を確認できません：'+error.message,'本体更新のバックアップと接続を確認してください。');}
   for (const [path, handle] of files) {

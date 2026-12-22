@@ -32,7 +32,7 @@ function pdfFrame(nonce) {
       if(viewWidth!==undefined)update();
       const anchor=pages.children[pageNumber-1];
       const above=anchor && Number(sheet.dataset.number)<pageNumber;
-      const offset=above ? pages.scrollTop-anchor.offsetTop : 0;
+      const offset=above ? pageFraction : 0;
       const ratio=viewport.width/viewport.height;
       if(Math.abs(Math.max(ratio,1/ratio)-Math.SQRT2)<0.02){
         sheet.style.maxWidth='min(1750px, calc(99.8cqh * '+ratio+'))';
@@ -42,7 +42,7 @@ function pdfFrame(nonce) {
       sheet.style.aspectRatio = canvas.width + ' / ' + canvas.height;
       if (nearby.has(sheet)) sheet.replaceChildren(canvas);
       if(above){
-        pages.scrollTop=anchor.offsetTop+offset;
+        pages.scrollTop=anchor.offsetTop+offset*anchor.offsetHeight;
         lastScrollTop=pages.scrollTop;
       }
     } finally {
@@ -86,7 +86,7 @@ function pdfFrame(nonce) {
     if (width!==viewWidth || height!==viewHeight) {
       // Keep a newer scroll made before resize delivery, except for end clamping.
       const clamped=pages.scrollTop < lastScrollTop && pages.scrollTop+height>=pages.scrollHeight-1;
-      if (viewWidth!==undefined && (pages.scrollTop===lastScrollTop || clamped)) {
+      if (viewWidth!==undefined && (Math.abs(pages.scrollTop-lastScrollTop)<2 || clamped || pages.scrollTop===0)) {
         const anchor=pages.children[pageNumber-1];
         pages.scrollTop=anchor.offsetTop+pageFraction*anchor.offsetHeight;
       }
@@ -163,12 +163,18 @@ function pdfFrame(nonce) {
       update();
       const target=pages.children[pageNumber-1+delta];
       if(!target)return;
+      const nextNumber=Number(target.dataset.number);
       pages.scrollTop=target.offsetTop;
       update();
+      if(pageNumber!==nextNumber){
+        // A frame may be between sizes while its guide opens.
+        requestAnimationFrame(()=>{pages.scrollTop=target.offsetTop;update();});
+      }
     }
     previous.onclick=()=>turnPage(-1);
     next.onclick=()=>turnPage(1);
     window.onresize = update;
+    if(typeof ResizeObserver==='function')new ResizeObserver(update).observe(pages);
     update();
   }
 

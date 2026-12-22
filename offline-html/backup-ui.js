@@ -109,7 +109,17 @@ $('#distributeLibrary').onclick = () => {
   if (!root) return reportError(new Error('先にゲームの保管フォルダーに接続してください。'));
   distributionResult.textContent = '';
   distributionSteps.hidden = true;
-  $('#distribution').showModal();
+  deltaBase=null;$('#deltaLabel').textContent='';$('#distribution').showModal();
+};
+let deltaBase=null;
+$('#deltaBase').onclick=async()=>{
+  if(backupOperation)return;
+  try{
+    const base=await window.showDirectoryPicker({mode:'read',id:'portal-old'});
+    if(!$('#distribution').open||backupOperation)return;
+    deltaBase=base;
+    $('#deltaLabel').textContent='比較元：'+base.name+'。次に保存先を選んでください。通常配布に戻すには閉じて開き直してください。';
+  }catch(e){if(e.name!=='AbortError')distributionResult.textContent=e.message;}
 };
 $('#cancelDistribution').onclick = () => backupOperation?.abort();
 $('#makeDistribution').onclick = async () => {
@@ -128,13 +138,14 @@ $('#makeDistribution').onclick = async () => {
       try {
         await requireLibraryConnection(false, controller.signal);
         const result = await libraryBackup.backupLibrary(source, destination, library, {
-          distribution:true, signal:controller.signal,
+          distribution:true, base:deltaBase, signal:controller.signal,
           onProgress({phase, completed, total}) {
             distributionResult.textContent = (phase === 'copy' ? 'コピー中 ' : '照合中 ') + completed + ' / ' + total;
           },
         });
         distributionResult.textContent = '作成完了（' + result.files + 'ファイル照合済み） ' + destination.name + ' / ' + result.name + ' / library';
-        distributionSteps.hidden = false;
+        if(deltaBase)distributionResult.textContent+=' ／ 差分のみ。配布先のバックアップ後、changes の中身を元の library に重ねてください。削除候補は complete.json の removed を確認してください。';
+        distributionSteps.hidden = !!deltaBase;
         return '配布用フォルダーを作成しました。';
       } catch (error) {
         distributionResult.textContent = '未完了です。作成途中のフォルダーは配布しないでください。';

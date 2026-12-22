@@ -59,7 +59,7 @@ async function snapshot(directory, tools, signal, prefix = '', state = {seen:0})
   return records.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
-export async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes, distribution=false}={}) {
+export async function backupLibrary(source, destination, tools, {signal, onProgress, availableBytes, distribution=false,base=null}={}) {
   const read = operation => readWithSignal(operation, signal);
   if (!source || !destination || source === destination || await read(() => source.isSameEntry?.(destination)) ||
       await read(() => source.resolve?.(destination)) ||
@@ -68,16 +68,33 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
   }
   const libraryId = await read(() => tools.loadLibraryId(source));
   if (!libraryId) throw new Error('先にゲームの保存先を初期化してください。');
-  const items = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
+  let items = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
+  const fullItems=items;
+  let removed=[];
+  if(base){
+    if(!distribution||await read(()=>tools.loadLibraryId(base))!==libraryId)throw Error('同じ配布元の旧libraryを選んでください。');
+    const old=await read(()=>snapshot(base,tools,signal,'',{seen:0,distribution}));
+    const prior=new Map(old.filter(v=>v.kind==='file').map(v=>[v.path,v]));
+    const changed=[];
+    for(const item of items){
+      if(item.kind==='directory'){changed.push(item);continue;}
+      const previous=prior.get(item.path);
+      prior.delete(item.path);
+      if(previous?.size===item.size&&await sameFileContents(await tools.getFile(source,item.path,{signal}),await tools.getFile(base,item.path,{signal}),signal))continue;
+      changed.push(item);
+    }
+    removed=[...prior.keys()];
+    items=changed;
+  }
   const files = items.filter(item => item.kind === 'file');
   const bytes = files.reduce((total, item) => total + item.size, 0);
   const estimate = await read(() => availableBytes ? availableBytes(destination) : destination.availableBytes?.());
   if (Number.isSafeInteger(estimate) && estimate >= 0 && estimate < bytes) throw new Error('バックアップ先の空き容量が足りません。');
   signal?.throwIfAborted();
   const now = new Date();
-  const name = 'GAME-PORTAL-backup-' + (distribution ? 'class-' : '') + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
+  const name = 'GAME-PORTAL-backup-' + (base?'delta-':distribution ? 'class-' : '') + now.toISOString().slice(0,10) + '-' + crypto.randomUUID();
   const container = await destination.getDirectoryHandle(name, {create:true});
-  const copy = await container.getDirectoryHandle('library', {create:true});
+  const copy = await container.getDirectoryHandle(base?'changes':'library', {create:true});
   await tools.writeFile(copy, '.gameportal-uploading', 'backup in progress');
   const total = files.length;
   let completed = 0;
@@ -105,12 +122,12 @@ export async function backupLibrary(source, destination, tools, {signal, onProgr
     // Check timestamps and membership after content verification. An edit to a
     // file verified earlier must leave this backup incomplete.
     const after = await read(() => snapshot(source, tools, signal, '', {seen:0, distribution}));
-    if (JSON.stringify(items) !== JSON.stringify(after) ||
+    if (JSON.stringify(fullItems) !== JSON.stringify(after) ||
         await read(() => tools.loadLibraryId(source)) !== libraryId) {
       throw new Error('バックアップ中に保管フォルダーの内容が変わりました。');
     }
     signal?.throwIfAborted();
-    const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes});
+    const manifest = JSON.stringify({schema:1, libraryId, createdAt:now.toISOString(), files:total, bytes,...(base?{delta:true,removed,changed:files.map(f=>f.path)}:{})});
     await tools.writeFile(container, 'complete.json', manifest);
     if (await (await tools.getFile(container, 'complete.json')).text() !== manifest) {
       throw new Error('バックアップの完了記録が一致しません。');

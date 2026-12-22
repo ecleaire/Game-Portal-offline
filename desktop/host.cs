@@ -47,7 +47,7 @@ internal static class DesktopProgram {
 
 internal sealed class DesktopForm : Form {
     readonly WebView2 view=new WebView2();readonly DesktopFiles files;readonly string profile,initialLibrary,ready;readonly int port;readonly bool testing;
-    Form playerHost,fullscreenHost;Panel playerNotice;Label playingTitle;bool returningPlayer,playerClosePending;int playerCloseGeneration,playerWindowGeneration;System.Windows.Forms.Timer playerCloseTimer;
+    bool appFullscreen;Form playerHost,fullscreenHost;Panel playerNotice;Label playingTitle;bool returningPlayer,playerClosePending;int playerCloseGeneration,playerWindowGeneration;System.Windows.Forms.Timer playerCloseTimer;
     System.Drawing.Rectangle fullscreenBounds;FormBorderStyle fullscreenBorder;FormWindowState fullscreenState;
     Form ActiveHost {get{return playerHost!=null&&!playerHost.IsDisposed?playerHost:this;}}
     readonly byte[] page=DesktopProgram.Resource("GAME-PORTAL-DESKTOP.html");int nativeGames;
@@ -67,7 +67,7 @@ internal sealed class DesktopForm : Form {
             core.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);core.WebResourceRequested+=Resources;core.WebMessageReceived+=Message;
             core.NavigationStarting+=(sender,e)=>{if(e.Uri.Split('#')[0]!=DesktopProgram.AppUrl||files.HasWriters)e.Cancel=true;};
             core.NewWindowRequested+=(sender,e)=>{e.Handled=true;Uri url;if(e.IsUserInitiated&&Uri.TryCreate(e.Uri,UriKind.Absolute,out url)&&(url.Scheme=="https"||url.Scheme=="http"))try{Process.Start(url.AbsoluteUri);}catch(Exception){}};
-            core.ContainsFullScreenElementChanged+=(sender,e)=>SetPlayerFullscreen(core.ContainsFullScreenElement);
+            core.ContainsFullScreenElementChanged+=(sender,e)=>SetPlayerFullscreen(appFullscreen||core.ContainsFullScreenElement);
             core.PermissionRequested+=(sender,e)=>{e.State=CoreWebView2PermissionState.Deny;};
             core.ProcessFailed+=async(sender,e)=>{if(e.ProcessFailedKind==CoreWebView2ProcessFailedKind.RenderProcessExited||e.ProcessFailedKind==CoreWebView2ProcessFailedKind.BrowserProcessExited)await Task.Run(()=>files.ReleaseUncommitted());};
             core.DownloadStarting+=(sender,e)=>{if(!e.DownloadOperation.Uri.StartsWith("blob:")){e.Cancel=true;return;}using(var dialog=new SaveFileDialog()){dialog.FileName=Path.GetFileName(e.ResultFilePath);if(dialog.ShowDialog(ActiveHost)!=DialogResult.OK)e.Cancel=true;else e.ResultFilePath=dialog.FileName;}};
@@ -133,7 +133,8 @@ internal sealed class DesktopForm : Form {
                 core.PostWebMessageAsJson(files.Serialize(new {id=id,ok=true}),new System.Collections.Generic.List<object>{handle});
                 return;
             }
-            if(op=="playerWindow"){SetPlayerWindow(DesktopFiles.Flag(data,"open"),DesktopFiles.Text(data,"title"));value=PlayerWindowState();}
+            if(op=="appFullscreen"){appFullscreen=DesktopFiles.Flag(data,"active");SetPlayerFullscreen(appFullscreen||view.CoreWebView2.ContainsFullScreenElement);value=appFullscreen;}
+            else if(op=="playerWindow"){SetPlayerWindow(DesktopFiles.Flag(data,"open"),DesktopFiles.Text(data,"title"));value=PlayerWindowState();}
             else if(op=="playerWindowState")value=PlayerWindowState();
             else if(op=="closePlayerWindow"){if(playerHost!=null)playerHost.Close();value=PlayerWindowState();}
             else if(op=="select"){
@@ -192,12 +193,13 @@ internal sealed class DesktopForm : Form {
     }
     object PlayerWindowState(){return new {open=playerHost!=null&&!playerHost.IsDisposed,mainViewInPlayer=playerHost!=null&&view.Parent==playerHost,launcherVisible=Visible,instance=playerWindowGeneration,closePending=playerClosePending,fullscreen=playerHost!=null&&fullscreenHost==playerHost};}
     void SetPlayerFullscreen(bool active){
-        if(active){if(fullscreenHost!=null)return;var target=ActiveHost;fullscreenHost=target;fullscreenBounds=target.WindowState==FormWindowState.Normal?target.Bounds:target.RestoreBounds;fullscreenBorder=target.FormBorderStyle;fullscreenState=target.WindowState;target.WindowState=FormWindowState.Normal;target.FormBorderStyle=FormBorderStyle.None;target.WindowState=FormWindowState.Maximized;}
+        if(active){if(fullscreenHost!=null)return;var target=ActiveHost;fullscreenHost=target;fullscreenBounds=target.WindowState==FormWindowState.Normal?target.Bounds:target.RestoreBounds;fullscreenBorder=target.FormBorderStyle;fullscreenState=target.WindowState;var screen=Screen.FromControl(target).Bounds;target.WindowState=FormWindowState.Normal;target.FormBorderStyle=FormBorderStyle.None;target.Bounds=screen;}
         else if(fullscreenHost!=null){var target=fullscreenHost;fullscreenHost=null;if(!target.IsDisposed){target.WindowState=FormWindowState.Normal;target.FormBorderStyle=fullscreenBorder;target.Bounds=fullscreenBounds;target.WindowState=fullscreenState;}}
     }
     void SetPlayerWindow(bool open,string title){
         if(open){
             if(playerHost==null){
+                if(appFullscreen)SetPlayerFullscreen(false);
                 var game=new Form {Icon=this.Icon,Width=Width,Height=Height,MinimumSize=new System.Drawing.Size(640,480),StartPosition=FormStartPosition.CenterScreen};playerHost=game;playerWindowGeneration++;
                 if(testing){game.Opacity=0;game.ShowInTaskbar=false;}
                 game.FormClosing+=async(sender,e)=>{if(closing||returningPlayer)return;e.Cancel=true;await RequestPlayerReturn();};
@@ -222,7 +224,7 @@ internal sealed class DesktopForm : Form {
                     focus.SetBounds(0,112,width,76);back.SetBounds(0,204,width,76);
                 };
                 notice.Controls.Add(layout);notice.Resize+=(sender,e)=>center();center();
-                Controls.Add(playerNotice);game.Controls.Add(view);view.Dock=DockStyle.Fill;playerNotice.BringToFront();game.Show();view.Focus();
+                Controls.Add(playerNotice);game.Controls.Add(view);view.Dock=DockStyle.Fill;playerNotice.BringToFront();game.Show();if(appFullscreen)SetPlayerFullscreen(true);view.Focus();
             }
             playerHost.Text=String.IsNullOrWhiteSpace(title)?"GAME PORTAL — ゲーム":"GAME PORTAL — "+new String(title.Where(c=>!Char.IsControl(c)).Take(160).ToArray());
             playingTitle.Text=String.IsNullOrWhiteSpace(title)?"プレイ中":playerHost.Text.Substring("GAME PORTAL — ".Length);
@@ -235,6 +237,7 @@ internal sealed class DesktopForm : Form {
                 view.Hide();
                 try{
                     Controls.Add(view);view.Dock=DockStyle.Fill;view.BringToFront();playerHost=null;
+                    if(appFullscreen)SetPlayerFullscreen(true);
                     if(playerNotice!=null){Controls.Remove(playerNotice);playerNotice.Dispose();playerNotice=null;playingTitle=null;}
                     game.Close();game.Dispose();
                 }finally{view.Show();}
@@ -268,7 +271,18 @@ internal sealed class DesktopForm : Form {
         MessageBox.Show(ActiveHost,"終了確認に時間がかかっています。保存状態を確認してからもう一度閉じてください。","GAME PORTAL");
     }
     async void OnClosing(object sender,FormClosingEventArgs e){
-        if(closing||view.CoreWebView2==null)return;e.Cancel=true;if(files.HasWriters){MessageBox.Show(ActiveHost,"保存処理中です。完了してから閉じてください。","GAME PORTAL");return;}if(nativeGames>0){MessageBox.Show(ActiveHost,"起動中のEXEゲームを終了してから閉じてください。","GAME PORTAL");return;}if(closePending)return;closePending=true;
+        if(closing||view.CoreWebView2==null)return;
+        e.Cancel=true;
+        if(closePending)return;
+        if(files.HasWriters){
+            // A short reaction write may be closing its file as the user exits.
+            closePending=true;
+            try{for(int i=0;i<20&&files.HasWriters;i++)await System.Threading.Tasks.Task.Delay(25);}
+            finally{closePending=false;}
+            if(IsDisposed||closing)return;
+            if(files.HasWriters){MessageBox.Show(ActiveHost,"保存処理中です。完了してから閉じてください。","GAME PORTAL");return;}
+        }
+        if(nativeGames>0){MessageBox.Show(ActiveHost,"起動中のEXEゲームを終了してから閉じてください。","GAME PORTAL");return;}if(closePending)return;closePending=true;
         int ticket=++closeGeneration;
         closeTimer.Start();
         try{

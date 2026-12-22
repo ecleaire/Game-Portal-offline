@@ -723,3 +723,20 @@ button>.ui-symbol{margin-inline-end:7px;vertical-align:-.22em}
   }
   #player[open] #reactionPrompt + #playReactions:not([hidden]) { padding-block:2px 5px }
 }
+
+body[data-event-mode] :is(#chooseFolder,#setupFolder,#refresh,#reconnect,#homeReconnect,#openSharedSaves,#appWindow,#postButton,#folderDrop,#editPlaying,#updatePlaying){display:none!important}
+.profile-box{grid-column:1/-1;min-width:0;width:100%}
+.profile-box label{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+.profile-box input,.profile-box select,.profile-box button{max-width:100%}
+.profile-box button{margin:5px 6px 5px 0}
+html[data-edition="player"] :is(#eventTools,#displayPanel .settings-option:has(#colorTheme),label:has(#cardSize),label:has(#roster),label:has(#eventDate),#reactionFiles,#reactionTable,#collectionStatus,#csvReport,#saveReactionReport){display:none!important}
+html[data-edition="player"] #reactionTotals :is(label:has(#reactionFiles),label:has(#reactionFiles)+p){display:none!important}
+#player .idle-tip{position:fixed;z-index:100;bottom:12%;left:50%;transform:translateX(-50%);font-size:18px;padding:14px 22px}
+#collectionStatus{max-height:15rem;overflow:auto}
+#roster{max-width:100%}
+
+button[data-screen-lock][aria-pressed=true]{background:#ffdf80;color:#141c28}
+body[data-screen-lock=home] header nav button:not([data-screen-lock]),
+body[data-screen-lock=home] main,
+body[data-screen-lock=play] :is(#exitToList,#closePlayer,#reloadPlaying,#retryPlaying){opacity:.55;pointer-events:none}
+.playerbar>[data-screen-lock]{flex:none;padding:5px 9px;font-size:.88rem}

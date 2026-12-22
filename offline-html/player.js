@@ -168,6 +168,10 @@ function confirmDelivery(port) {
   });
 }
 function installGameControls(port) {
+    let lastPortalActivity=0;
+    for(const kind of ['pointerdown','pointermove','keydown','wheel','touchstart'])window.addEventListener(kind,()=>{
+      if(Date.now()-lastPortalActivity>=1000){lastPortalActivity=Date.now();port.postMessage({type:'activity'});}
+    },{capture:true,passive:true});
   const held = new Map();
   // Some runtimes catch the context exception and display their own error page.
   // Check only short error text. Never request another GPU context for a probe.
@@ -239,6 +243,7 @@ function webBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0];
+
     const volume = createVolumeControl(await confirmDelivery(port));
     window.offlineWatchMedia = volume.watchMedia;
     window.installGameControls = () => installGameControls(port);
@@ -463,6 +468,7 @@ function pyxelBootstrap(nonce) {
     if (event.source !== parent || event.data?.type !== 'offline-game' || !event.ports[0]) return;
     removeEventListener('message',receiveGame);
     const port = event.ports[0], assets = event.data.runtime, urls = new Map(), bytes = new Map();
+
     const volume = createVolumeControl(await confirmDelivery(port));
     volume.watchMedia();
     installGameControls(port);

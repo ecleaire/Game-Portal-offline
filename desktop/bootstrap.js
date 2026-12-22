@@ -104,7 +104,7 @@ const desktopHost=(()=>{
   nativeTools.nativeFolder=async()=> (await current())?.handle||null;
   nativeTools.launchNative=async(connection,libraryId,game)=>rpc('launch',{root:root?.desktopToken,libraryId,gameId:game.id,path:game.path});
   const cancel=()=>{for(const job of [...reads]){const reason=error({name:'NativeReadCancelled',message:'接続待ちを中止しました。もう一度試せます。'});if(job.controller)job.controller.abort(reason);else{clearTimeout(job.timer);requests.delete(job.id);job.reject(reason);}reads.delete(job);}notify();};
-  return {current,cancel,playerWindow:(open,title)=>rpc('playerWindow',{open,title}),playerWindowState:()=>rpc('playerWindowState'),closePlayerWindow:()=>rpc('closePlayerWindow'),sharedInfo:folder=>rpc('sharedConnection',{root:folder.desktopToken}),recoverShared:(folder,revision)=>rpc('recoverSharedConnection',{root:folder.desktopToken,revision}),share:async(folder,revision)=>record(await rpc('shareConnection',{root:folder.desktopToken,revision})),fromPath:async path=>desktopHost.attach(record(await rpc('selectPath',{path})).handle),fromDrop:async files=>desktopHost.attach(record(await rpc('dropFolder',{},files)).handle),get pending(){return reads.size;},attach(h){if(!h)return h;h.cancelReads=cancel;Object.defineProperty(h,'pendingReads',{get:()=>reads.size,configurable:true});return h;}};
+  return {current,cancel,appFullscreen:active=>rpc('appFullscreen',{active}),playerWindow:(open,title)=>rpc('playerWindow',{open,title}),playerWindowState:()=>rpc('playerWindowState'),closePlayerWindow:()=>rpc('closePlayerWindow'),sharedInfo:folder=>rpc('sharedConnection',{root:folder.desktopToken}),recoverShared:(folder,revision)=>rpc('recoverSharedConnection',{root:folder.desktopToken,revision}),share:async(folder,revision)=>record(await rpc('shareConnection',{root:folder.desktopToken,revision})),fromPath:async path=>desktopHost.attach(record(await rpc('selectPath',{path})).handle),fromDrop:async files=>desktopHost.attach(record(await rpc('dropFolder',{},files)).handle),get pending(){return reads.size;},attach(h){if(!h)return h;h.cancelReads=cancel;Object.defineProperty(h,'pendingReads',{get:()=>reads.size,configurable:true});return h;}};
 })();
 const desktopOriginalNativeFolder=nativeTools.nativeFolder;
 nativeTools.cancelFolderReads=()=>desktopHost.cancel();
@@ -147,7 +147,16 @@ window.desktopCanClose = async () => {
   if (blocked()) return false;
   const session = activePlay, folder = root, revision = interactionRevision;
   try {
-    return await saveBeforeLeavingPlayer() && !blocked() && !pendingSave && !flushing &&
+    if(!await saveBeforeLeavingPlayer())return false;
+    // Drain debounced votes on normal exit. An offline share must not trap the user.
+    if(reactionQueue.size && root && !syncPaused){
+      let timer;
+      try{
+        await Promise.race([flushPendingReactions(),new Promise(resolve=>{timer=setTimeout(resolve,2000);})]);
+      }finally{clearTimeout(timer);}
+    }
+    if(freshVotes.size&&!confirm('リアクションはこのPCに保存済みですが、フォルダーへのコピーが未完了です。次の接続時に再試行します。終了しますか？'))return false;
+    return !blocked() && !pendingSave && !flushing &&
       activePlay === session && root === folder && interactionRevision === revision;
   } catch { return false; }
 };

@@ -44,6 +44,10 @@ try{
   const other={...packet,actor:'e'.repeat(32)};
   const json=value=>({name:'pc.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(value))});
   const first=JSON.parse(await (await import('node:fs/promises')).readFile(ownFile,'utf8'));
+  if(file.includes('PLAY')){
+    await expect(page.locator('#reactionFiles')).toBeHidden();
+    await expect(page.locator('#roster')).toBeHidden();
+  }else{
   await page.locator('#reactionFiles').setInputFiles([json(first),json(other),json(other),json(packet)]);
   await expect(page.locator('#reactionReportStatus')).toContainText('2端末・2作品　合計 11 回');
   const result=page.waitForEvent('download',{timeout:5000});
@@ -71,12 +75,41 @@ try{
   assert.deepEqual(check,['2026-12-18 23:00','2026-12-19 00:00']);
   assert.equal(report.種類別['👍 いいね'],3);
   assert.deepEqual(report.作品.map(x=>x.合計),[8,3]);
+  }
   await page.reload();
   await page.waitForSelector('html[data-ready=true]');
   const saved=await page.evaluate(()=>reactionPacket('a'.repeat(32)));
   assert.equal(saved.actor,packet.actor);
   assert.equal(saved.records.find(x=>x.gameId.startsWith('b')).counts.like,2);
   assert.equal(saved.records.find(x=>x.gameId.startsWith('d')).counts.support,1);
+  // A counts-only backup may be followed by the complete snapshot at the same revision.
+  const detailed=structuredClone(saved);
+  detailed.records.find(x=>x.gameId.startsWith('d')).history=[[1234,'support']];
+  const restored=await page.evaluate(async p=>{
+    root={};localLibrary=p.libraryId;
+    const changed=await restoreReactionBackup(localLibrary,p);
+    const repeated=await restoreReactionBackup(localLibrary,p);
+    return {changed,repeated,packet:await reactionPacket(localLibrary)};
+  },detailed);
+  assert.equal(restored.changed,1);
+  assert.equal(restored.repeated,0);
+  assert.deepEqual(restored.packet.records.find(x=>x.gameId.startsWith('d')).history,[[1234,'support']]);
+  const merged=await page.evaluate(async p=>{
+    const old=p.records.find(x=>x.gameId.startsWith('d'));
+    const newer={...old,rev:5,counts:{...old.counts,like:1},history:[[5678,'like']]};
+    const last={...newer,rev:6,counts:{...newer.counts,fun:1},history:[[5678,'fun']]};
+    const snapshot=r=>({...p,records:[r]});
+    const reports=[[old,newer,old],[newer,old,newer],[last,old,newer,last]].map(list=>{
+      const report=reactionReport(list.map(snapshot),'test');
+      return [report.総数,report.履歴.map(row=>row.作品内連番)];
+    });
+    let conflict=false;
+    try{newerReaction(old,{...old,history:[[7890,'support']]});}catch{conflict=true;}
+    await restoreReactionBackup(p.libraryId,snapshot(newer));
+    const history=JSON.parse(localStorage.getItem(reactionPrefix(p.libraryId)+old.gameId)).history;
+    return {reports,conflict,history};
+  },detailed);
+  assert.deepEqual(merged,{reports:[[5,[4,5]],[5,[4,5]],[6,[4,5,6]]],conflict:true,history:[[1234,'support'],[5678,'like']]});
   console.log(file,'migration passed');
   await context.close();
  }
